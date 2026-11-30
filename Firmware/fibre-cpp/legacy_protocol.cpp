@@ -19,6 +19,7 @@ using namespace fibre;
 
 /* PacketWrapper -------------------------------------------------------------*/
 
+// 发起异步写入，buffer 表示缓冲区，handle 表示句柄，completer 表示完成回调
 void PacketWrapper::start_write(cbufptr_t buffer, TransferHandle* handle, Callback<void, WriteResult> completer) {
     if (handle) {
         *handle = reinterpret_cast<TransferHandle>(this);
@@ -41,7 +42,7 @@ void PacketWrapper::start_write(cbufptr_t buffer, TransferHandle* handle, Callba
     
     payload_buf_ = buffer;
 
-    uint16_t crc16 = calc_crc16<CANONICAL_CRC16_POLYNOMIAL>(CANONICAL_CRC16_INIT, buffer.begin(), buffer.size());
+    uint16_t crc16 = calc_crc16<CANONICAL_CRC16_POLYNOMIAL>(CANONICAL_CRC16_INIT, buffer.begin(), buffer.size()); // 累积计算的16位CRC校验值
     trailer_buf_[0] = (uint8_t)((crc16 >> 8) & 0xff),
     trailer_buf_[1] = (uint8_t)((crc16 >> 0) & 0xff);
 
@@ -50,11 +51,13 @@ void PacketWrapper::start_write(cbufptr_t buffer, TransferHandle* handle, Callba
     tx_channel_->start_write(header_buf_, &inner_transfer_handle_, MEMBER_CB(this, complete));
 }
 
+// 取消尚未完成的写入，transfer_handle 表示用于识别或取消本次传输的句柄
 void PacketWrapper::cancel_write(TransferHandle transfer_handle) {
     state_ = kStateCancelling;
     tx_channel_->cancel_write(inner_transfer_handle_);
 }
 
+// 完成，result 表示操作结果
 void PacketWrapper::complete(WriteResult result) {
     if (state_ == kStateCancelling) {
         state_ = kStateIdle;
@@ -92,6 +95,7 @@ void PacketWrapper::complete(WriteResult result) {
 
 /* PacketUnwrapper -----------------------------------------------------------*/
 
+// 发起异步读取，buffer 表示缓冲区，handle 表示句柄，completer 表示完成回调
 void PacketUnwrapper::start_read(bufptr_t buffer, TransferHandle* handle, Callback<void, ReadResult> completer) {
     if (handle) {
         *handle = reinterpret_cast<TransferHandle>(this);
@@ -109,11 +113,13 @@ void PacketUnwrapper::start_read(bufptr_t buffer, TransferHandle* handle, Callba
     rx_channel_->start_read({rx_buf_, expected_rx_end_}, &inner_transfer_handle_, MEMBER_CB(this, complete));
 }
 
+// 取消尚未完成的读取，transfer_handle 表示用于识别或取消本次传输的句柄
 void PacketUnwrapper::cancel_read(TransferHandle transfer_handle) {
     state_ = kStateCancelling;
     rx_channel_->cancel_read(inner_transfer_handle_);
 }
 
+// 完成，result 表示操作结果
 void PacketUnwrapper::complete(ReadResult result) {
     // All code paths in this function must end with either of these two:
     //   - rx_channel_->start_read() to bounce back control to the underlying stream
@@ -137,7 +143,7 @@ void PacketUnwrapper::complete(ReadResult result) {
     }
 
     if (state_ == kStateReceivingHeader) {
-        size_t n_discard;
+        size_t n_discard; // n丢弃
 
         // Process header
         if (rx_buf_[0] != CANONICAL_PREFIX) {
@@ -164,7 +170,7 @@ void PacketUnwrapper::complete(ReadResult result) {
         rx_channel_->start_read({rx_buf_, expected_rx_end_}, &inner_transfer_handle_, MEMBER_CB(this, complete));
 
     } else if (state_ == kStateReceivingTrailer) {
-        uint16_t crc = calc_crc16<CANONICAL_CRC16_POLYNOMIAL>(CANONICAL_CRC16_INIT, payload_buf_.begin(), payload_length_);
+        uint16_t crc = calc_crc16<CANONICAL_CRC16_POLYNOMIAL>(CANONICAL_CRC16_INIT, payload_buf_.begin(), payload_length_); // 循环冗余校验值
         crc = calc_crc16<CANONICAL_CRC16_POLYNOMIAL>(crc, rx_buf_, 2);
 
         if (!crc) {
@@ -201,9 +207,12 @@ void PacketUnwrapper::complete(ReadResult result) {
  *        this function then the handle is not set later than invoking the
  *        completer.
  */
+// 启动端点操作，endpoint_id 表示通信端点编号，tx_buf 表示待发送数据缓冲区，rx_buf 表示接收数据缓冲区
+// handle 表示句柄，callback 表示回调函数
 void LegacyProtocolPacketBased::start_endpoint_operation(uint16_t endpoint_id, cbufptr_t tx_buf, bufptr_t rx_buf, EndpointOperationHandle* handle, Callback<void, EndpointOperationResult> callback) {
     outbound_seq_no_ = ((outbound_seq_no_ + 1) & 0x7fff);
 
+    // 操作
     EndpointOperation op = {
         .seqno = (uint16_t)(outbound_seq_no_ | 0x0080), // FIXME: we hardwire one bit of the seq-no to 1 to avoid conflicts with the ODrive ASCII protocol
         .endpoint_id = endpoint_id,
@@ -227,16 +236,18 @@ void LegacyProtocolPacketBased::start_endpoint_operation(uint16_t endpoint_id, c
     start_endpoint_operation(op);
 }
 
+// 启动端点操作，op 表示操作
 void LegacyProtocolPacketBased::start_endpoint_operation(EndpointOperation op) {
     write_le<uint16_t>(op.seqno, tx_buf_);
     write_le<uint16_t>(op.endpoint_id | 0x8000, tx_buf_ + 2);
     write_le<uint16_t>(op.rx_buf.size(), tx_buf_ + 4);
 
-    size_t mtu = std::min(sizeof(tx_buf_), tx_mtu_);
-    size_t n_payload = std::min(std::max(mtu, (size_t)8) - 8, op.tx_buf.size());
+    size_t mtu = std::min(sizeof(tx_buf_), tx_mtu_); // 最大传输单元
+    size_t n_payload = std::min(std::max(mtu, (size_t)8) - 8, op.tx_buf.size()); // n有效载荷
 
     memcpy(tx_buf_ + 6, op.tx_buf.begin(), n_payload);
 
+    // 尾部
     uint16_t trailer = (op.endpoint_id & 0x7fff) == 0 ?
                        PROTOCOL_VERSION : client_.json_crc_;
 
@@ -248,17 +259,19 @@ void LegacyProtocolPacketBased::start_endpoint_operation(EndpointOperation op) {
 }
 
 
+// 取消端点操作，handle 表示句柄
 void LegacyProtocolPacketBased::cancel_endpoint_operation(EndpointOperationHandle handle) {
     if (!handle) {
         return;
     }
 
-    uint16_t seqno = static_cast<uint16_t>(handle & 0xffff);
+    uint16_t seqno = static_cast<uint16_t>(handle & 0xffff); // 序列号
 
-    Callback<void, EndpointOperationResult> callback;
-    const uint8_t* tx_end = nullptr;
-    uint8_t* rx_end = nullptr;
+    Callback<void, EndpointOperationResult> callback; // 回调函数
+    const uint8_t* tx_end = nullptr; // 发送区间的尾后位置
+    uint8_t* rx_end = nullptr; // 接收区间的尾后位置
 
+    // it0 表示迭代器0，op 表示操作
     auto it0 = std::find_if(pending_operations_.begin(), pending_operations_.end(), [&](EndpointOperation& op) {
         return op.seqno == seqno;
     });
@@ -270,7 +283,7 @@ void LegacyProtocolPacketBased::cancel_endpoint_operation(EndpointOperationHandl
         pending_operations_.erase(it0);
     }
 
-    auto it1 = expected_acks_.find(seqno);
+    auto it1 = expected_acks_.find(seqno); // 迭代器1
 
     if (it1 != expected_acks_.end()) {
         callback = it1->second.callback;
@@ -295,9 +308,10 @@ void LegacyProtocolPacketBased::cancel_endpoint_operation(EndpointOperationHandl
 #if FIBRE_ENABLE_SERVER
 
 // Returns part of the JSON interface definition.
+// 端点0处理函数，input_buffer 表示输入缓冲区，output_buffer 表示输出缓冲区
 bool fibre::endpoint0_handler(fibre::cbufptr_t* input_buffer, fibre::bufptr_t* output_buffer) {
     // The request must contain a 32 bit integer to specify an offset
-    std::optional<uint32_t> offset = read_le<uint32_t>(input_buffer);
+    std::optional<uint32_t> offset = read_le<uint32_t>(input_buffer); // 偏移
     
     if (!offset.has_value()) {
         // Didn't receive any offset
@@ -310,7 +324,7 @@ bool fibre::endpoint0_handler(fibre::cbufptr_t* input_buffer, fibre::bufptr_t* o
         return true;
     } else {
         // Return part of the json file
-        size_t n_copy = std::min(output_buffer->size(), embedded_json_length - (size_t)*offset);
+        size_t n_copy = std::min(output_buffer->size(), embedded_json_length - (size_t)*offset); // 本次复制的字节数
         memcpy(output_buffer->begin(), embedded_json + *offset, n_copy);
         *output_buffer = output_buffer->skip(n_copy);
         return true;
@@ -319,6 +333,7 @@ bool fibre::endpoint0_handler(fibre::cbufptr_t* input_buffer, fibre::bufptr_t* o
 
 #endif
 
+// 写入已完成时的回调，result 表示操作结果
 void LegacyProtocolPacketBased::on_write_finished(WriteResult result) {
     tx_handle_ = 0;
 
@@ -329,24 +344,24 @@ void LegacyProtocolPacketBased::on_write_finished(WriteResult result) {
 
 #if FIBRE_ENABLE_CLIENT
     if (transmitting_op_) {
-        uint16_t seqno = transmitting_op_ & 0xffff;
+        uint16_t seqno = transmitting_op_ & 0xffff; // 序列号
         transmitting_op_ = 0;
 
-        auto it = expected_acks_.find(seqno);
+        auto it = expected_acks_.find(seqno); // 迭代器
 
-        size_t n_sent = std::max((size_t)(result.end - tx_buf_), (size_t)8) - 8;
+        size_t n_sent = std::max((size_t)(result.end - tx_buf_), (size_t)8) - 8; // n已发送
         it->second.tx_buf = it->second.tx_buf.skip(n_sent);
         it->second.tx_done = true;
 
         if (it->second.rx_done) {
             // It's possible that the RX operation completes before the TX operation
-            auto op = it->second;
+            auto op = it->second; // 操作
             expected_acks_.erase(it);
             op.callback.invoke_and_clear({kStreamOk, op.tx_buf.begin(), op.rx_buf.begin()});
         } else if (result.status != kStreamOk) {
             // If the TX task was a remote endpoint operation but didn't succeed
             // we terminate that operation
-            auto op = it->second;
+            auto op = it->second; // 操作
             expected_acks_.erase(it);
             op.callback.invoke_and_clear({result.status, result.end, op.rx_buf.begin()});
         }
@@ -363,7 +378,7 @@ void LegacyProtocolPacketBased::on_write_finished(WriteResult result) {
     if (rx_end_) {
         // There is a write operation pending from the server side (i.e. an ack
         // for a local endpoint operation).
-        uint8_t* rx_end = rx_end_;
+        uint8_t* rx_end = rx_end_; // 接收区间的尾后位置
         rx_end_ = nullptr;
         on_read_finished({kStreamOk, rx_end});
 #if FIBRE_ENABLE_CLIENT
@@ -378,7 +393,7 @@ void LegacyProtocolPacketBased::on_write_finished(WriteResult result) {
     if (pending_operations_.size() > 0) {
         // There is a write operation pending from the client side (i.e. an
         // outgoing remote endpoint operation).
-        EndpointOperation op = pending_operations_[0];
+        EndpointOperation op = pending_operations_[0]; // 操作
         pending_operations_.erase(pending_operations_.begin());
         start_endpoint_operation(op);
         if (transmitting_op_) {
@@ -388,8 +403,9 @@ void LegacyProtocolPacketBased::on_write_finished(WriteResult result) {
 #endif
 }
 
+// 读取已完成时的回调，result 表示操作结果
 void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
-    TransferHandle dummy;
+    TransferHandle dummy; // 占位值
 
     if (result.status == kStreamClosed) {
         FIBRE_LOG(D) << "RX stream closed.";
@@ -408,10 +424,10 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
         return;
     }
 
-    cbufptr_t rx_buf = cbufptr_t{rx_buf_, result.end};
+    cbufptr_t rx_buf = cbufptr_t{rx_buf_, result.end}; // 接收数据缓冲区
     //FIBRE_LOG(D) << "got packet of length " << (result.end - rx_buf_) /*<< ": " << as_hex(rx_buf)*/;
 
-    std::optional<uint16_t> seq_no = read_le<uint16_t>(&rx_buf);
+    std::optional<uint16_t> seq_no = read_le<uint16_t>(&rx_buf); // 序号无
 
     if (!seq_no.has_value()) {
         FIBRE_LOG(W) << "packet too short";
@@ -420,12 +436,12 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
 
 #if FIBRE_ENABLE_CLIENT
         
-        auto it = expected_acks_.find(*seq_no & 0x7fff);
+        auto it = expected_acks_.find(*seq_no & 0x7fff); // 迭代器
 
         if (it == expected_acks_.end()) {
             FIBRE_LOG(W) << "received unexpected ACK: " << (*seq_no & 0x7fff);
         } else {
-            size_t n_copy = std::min((size_t)(result.end - rx_buf.begin()), it->second.rx_buf.size());
+            size_t n_copy = std::min((size_t)(result.end - rx_buf.begin()), it->second.rx_buf.size()); // 本次复制的字节数
             memcpy(it->second.rx_buf.begin(), rx_buf.begin(), n_copy);
             it->second.rx_buf = it->second.rx_buf.skip(n_copy);
             it->second.rx_done = true;
@@ -433,7 +449,7 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
 
             // It's possible that the RX operation completes before the TX operation
             if (it->second.tx_done) {
-                auto op = it->second;
+                auto op = it->second; // 操作
                 expected_acks_.erase(it);
                 op.callback.invoke_and_clear({kStreamOk, op.tx_buf.begin(), op.rx_buf.begin()});
             }
@@ -455,8 +471,8 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
         // TODO: think about some kind of ordering guarantees
         // currently the seq_no is just used to associate a response with a request
 
-        uint16_t endpoint_id = *read_le<uint16_t>(&rx_buf);
-        bool expect_response = endpoint_id & 0x8000;
+        uint16_t endpoint_id = *read_le<uint16_t>(&rx_buf); // 通信端点编号
+        bool expect_response = endpoint_id & 0x8000; // 期望响应
         endpoint_id &= 0x7fff;
 
         if (expect_response && tx_handle_) {
@@ -470,8 +486,8 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
         // Verify packet trailer. The expected trailer value depends on the selected endpoint.
         // For endpoint 0 this is just the protocol version, for all other endpoints it's a
         // CRC over the entire JSON descriptor tree (this may change in future versions).
-        uint16_t expected_trailer = endpoint_id ? fibre::json_crc_ : PROTOCOL_VERSION;
-        uint16_t actual_trailer = *(rx_buf.end() - 2) | (*(rx_buf.end() - 1) << 8);
+        uint16_t expected_trailer = endpoint_id ? fibre::json_crc_ : PROTOCOL_VERSION; // 预期尾部
+        uint16_t actual_trailer = *(rx_buf.end() - 2) | (*(rx_buf.end() - 1) << 8); // 实际尾部
         if (expected_trailer != actual_trailer) {
             FIBRE_LOG(D) << "trailer mismatch for endpoint " << endpoint_id << ": expected " << as_hex(expected_trailer) << ", got " << as_hex(actual_trailer);
             rx_channel_->start_read(rx_buf_, &dummy, MEMBER_CB(this, on_read_finished));
@@ -481,19 +497,19 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
 
         // TODO: if more bytes than the MTU were requested, should we abort or just return as much as possible?
 
-        uint16_t expected_response_length = *read_le<uint16_t>(&rx_buf);
+        uint16_t expected_response_length = *read_le<uint16_t>(&rx_buf); // 预期响应长度
 
         // Limit response length according to our local TX buffer size
         if (expected_response_length > tx_mtu_ - 2)
             expected_response_length = tx_mtu_ - 2;
 
-        fibre::cbufptr_t input_buffer{rx_buf.begin(), rx_buf.end() - 2};
-        fibre::bufptr_t output_buffer{tx_buf_ + 2, expected_response_length};
+        fibre::cbufptr_t input_buffer{rx_buf.begin(), rx_buf.end() - 2}; // 输入缓冲区
+        fibre::bufptr_t output_buffer{tx_buf_ + 2, expected_response_length}; // 输出缓冲区
         fibre::endpoint_handler(endpoint_id, &input_buffer, &output_buffer);
 
         // Send response
         if (expect_response) {
-            size_t actual_response_length = expected_response_length - output_buffer.size() + 2;
+            size_t actual_response_length = expected_response_length - output_buffer.size() + 2; // 实际响应长度
             write_le<uint16_t>(*seq_no | 0x8000, tx_buf_);
 
             FIBRE_LOG(D) << "send packet: " << as_hex(cbufptr_t{tx_buf_, actual_response_length});
@@ -507,6 +523,7 @@ void LegacyProtocolPacketBased::on_read_finished(ReadResult result) {
     rx_channel_->start_read(rx_buf_, &dummy, MEMBER_CB(this, on_read_finished));
 }
 
+// 接收已关闭时的回调，status 表示状态
 void LegacyProtocolPacketBased::on_rx_closed(StreamStatus status) {
     if (tx_handle_) {
         // TX operation still in progress - cancel TX operation and defer closing
@@ -519,6 +536,7 @@ void LegacyProtocolPacketBased::on_rx_closed(StreamStatus status) {
     }
 }
 
+// 接收发送已关闭时的回调，status 表示状态
 void LegacyProtocolPacketBased::on_rx_tx_closed(StreamStatus status) {
     if (status == kStreamClosed || status == kStreamCancelled) {
         // TODO: handle app-initiated cancellation via cancel_endpoint_operation() (currently unused)
@@ -527,12 +545,14 @@ void LegacyProtocolPacketBased::on_rx_tx_closed(StreamStatus status) {
 
 #if FIBRE_ENABLE_CLIENT
     // Cancel pending endpoint operation
+    // 操作
     for (auto& op: pending_operations_) {
         op.callback.invoke_and_clear({status, op.tx_buf.begin(), op.rx_buf.begin()});
     }
     pending_operations_.clear();
 
     // Cancel all ongoing endpoint operations
+    // 条目
     for (auto& item: expected_acks_) {
         if (item.second.callback) {
             item.second.callback.invoke_and_clear({status, item.second.tx_buf.begin(), item.second.rx_buf.begin()});
@@ -542,7 +562,7 @@ void LegacyProtocolPacketBased::on_rx_tx_closed(StreamStatus status) {
 
     // Report that the root object was lost
     if (client_.on_lost_root_object_ && client_.root_obj_) {
-        auto root_obj = client_.root_obj_;
+        auto root_obj = client_.root_obj_; // 根对象
         client_.root_obj_ = nullptr;
         client_.on_lost_root_object_.invoke(&client_, root_obj);
     }
@@ -551,12 +571,15 @@ void LegacyProtocolPacketBased::on_rx_tx_closed(StreamStatus status) {
 }
 
 #if FIBRE_ENABLE_CLIENT
+// 启动旧版协议，on_found_root_object 表示发现远端根对象时调用的回调
+// on_lost_root_object 表示远端根对象断开时调用的回调，on_stopped 表示操作停止时调用的回调
 void LegacyProtocolPacketBased::start(Callback<void, LegacyObjectClient*, std::shared_ptr<LegacyObject>> on_found_root_object, Callback<void, LegacyObjectClient*, std::shared_ptr<LegacyObject>> on_lost_root_object, Callback<void, LegacyProtocolPacketBased*, StreamStatus> on_stopped) {
 #else
+// 启动旧版协议，启动旧版协议，on_stopped 表示操作停止时调用的回调
 void LegacyProtocolPacketBased::start(Callback<void, LegacyProtocolPacketBased*, StreamStatus> on_stopped) {
 #endif
     on_stopped_ = on_stopped;
-    TransferHandle dummy;
+    TransferHandle dummy; // 占位值
     rx_channel_->start_read(rx_buf_, &dummy, MEMBER_CB(this, on_read_finished));
 
 #if FIBRE_ENABLE_CLIENT

@@ -30,7 +30,9 @@ public:
      * (*) Best-effort atomically. There will be skew of a handful of clock cycles
      *     but it's always the same given the compiler version and configuration.
      */
+    // 编译期索引
     template<size_t I>
+    // 启动同步，timers 表示定时器，counters 表示计数器
     static void start_synchronously(std::array<TIM_HandleTypeDef*, I> timers, std::array<size_t, I> counters) {
         start_synchronously_impl(timers, counters, std::make_index_sequence<I>());
     }
@@ -40,10 +42,13 @@ private:
 #pragma GCC push_options
 #pragma GCC optimize (3)
 
+    // 编译期索引
     template<size_t I, size_t ... Is>
+    // 启动同步实现，timers 表示定时器，counters 表示计数器
     static void start_synchronously_impl(std::array<TIM_HandleTypeDef*, I> timers, std::array<size_t, I> counters, std::index_sequence<Is...>) {
+        // 当前迭代的索引
         for (size_t i = 0; i < I; ++i) {
-            TIM_HandleTypeDef* htim = timers[i];
+            TIM_HandleTypeDef* htim = timers[i]; // 定时器外设句柄
 
             // Stop the timer so we can start all of them later more atomically.
             htim->Instance->CR1 &= ~TIM_CR1_CEN;
@@ -58,8 +63,9 @@ private:
             htim->Instance->CNT = counters[i];
         }
 
-        register volatile uint32_t* cr_addr[I];
-        register uint32_t cr_val[I];
+        register volatile uint32_t* cr_addr[I]; // cr地址
+        register uint32_t cr_val[I]; // cr数值
+        // 当前迭代的索引
         for (size_t i = 0; i < I; ++i) {
             cr_addr[i] = &timers[i]->Instance->CR1;
             cr_val[i] = timers[i]->Instance->CR1 | TIM_CR1_CEN;
@@ -72,8 +78,8 @@ private:
         //    f8c8 5000 	str.w	r5, [r8]
         //    603c      	str	r4, [r7, #0]
         //    f7ff fa9d 	bl	800bdd8 <cpu_exit_critical(unsigned long)>
-        uint32_t mask = cpu_enter_critical();
-        int dummy[I] = {(*cr_addr[Is] = cr_val[Is], 0)...};
+        uint32_t mask = cpu_enter_critical(); // 位掩码或筛选掩码
+        int dummy[I] = {(*cr_addr[Is] = cr_val[Is], 0)...}; // 占位值
         (void)dummy;
         cpu_exit_critical(mask);
     }

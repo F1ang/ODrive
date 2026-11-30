@@ -79,7 +79,7 @@
   */
 
 /** USB device core handle. */
-extern USBD_HandleTypeDef hUsbDeviceFS;
+extern USBD_HandleTypeDef hUsbDeviceFS; // 全速USB设备句柄
 
 /**
   * @}
@@ -91,7 +91,7 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
   */
 
 /** USB Device initialization function. */
-void MX_USB_DEVICE_Init(void);
+void MX_USB_DEVICE_Init(void); // 初始化USB DEVICE外设配置
 
 /**
   * @}

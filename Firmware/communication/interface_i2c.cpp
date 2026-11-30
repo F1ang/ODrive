@@ -3,11 +3,11 @@
 
 #include <i2c.h>
 
-#define I2C_RX_BUFFER_SIZE 128
-#define I2C_RX_BUFFER_PREAMBLE_SIZE   4
-#define I2C_TX_BUFFER_SIZE 128
+#define I2C_RX_BUFFER_SIZE 128  // i2c接收缓冲区大小
+#define I2C_RX_BUFFER_PREAMBLE_SIZE   4  // i2c接收缓冲区前导码大小
+#define I2C_TX_BUFFER_SIZE 128  // i2c发送缓冲区大小
 
-I2CStats_t i2c_stats_;
+I2CStats_t i2c_stats_; // i2c统计
 /*
 TODO: add support back
 
@@ -25,6 +25,7 @@ public:
 } i2c1_packet_output;
 BidirectionalPacketBasedChannel i2c1_channel(i2c1_packet_output);
 */
+// I²C服务的启动入口，当前固件预留此接口
 void start_i2c_server() {
     // CAN H = SDA
     // CAN L = SCL

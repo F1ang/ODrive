@@ -71,17 +71,25 @@ export default {
     wizardPage,
   },
   props: [],
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 电流步进
       currentStep: pages.ODrive,
+      // 配置向导配置
       wizardConfig: configTemplate,
+      // 选项Made
       choiceMade: false,
+      // 是否正在执行校准
       calibrating: false, // for indicating that calibration is in progress
+      // 校准状态
       calStatus: undefined, // for indicating the status of a calibration attempt
+      // 正在访问的设备标识
       odrive: "odrive0.",
     };
   },
   computed: {
+    // 配置向导页面列表
     wizardPages() {
       return pages;
     },
@@ -89,10 +97,13 @@ export default {
   methods: {
     // certain actions, like starting motor or encoder calibration,
     // require special handling. This function is used for those events
+    // 页面事件处理函数，e 表示回调收到的事件或响应
     async pageEventHandler(e) {
       this.choiceMade = false;
       if (e.data == "motor calibration") {
+        // 应用
         let apply = () => {
+          // 配置桩函数
           let configStub = {};
           configStub[e.axis] = {
             motor: {
@@ -109,8 +120,10 @@ export default {
           });
           this.choiceMade = true;
         };
+        // 更新校准信息
         let updateCalInfo = () => {
           // parse error code, update calibration information
+          // 电机错误
           let motorError = getVal(this.odrive + e.axis + ".motor.error");
           if (
             motorError == odriveEnums.MOTOR_ERROR_PHASE_RESISTANCE_OUT_OF_RANGE ||
@@ -124,6 +137,7 @@ export default {
 
         // result is motor.error
         this.calibrating = true;
+        // 操作结果
         let result = await motorCalibration(this.odrive, e.axis);
         this.calibrating = false;
         fetchParam(this.odrive + e.axis + '.motor.is_calibrated');
@@ -146,14 +160,17 @@ export default {
         // start calibration
         // wait for cal to finish
         // set odrive cpr back to oldVal
+        // 原有每转计数
         let oldCPR = getVal(this.odrive + e.axis + ".encoder.config.cpr");
         console.log("oldCPR = " + oldCPR);
         console.log("axis = " + e.axis);
 
         // set up the calib_scan_distance to a value that will work
+        // 取自 this.wizardConfig[e.axis]
         let pp = this.wizardConfig[e.axis].motor.config.pole_pairs;
 
         // smallest multiple of 4pi that is bigger than pole_pairs * 2pi
+        // 扫描距离
         let scan_distance = pp % 0 ? pp * 2 * Math.PI : (pp + 1) * 2 * Math.PI;
         putVal(this.odrive + e.axis + ".encoder.config.calib_scan_distance", scan_distance);
         putVal(
@@ -164,6 +181,7 @@ export default {
         await wait(250);
 
         this.calibrating = true;
+        // 操作结果
         let result = await encoderCalibration(this.odrive, e.axis);
         this.calibrating = false;
         putVal(this.odrive + e.axis + ".encoder.config.cpr", oldCPR);
@@ -180,11 +198,13 @@ export default {
         }
       }
     },
+    // 选项处理函数，e 表示回调收到的事件或响应
     async choiceHandler(e) {
       // apply static configStub
       this.updateConfig(this.wizardConfig, e.configStub);
 
       // run hooks
+      // 待调用的函数
       for (const fn of e.hooks) {
         this.wizardConfig = fn(this.wizardConfig);
       }
@@ -196,6 +216,7 @@ export default {
         this.currentStep == pages.Motor_0 ||
         this.currentStep == pages.Motor_1
       ) {
+        // 轴
         let axis;
         if (this.currentStep == pages.Motor_0) axis = "axis0";
         if (this.currentStep == pages.Motor_1) axis = "axis1";
@@ -212,6 +233,7 @@ export default {
         this.currentStep == pages.Encoder_0 ||
         this.currentStep == pages.Encoder_1
       ) {
+        // 轴
         let axis;
         if (this.currentStep == pages.Encoder_0) axis = "axis0";
         if (this.currentStep == pages.Encoder_1) axis = "axis1";
@@ -230,15 +252,18 @@ export default {
       this.currentStep.choiceMade = this.choiceMade;
       console.log(JSON.parse(JSON.stringify(this.wizardConfig)));
     },
+    // 撤销选项，e 表示回调收到的事件或响应
     undoChoice(e) {
       this.choiceMade = false;
       this.currentStep.choiceMade = this.choiceMade;
       this.nullConfig(this.wizardConfig, e.configStub);
       console.log(JSON.parse(JSON.stringify(this.wizardConfig)));
     },
+    // 更新配置，config 表示配置，configStub 表示配置桩函数
     updateConfig(config, configStub) {
       // iterate over keys in configStub
       if (configStub != null) {
+        // 键
         Object.keys(configStub).forEach((key) => {
           if (typeof configStub[key] == "object") {
             this.updateConfig(config[key], configStub[key]);
@@ -248,10 +273,12 @@ export default {
         });
       }
     },
+    // 空值配置，config 表示配置，configStub 表示配置桩函数
     nullConfig(config, configStub) {
       // iterate over keys in configStub
       if (configStub != null) {
         console.log("NullConfig");
+        // 键
         Object.keys(configStub).forEach((key) => {
           console.log(key);
           if (typeof configStub[key] == "object") {
@@ -262,6 +289,7 @@ export default {
         });
       }
     },
+    // 下一项
     next() {
       console.log("next");
       if (this.choiceMade == true) {
@@ -270,21 +298,27 @@ export default {
       }
       this.calStatus = undefined;
     },
+    // 完成
     finish() {
       console.log("finish");
       this.currentStep = pages.End;
     },
+    // 返回
     back() {
       console.log("back");
       this.currentStep = pages[this.currentStep.back];
       this.choiceMade = false;
     },
   },
+  // 组件销毁前清理资源
   beforeDestroy() {
+    // 页面
     for (const page of Object.keys(pages)) {
       pages[page].choiceMade = false;
     }
+    // 擦除，obj 表示对象
     let erase = (obj) => {
+      // 键
       Object.keys(obj).forEach((key) => {
         if (typeof obj[key] == "object" && obj[key] != null) {
           erase(obj[key]);

@@ -61,15 +61,15 @@
 
 /* USER CODE END Includes */
 
-extern I2C_HandleTypeDef hi2c1;
+extern I2C_HandleTypeDef hi2c1; // I²C1外设句柄
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 
-void MX_I2C1_Init(uint8_t addr);
+void MX_I2C1_Init(uint8_t addr); // 初始化I2C1外设配置，addr 表示地址
 
 /* USER CODE BEGIN Prototypes */
 

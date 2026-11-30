@@ -14,31 +14,42 @@ import { getUnit, parseMath, getVal } from "../../../lib/odrive_utils.js";
 export default {
   name: "wizardBrake",
   props: {
+    // 数据
     data: Object,
+    // 允许
     allowed: Boolean,
   },
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 制动电阻
       brake_resistance: undefined,
     };
   },
   computed: {
+    // 单位
     unit() {
       // goal is to return "Ohms" from odriveUnits
+      // 对象或文件的访问路径
       let path = "odrive0.config.brake_resistance";
       return getUnit(this.$store.state.odrives.odrive0, path);
     },
+    // 值
     value() {
+      // 对象或文件的访问路径
       let path = "odrive0.config.brake_resistance";
       return getVal(path);
     }
   },
   methods: {
+    // 设置BR，e 表示回调收到的事件或响应
     setBR(e) {
       console.log("from setBR " + e.target.value);
+      // 数值
       let val = parseMath(e.target.value);
       if (val !== false) {
         this.brake_resistance = val;
+        // 配置桩函数
         let configStub = undefined;
         configStub = {
           config: {

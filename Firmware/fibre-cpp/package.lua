@@ -1,4 +1,5 @@
 
+-- Fibre源码根目录
 fibre_root = tup.getcwd()
 
 -- Returns a table that contains the Fibre code files and the flags required to
@@ -29,6 +30,7 @@ fibre_root = tup.getcwd()
 --          compiling and linking the code files.
 --  ldflags: A list of linker flags that should be passed to the linker when
 --           linking the object files.
+-- 汇总Fibre源文件、包含路径及编译链接选项，args 表示参数
 function get_fibre_package(args)
     pkg = {
         root = fibre_root,
@@ -46,7 +48,9 @@ function get_fibre_package(args)
         -- Autodetect pkgconf
         if test_pkgconf('pkgconf') then
             print("using pkgconf")
+            -- 软件包配置文件
             pkgconf_file = 'pkgconf'
+            -- 软件包配置
             pkgconf = real_pkgconf
         elseif test_pkgconf('pkg-config') then
             print("using pkg-config")
@@ -112,28 +116,37 @@ end
 -- graph).
 -- Returns the values (return_code, stdout) where stdout has the trailing new
 -- line removed.
+-- Fibre运行当前时刻，command 表示命令
 function fibre_run_now(command)
+    -- 句柄
     local handle
     handle = io.popen(command)
+    -- 输出
     local output = handle:read("*a")
+    -- 返回码
     local rc = {handle:close()}
     return string.sub(output, 0, -2), rc[1]
 end
 
+-- 测试软件包配置，name 表示名称
 function test_pkgconf(name)
+    -- str 表示字符串，rc 表示返回码
     local str, rc = fibre_run_now(name.." --version 2>&1 >/dev/null")
     return rc
 end
 
+-- 实数软件包配置，pkg 表示包，lib 表示库
 function real_pkgconf(pkg, lib)
     pkg.cflags += fibre_run_now(pkgconf_file..' '..lib..' --cflags')
     pkg.ldflags += fibre_run_now(pkgconf_file..' '..lib..' --libs')
 end
 
+-- 空值软件包配置，pkg 表示包，lib 表示库
 function null_pkgconf(pkg, lib)
     -- don't do anything
 end
 
+-- 固定软件包配置，pkg 表示包，lib 表示库
 function hardcoded_pkgconf(pkg, lib)
     libs = {
         ['libusb-1.0'] = {cflags = {}, ldflags = {}},

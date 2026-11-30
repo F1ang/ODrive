@@ -8,7 +8,9 @@ end
 
 tup.include('package.lua')
 
+-- C编译选项
 CFLAGS = {'-fPIC -std=c++11 -DFIBRE_COMPILE -Wall'}
+-- 链接选项
 LDFLAGS = {'-static-libstdc++'}
 
 
@@ -20,6 +22,7 @@ else
     LINKER = tup.getconfig("CC")
 end
 
+-- 获取布尔值配置，name 表示名称，default 表示默认
 function get_bool_config(name, default)
     if tup.getconfig(name) == "" then
         return default
@@ -34,11 +37,15 @@ end
 
 CFLAGS += tup.getconfig("CFLAGS")
 LDFLAGS += tup.getconfig("LDFLAGS")
+-- 调试
 DEBUG = get_bool_config("DEBUG", true)
+-- 严格
 STRICT = get_bool_config("STRICT", false)
 
+-- 状态机
 machine = fibre_run_now(CXX..' -dumpmachine') -- works with both clang and GCC
 
+-- 构建类型
 BUILD_TYPE='-shared'
 
 if string.find(machine, "x86_64.*%-linux%-.*") then
@@ -48,6 +55,7 @@ if string.find(machine, "x86_64.*%-linux%-.*") then
 elseif string.find(machine, "arm.*%-linux%-.*") then
 	outname = 'libfibre-linux-armhf.so'
     LDFLAGS += '-lpthread -Wl,--version-script=libfibre.version -Wl,--gc-sections'
+    -- 去除
     STRIP = false
 elseif string.find(machine, "x86_64.*-mingw.*") then
     outname = 'libfibre-windows-amd64.dll'
@@ -76,6 +84,7 @@ if STRICT then
     CFLAGS += '-Werror'
 end
 
+-- 编译，src_file 表示来源文件
 function compile(src_file)
     obj_file = 'build/'..tup.file(src_file)..'.o'
     tup.frule{
@@ -86,28 +95,39 @@ function compile(src_file)
     return obj_file
 end
 
+-- 包
 pkg = get_fibre_package({
+    -- 启用服务端
     enable_server=false,
+    -- 启用客户端
     enable_client=true,
+    -- 启用tcp服务端后端
     enable_tcp_server_backend=get_bool_config("ENABLE_TCP_SERVER_BACKEND", true),
+    -- 启用tcp客户端后端
     enable_tcp_client_backend=get_bool_config("ENABLE_TCP_CLIENT_BACKEND", true),
+    -- 启用libusb后端
     enable_libusb_backend=get_bool_config("ENABLE_LIBUSB_BACKEND", true),
+    -- allow堆
     allow_heap=true,
+    -- 软件包配置
     pkgconf=(tup.getconfig("USE_PKGCONF") != "") and tup.getconfig("USE_PKGCONF") or nil
 })
 
 CFLAGS += pkg.cflags
 LDFLAGS += pkg.ldflags
 
+-- 包含目录
 for _, inc in pairs(pkg.include_dirs) do
     CFLAGS += '-I./'..inc
 end
 
+-- 来源文件
 for _, src_file in pairs(pkg.code_files) do
     object_files += compile(src_file)
 end
 object_files += compile('libfibre.cpp')
 
+-- 输出名称
 outname = 'build/'..outname
 
 if not STRIP then

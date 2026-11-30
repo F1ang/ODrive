@@ -30,35 +30,50 @@ import { getVal, getUnit, parseMath } from "../../../lib/odrive_utils.js";
 export default {
   name: "wizardMisc",
   props: {
+    // 数据
     data: Object,
+    // 允许
     allowed: Boolean,
   },
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 电流限值
       current_lim: undefined,
+      // 速度上限
       vel_limit: undefined,
+      // 速度设置
       vel_set: false,
+      // 电流设置
       current_set: false,
     };
   },
   computed: {
+    // 速度限值
     velocityLimit: function () {
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".controller.config.vel_limit";
       return parseFloat(getVal(path));
     },
+    // 电流限值
     currentLimit: function () {
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".motor.config.current_lim";
       return parseFloat(getVal(path));
     },
+    // 速度单位
     velUnit() {
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".controller.config.vel_limit";
       return getUnit(this.$store.state.odrives.odrive0, path);
     },
   },
   methods: {
+    // 发送配置
     sendConfig() {
       if (this.vel_set == true && this.current_set == true) {
         console.log("emitting choice event from limits page");
+        // 配置桩函数
         let configStub = undefined;
         if (this.data.axis == "axis0") {
           configStub = {
@@ -98,7 +113,9 @@ export default {
         });
       }
     },
+    // 设置速度限值，e 表示回调收到的事件或响应
     setVelocityLimit(e) {
+      // 数值
       let val = parseMath(e.target.value);
       if (val !== false) {
         this.vel_limit = parseFloat(e.target.value);
@@ -106,7 +123,9 @@ export default {
         this.sendConfig();
       }
     },
+    // 设置电流限值，e 表示回调收到的事件或响应
     setCurrentLimit(e) {
+      // 数值
       let val = parseMath(e.target.value);
       if (val !== false) {
         this.current_lim = parseFloat(e.target.value);

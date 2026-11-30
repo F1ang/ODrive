@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <numeric>
 
+// 应用当前模块的配置
 bool Controller::apply_config() {
     config_.parent = this;
     update_filter_gains();
     return true;
 }
 
+// 清零控制器的设定值和积分状态
 void Controller::reset() {
     // pos_setpoint is initialized in start_closed_loop_control
     vel_setpoint_ = 0.0f;
@@ -18,6 +20,7 @@ void Controller::reset() {
     electrical_power_ = 0.0f;
 }
 
+// 记录故障状态，error 表示错误
 void Controller::set_error(Error error) {
     error_ |= error;
     last_error_time_ = odrv.n_evt_control_loop_ * current_meas_period;
@@ -28,6 +31,7 @@ void Controller::set_error(Error error) {
 //--------------------------------
 
 
+// 规划到指定位置的运动，goal_point 表示目标点
 void Controller::move_to_pos(float goal_point) {
     axis_->trap_traj_.planTrapezoidal(goal_point, pos_setpoint_, vel_setpoint_,
                                  axis_->trap_traj_.config_.vel_limit,
@@ -37,6 +41,7 @@ void Controller::move_to_pos(float goal_point) {
     trajectory_done_ = false;
 }
 
+// 根据相对位移更新轨迹目标，displacement 表示位移，from_input_pos 表示从输入位置
 void Controller::move_incremental(float displacement, bool from_input_pos = true){
     if(from_input_pos){
         input_pos_ += displacement;
@@ -47,6 +52,7 @@ void Controller::move_incremental(float displacement, bool from_input_pos = true
     input_pos_updated();
 }
 
+// 启动齿槽转矩补偿校准
 void Controller::start_anticogging_calibration() {
     // Ensure the cogging map was correctly allocated earlier and that the motor is capable of calibrating
     if (axis_->error_ == Axis::ERROR_NONE) {
@@ -54,13 +60,15 @@ void Controller::start_anticogging_calibration() {
     }
 }
 
+// 移除齿槽转矩补偿偏置
 float Controller::remove_anticogging_bias()
 {
-    auto& cogmap = config_.anticogging.cogging_map;
+    auto& cogmap = config_.anticogging.cogging_map; // 齿槽转矩补偿表
     
-    auto sum = std::accumulate(std::begin(cogmap), std::end(cogmap), 0.0f);
-    auto average = sum / std::size(cogmap);
+    auto sum = std::accumulate(std::begin(cogmap), std::end(cogmap), 0.0f); // 总和
+    auto average = sum / std::size(cogmap); // 平均值
 
+    // 数值
     for(auto& val : cogmap) {
         val -= average;
     }
@@ -76,8 +84,9 @@ float Controller::remove_anticogging_bias()
  * 
  * This holding current is added as a feedforward term in the control loop.
  */
+// 齿槽转矩补偿校准，pos_estimate 表示估算位置，vel_estimate 表示估算速度
 bool Controller::anticogging_calibration(float pos_estimate, float vel_estimate) {
-    float pos_err = input_pos_ - pos_estimate;
+    float pos_err = input_pos_ - pos_estimate; // 目标位置与估算位置之差
     if (std::abs(pos_err) <= config_.anticogging.calib_pos_threshold / (float)axis_->encoder_.config_.cpr &&
         std::abs(vel_estimate) < config_.anticogging.calib_vel_threshold / (float)axis_->encoder_.config_.cpr) {
         config_.anticogging.cogging_map[std::clamp<uint32_t>(config_.anticogging.index++, 0, 3600)] = vel_integrator_torque_;
@@ -102,6 +111,7 @@ bool Controller::anticogging_calibration(float pos_estimate, float vel_estimate)
     }
 }
 
+// 更新的位置信息->斜坡step
 void Controller::set_input_pos_and_steps(float const pos) {
     input_pos_ = pos;
     if (config_.circular_setpoints) {
@@ -112,6 +122,7 @@ void Controller::set_input_pos_and_steps(float const pos) {
     }
 }
 
+// 模式变化->更新位置信息pos_setpoint_
 bool Controller::control_mode_updated() {
     if (config_.control_mode >= CONTROL_MODE_POSITION_CONTROL) {
         std::optional<float> estimate = (config_.circular_setpoints ?
@@ -128,27 +139,32 @@ bool Controller::control_mode_updated() {
 }
 
 
+// 更新滤波增益
 void Controller::update_filter_gains() {
-    float bandwidth = std::min(config_.input_filter_bandwidth, 0.25f * current_meas_hz);
+    float bandwidth = std::min(config_.input_filter_bandwidth, 0.25f * current_meas_hz); // 带宽
     input_filter_ki_ = 2.0f * bandwidth;  // basic conversion to discrete time
     input_filter_kp_ = 0.25f * (input_filter_ki_ * input_filter_ki_); // Critically damped
 }
 
+// 根据速度反馈和速度上限约束转矩，vel_limit 表示速度上限，vel_estimate 表示估算速度
+// vel_gain 表示速度环比例增益，torque 表示转矩
 static float limitVel(const float vel_limit, const float vel_estimate, const float vel_gain, const float torque) {
-    float Tmax = (vel_limit - vel_estimate) * vel_gain;
-    float Tmin = (-vel_limit - vel_estimate) * vel_gain;
+    float Tmax = (vel_limit - vel_estimate) * vel_gain; // 时间上限
+    float Tmin = (-vel_limit - vel_estimate) * vel_gain; // 时间下限
     return std::clamp(torque, Tmin, Tmax);
 }
 
+// 根据输入模式和反馈计算输出转矩
 bool Controller::update() {
-    std::optional<float> pos_estimate_linear = pos_estimate_linear_src_.present();
-    std::optional<float> pos_estimate_circular = pos_estimate_circular_src_.present();
-    std::optional<float> pos_wrap = pos_wrap_src_.present();
-    std::optional<float> vel_estimate = vel_estimate_src_.present();
+    std::optional<float> pos_estimate_linear = pos_estimate_linear_src_.present(); // 位置估计值线性
+    std::optional<float> pos_estimate_circular = pos_estimate_circular_src_.present(); // 位置估计值周期性
+    std::optional<float> pos_wrap = pos_wrap_src_.present(); // 位置折返
+    std::optional<float> vel_estimate = vel_estimate_src_.present(); // 估算速度
 
-    std::optional<float> anticogging_pos_estimate = axis_->encoder_.pos_estimate_.present();
-    std::optional<float> anticogging_vel_estimate = axis_->encoder_.vel_estimate_.present();
+    std::optional<float> anticogging_pos_estimate = axis_->encoder_.pos_estimate_.present(); // 齿槽转矩补偿位置估计值
+    std::optional<float> anticogging_vel_estimate = axis_->encoder_.vel_estimate_.present(); // 齿槽转矩补偿速度估计值
 
+    // 外部 STEP/DIR 脉冲数量转换为目标位置
     if (axis_->step_dir_active_) {
         if (config_.circular_setpoints) {
             if (!pos_wrap.has_value()) {
@@ -161,6 +177,7 @@ bool Controller::update() {
         }
     }
 
+    // 齿槽转矩（Cogging Torque）：永磁体与定子齿槽相互作用产生的周期性转矩波动
     if (config_.anticogging.calib_anticogging) {
         if (!anticogging_pos_estimate.has_value() || !anticogging_vel_estimate.has_value()) {
             set_error(ERROR_INVALID_ESTIMATE);
@@ -184,29 +201,29 @@ bool Controller::update() {
         case INPUT_MODE_INACTIVE: {
             // do nothing
         } break;
-        case INPUT_MODE_PASSTHROUGH: {
+        case INPUT_MODE_PASSTHROUGH: { // 直接赋值
             pos_setpoint_ = input_pos_;
             vel_setpoint_ = input_vel_;
             torque_setpoint_ = input_torque_; 
         } break;
-        case INPUT_MODE_VEL_RAMP: {
-            float max_step_size = std::abs(current_meas_period * config_.vel_ramp_rate);
-            float full_step = input_vel_ - vel_setpoint_;
-            float step = std::clamp(full_step, -max_step_size, max_step_size);
+        case INPUT_MODE_VEL_RAMP: { // 速度斜坡
+            float max_step_size = std::abs(current_meas_period * config_.vel_ramp_rate); // 最大步进大小
+            float full_step = input_vel_ - vel_setpoint_; // 全部步进
+            float step = std::clamp(full_step, -max_step_size, max_step_size); // 步进
 
             vel_setpoint_ += step;
             torque_setpoint_ = (step / current_meas_period) * config_.inertia;
         } break;
-        case INPUT_MODE_TORQUE_RAMP: {
-            float max_step_size = std::abs(current_meas_period * config_.torque_ramp_rate);
-            float full_step = input_torque_ - torque_setpoint_;
-            float step = std::clamp(full_step, -max_step_size, max_step_size);
+        case INPUT_MODE_TORQUE_RAMP: { // 力矩斜坡
+            float max_step_size = std::abs(current_meas_period * config_.torque_ramp_rate); // 最大步进大小
+            float full_step = input_torque_ - torque_setpoint_; // 全部步进
+            float step = std::clamp(full_step, -max_step_size, max_step_size); // 步进
 
             torque_setpoint_ += step;
         } break;
-        case INPUT_MODE_POS_FILTER: {
+        case INPUT_MODE_POS_FILTER: { // TODO:二阶位置跟踪滤波器
             // 2nd order pos tracking filter
-            float delta_pos = input_pos_ - pos_setpoint_; // Pos error
+            float delta_pos = input_pos_ - pos_setpoint_; // 增量位置 | Pos error
             if (config_.circular_setpoints) {
                 if (!pos_wrap.has_value()) {
                     set_error(ERROR_INVALID_CIRCULAR_RANGE);
@@ -214,17 +231,17 @@ bool Controller::update() {
                 }
                 delta_pos = wrap_pm(delta_pos, *pos_wrap);
             }
-            float delta_vel = input_vel_ - vel_setpoint_; // Vel error
-            float accel = input_filter_kp_*delta_pos + input_filter_ki_*delta_vel; // Feedback
+            float delta_vel = input_vel_ - vel_setpoint_; // 增量速度 | Vel error
+            float accel = input_filter_kp_*delta_pos + input_filter_ki_*delta_vel; // 加速度 | Feedback
             torque_setpoint_ = accel * config_.inertia; // Accel
             vel_setpoint_ += current_meas_period * accel; // delta vel
             pos_setpoint_ += current_meas_period * vel_setpoint_; // Delta pos
         } break;
-        case INPUT_MODE_MIRROR: {
+        case INPUT_MODE_MIRROR: { // 双轴跟随
             if (config_.axis_to_mirror < AXIS_COUNT) {
-                std::optional<float> other_pos = axes[config_.axis_to_mirror].encoder_.pos_estimate_.present();
-                std::optional<float> other_vel = axes[config_.axis_to_mirror].encoder_.vel_estimate_.present();
-                std::optional<float> other_torque = axes[config_.axis_to_mirror].controller_.torque_output_.present();
+                std::optional<float> other_pos = axes[config_.axis_to_mirror].encoder_.pos_estimate_.present(); // 另一个对象位置
+                std::optional<float> other_vel = axes[config_.axis_to_mirror].encoder_.vel_estimate_.present(); // 另一个对象速度
+                std::optional<float> other_torque = axes[config_.axis_to_mirror].controller_.torque_output_.present(); // 另一个对象转矩
 
                 if (!other_pos.has_value() || !other_vel.has_value() || !other_torque.has_value()) {
                     set_error(ERROR_INVALID_ESTIMATE);
@@ -242,7 +259,7 @@ bool Controller::update() {
         // case INPUT_MODE_MIX_CHANNELS: {
         //     // NOT YET IMPLEMENTED
         // } break;
-        case INPUT_MODE_TRAP_TRAJ: {
+        case INPUT_MODE_TRAP_TRAJ: { // 梯形速度轨迹规划(位置-速度-加速度)
             if(input_pos_updated_){
                 move_to_pos(input_pos_);
                 input_pos_updated_ = false;
@@ -259,7 +276,7 @@ bool Controller::update() {
                 torque_setpoint_ = 0.0f;
                 trajectory_done_ = true;
             } else {
-                TrapezoidalTrajectory::Step_t traj_step = axis_->trap_traj_.eval(axis_->trap_traj_.t_);
+                TrapezoidalTrajectory::Step_t traj_step = axis_->trap_traj_.eval(axis_->trap_traj_.t_); // 轨迹步进
                 pos_setpoint_ = traj_step.Y;
                 vel_setpoint_ = traj_step.Yd;
                 torque_setpoint_ = traj_step.Ydd * config_.inertia;
@@ -267,10 +284,10 @@ bool Controller::update() {
             }
             anticogging_pos_estimate = pos_setpoint_; // FF the position setpoint instead of the pos_estimate
         } break;
-        case INPUT_MODE_TUNING: {
+        case INPUT_MODE_TUNING: { // 正弦信号注入(注入周期性测试信号，观察系统频率响应及控制器跟踪能力)
             autotuning_phase_ = wrap_pm_pi(autotuning_phase_ + (2.0f * M_PI * autotuning_.frequency * current_meas_period));
-            float c = our_arm_cos_f32(autotuning_phase_);
-            float s = our_arm_sin_f32(autotuning_phase_);
+            float c = our_arm_cos_f32(autotuning_phase_); // 自动调谐相位的余弦
+            float s = our_arm_sin_f32(autotuning_phase_); // 自动调谐相位的正弦
             pos_setpoint_ = input_pos_ + autotuning_.pos_amplitude * s; // + pos_amp_c * c
             vel_setpoint_ = input_vel_ + autotuning_.vel_amplitude * c;
             torque_setpoint_ = input_torque_ + autotuning_.torque_amplitude * -s;
@@ -286,15 +303,16 @@ bool Controller::update() {
     if(config_.enable_vel_limit) {
         vel_setpoint_ = std::clamp(vel_setpoint_, -config_.vel_limit, config_.vel_limit);
     }
-    const float Tlim = axis_->motor_.max_available_torque();
+
+    const float Tlim = axis_->motor_.max_available_torque(); // 取自 axis_->motor_.max_available_torque()
     torque_setpoint_ = std::clamp(torque_setpoint_, -Tlim, Tlim);
 
-    // Position control
+    // Position control only Kp+速度前馈
     // TODO Decide if we want to use encoder or pll position here
-    float gain_scheduling_multiplier = 1.0f;
-    float vel_des = vel_setpoint_;
+    float gain_scheduling_multiplier = 1.0f; // 增益调度倍率
+    float vel_des = vel_setpoint_; // 速度des
     if (config_.control_mode >= CONTROL_MODE_POSITION_CONTROL) {
-        float pos_err;
+        float pos_err; // 目标位置与估算位置之差
 
         if (config_.circular_setpoints) {
             if (!pos_estimate_circular.has_value() || !pos_wrap.has_value()) {
@@ -316,14 +334,15 @@ bool Controller::update() {
 
         vel_des += config_.pos_gain * pos_err;
         // V-shaped gain shedule based on position error
-        float abs_pos_err = std::abs(pos_err);
+        float abs_pos_err = std::abs(pos_err); // 绝对值位置误差
         if (config_.enable_gain_scheduling && abs_pos_err <= config_.gain_scheduling_width) {
+            // 位置误差接近零时，逐渐降低速度环 P 和 I 增益，减少位置保持时的抖动
             gain_scheduling_multiplier = abs_pos_err / config_.gain_scheduling_width;
         }
     }
 
     // Velocity limiting
-    float vel_lim = config_.vel_limit;
+    float vel_lim = config_.vel_limit; // 速度限值
     if (config_.enable_vel_limit) {
         vel_des = std::clamp(vel_des, -vel_lim, vel_lim);
     }
@@ -342,11 +361,13 @@ bool Controller::update() {
 
     // TODO: Change to controller working in torque units
     // Torque per amp gain scheduling (ACIM)
-    float vel_gain = config_.vel_gain;
-    float vel_integrator_gain = config_.vel_integrator_gain;
-    if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
-        float effective_flux = axis_->acim_estimator_.rotor_flux_;
-        float minflux = axis_->motor_.config_.acim_gain_min_flux;
+    float vel_gain = config_.vel_gain; // 速度环比例增益
+    float vel_integrator_gain = config_.vel_integrator_gain; // 速度环积分增益
+
+    // 感应电机的转矩产生能力与转子磁链有关，因此根据磁链大小动态调整速度环增益
+    if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) { 
+        float effective_flux = axis_->acim_estimator_.rotor_flux_; // 有效磁链
+        float minflux = axis_->motor_.config_.acim_gain_min_flux; // 最小磁链
         if (std::abs(effective_flux) < minflux)
             effective_flux = std::copysignf(minflux, effective_flux);
         vel_gain /= effective_flux;
@@ -356,27 +377,30 @@ bool Controller::update() {
     }
 
     // Velocity control
-    float torque = torque_setpoint_;
+    float torque = torque_setpoint_; // 转矩
 
     // Anti-cogging is enabled after calibration
     // We get the current position and apply a current feed-forward
     // ensuring that we handle negative encoder positions properly (-1 == motor->encoder.encoder_cpr - 1)
+    // 齿槽转矩前馈补偿(改善电机的低速平稳性)
     if (anticogging_valid_ && config_.anticogging.anticogging_enabled) {
         if (!anticogging_pos_estimate.has_value()) {
             set_error(ERROR_INVALID_ESTIMATE);
             return false;
         }
-        float anticogging_pos = *anticogging_pos_estimate / axis_->encoder_.getCoggingRatio();
+        float anticogging_pos = *anticogging_pos_estimate / axis_->encoder_.getCoggingRatio(); // 齿槽转矩补偿位置
         torque += config_.anticogging.cogging_map[std::clamp(mod((int)anticogging_pos, 3600), 0, 3600)];
     }
 
-    float v_err = 0.0f;
+    // 速度环
+    float v_err = 0.0f; // v误差
     if (config_.control_mode >= CONTROL_MODE_VELOCITY_CONTROL) {
         if (!vel_estimate.has_value()) {
             set_error(ERROR_INVALID_ESTIMATE);
             return false;
         }
 
+        // Tff+Tcogg+Tp(速度)+Ti(速度)
         v_err = vel_des - *vel_estimate;
         torque += (vel_gain * gain_scheduling_multiplier) * v_err;
 
@@ -385,6 +409,7 @@ bool Controller::update() {
     }
 
     // Velocity limiting in current mode
+    // 力矩模式下的速度限制
     if (config_.control_mode < CONTROL_MODE_VELOCITY_CONTROL && config_.enable_torque_mode_vel_limit) {
         if (!vel_estimate.has_value()) {
             set_error(ERROR_INVALID_ESTIMATE);
@@ -394,7 +419,7 @@ bool Controller::update() {
     }
 
     // Torque limiting
-    bool limited = false;
+    bool limited = false; // 限幅后
     if (torque > Tlim) {
         limited = true;
         torque = Tlim;
@@ -408,8 +433,8 @@ bool Controller::update() {
     if (config_.control_mode < CONTROL_MODE_VELOCITY_CONTROL) {
         // reset integral if not in use
         vel_integrator_torque_ = 0.0f;
-    } else {
-        if (limited) {
+    } else { // 速度环积分抗饱和
+        if (limited) { // 积分值乘以 0.99 衰减
             // TODO make decayfactor configurable
             vel_integrator_torque_ *= 0.99f;
         } else {
@@ -419,8 +444,8 @@ bool Controller::update() {
         vel_integrator_torque_ = std::clamp(vel_integrator_torque_, -config_.vel_integrator_limit, config_.vel_integrator_limit);
     }
 
-    float ideal_electrical_power = 0.0f;
-    if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL) {
+    float ideal_electrical_power = 0.0f; // 理想电气功率
+    if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL) { // 电气功率扣除铜损
         ideal_electrical_power = axis_->motor_.current_control_.power_ - \
             SQ(axis_->motor_.current_control_.Iq_measured_) * 1.5f * axis_->motor_.config_.phase_resistance - \
             SQ(axis_->motor_.current_control_.Id_measured_) * 1.5f * axis_->motor_.config_.phase_resistance;
@@ -435,12 +460,13 @@ bool Controller::update() {
     // If mechanical power is negative (braking) and measured power is positive, something is wrong
     // This indicates that the controller is trying to stop, but torque is being produced.
     // Usually caused by an incorrect encoder offset
+    // TODO:Spinout 防飞车保护(如果控制器正在尝试制动电机，但电气功率仍然表现为向电机输入能量，说明控制可能出现异常)
     if (mechanical_power_ < config_.spinout_mechanical_power_threshold && electrical_power_ > config_.spinout_electrical_power_threshold) {
         set_error(ERROR_SPINOUT_DETECTED);
         return false;
     }
 
-    torque_output_ = torque;
+    torque_output_ = torque; // 最终力矩
 
     // TODO: this is inconsistent with the other errors which are sticky.
     // However if we make ERROR_INVALID_ESTIMATE sticky then it will be

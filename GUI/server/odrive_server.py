@@ -17,15 +17,20 @@ import traceback
 # Flush stdout by default
 # Source:
 # https://stackoverflow.com/questions/230751/how-to-flush-output-of-python-print
+# 原有打印
 old_print = print
+# 打印，args 表示参数，kwargs 表示关键字参数
 def print(*args, **kwargs):
     kwargs.pop('flush', False)
     old_print(*args, **kwargs)
+    # 文件
     file = kwargs.get('file', sys.stdout)
     file.flush() if file is not None else sys.stdout.flush()
 
+# 应用
 app = flask.Flask(__name__)
 # disable logging, very noisy!
+# 日志
 log = logging.getLogger('werkzeug')
 log.disabled = True
 app.config['SECRET_KEY'] = 'secret'
@@ -36,6 +41,7 @@ app.config.update(
 )
 CORS(app, support_credentials=True)
 Payload.max_decode_packets = 500
+# 与后端通信的Socket.IO接口
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode = "threading")
 
 #def get_odrive():
@@ -45,15 +51,19 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode = "threading")
 #    print("odrives found")
 #    socketio.emit('odrive-found')
 
+# 已发现设备，device 表示设备
 async def discovered_device(device):
     # when device is discovered, add it to list of serial numbers and global odrive list
     # shamelessly lifted from odrive python package
+    # 设备序列号
     serial_number = await odrive.get_serial_number_str(device)
     if serial_number in globals()['discovered_devices']:
+        # 索引
         index = globals()['discovered_devices'].index(serial_number)
     else:
         globals()['discovered_devices'].append(serial_number)
         index = len(globals()['discovered_devices']) - 1
+    # 设备名称
     odrive_name = "odrive" + str(index)
 
     # add to list of odrives
@@ -62,20 +72,26 @@ async def discovered_device(device):
     globals()['odrives'][odrive_name] = device
     globals()['odrives_status'][odrive_name] = True
     print("Found " + str(serial_number))
+    # 键
     print("odrive list: " + str([key for key in globals()['odrives'].keys()]))
     # tell GUI the status of known ODrives (previously connected and then disconnected ODrives will be "False")
     socketio.emit('odrives-status', json.dumps(globals()['odrives_status']))
     # triggers a getODrives socketio message
     socketio.emit('odrive-found')
 
+# 启动发现
 def start_discovery():
     print("starting disco loop...")
+    # 日志
     log = fibre.Logger(verbose = False)
 
+    # 通信域
     domain = fibre.Domain("usb:idVendor=0x1209,idProduct=0x0D32,bInterfaceClass=0,bInterfaceSubClass=1,bInterfaceProtocol=0")
     domain = domain.__enter__()
+    # 发现
     discovery = domain.run_discovery(discovered_device)
 
+# 处理断开，odrive_name 表示设备名称
 def handle_disconnect(odrive_name):
     print("lost odrive")
     globals()['odrives_status'][odrive_name] = False
@@ -84,27 +100,32 @@ def handle_disconnect(odrive_name):
     socketio.emit('odrives-status', json.dumps(globals()['odrives_status']))
 
 @socketio.on('findODrives')
+# 获取ODrives，message 表示消息
 def getODrives(message):
     print("looking for odrive")
     start_discovery()
 
 @socketio.on('enableSampling')
+# 启用采样，message 表示消息
 def enableSampling(message):
     print("sampling enabled")
     session['samplingEnabled'] = True
     emit('samplingEnabled')
 
 @socketio.on('stopSampling')
+# 停止采样，message 表示消息
 def stopSampling(message):
     session['samplingEnabled'] = False
     emit('samplingDisabled')
 
 @socketio.on('sampledVarNames')
+# 已采样变量名称列表，message 表示消息
 def sampledVarNames(message):
     session['sampledVars'] = message
     print(session['sampledVars'])
     
 @socketio.on('startSampling')
+# 发送样本，message 表示消息
 def sendSamples(message):
     print(session['samplingEnabled'])
     while session['samplingEnabled']:
@@ -112,20 +133,24 @@ def sendSamples(message):
         time.sleep(0.02)
 
 @socketio.on('message')
+# 处理消息，message 表示消息
 def handle_message(message):
     print(message)
     emit('response', 'hello from server!')
 
 @socketio.on('getODrives')
+# 获取可访问的ODrive设备集合，data 表示数据
 def get_odrives(data):
     # spinlock
     while globals()['inUse']:
         time.sleep(0.1)
 
     globals()['inUse'] = True
+    # ODrive字典
     odriveDict = {}
     #for (index, odrv) in enumerate(globals()['odrives']):
     #    odriveDict["odrive" + str(index)] = dictFromRO(odrv)
+    # 键
     for key in globals()['odrives_status'].keys():
         if globals()['odrives_status'][key] == True:
             odriveDict[key] = dictFromRO(globals()['odrives'][key])
@@ -133,6 +158,7 @@ def get_odrives(data):
     emit('odrives', json.dumps(odriveDict))
 
 @socketio.on('getProperty')
+# 获取属性，message 表示消息
 def get_property(message):
     # message is dict natively
     # will be {"path": "odriveX.axisY.blah.blah"}
@@ -140,11 +166,13 @@ def get_property(message):
         time.sleep(0.1)
     if globals()['odrives_status'][message["path"].split('.')[0]]:
         globals()['inUse'] = True
+        # 数值
         val = getVal(globals()['odrives'], message["path"].split('.'))
         globals()['inUse'] = False
         emit('ODriveProperty', json.dumps({"path": message["path"], "val": val}))
 
 @socketio.on('setProperty')
+# 设置属性，message 表示消息
 def set_property(message):
     # message is {"path":, "val":, "type":}
     while globals()['inUse']:
@@ -152,11 +180,13 @@ def set_property(message):
     globals()['inUse'] = True
     print("From setProperty event handler: " + str(message))
     postVal(globals()['odrives'], message["path"].split('.'), message["val"], message["type"])
+    # 数值
     val = getVal(globals()['odrives'], message["path"].split('.'))
     globals()['inUse'] = False
     emit('ODriveProperty', json.dumps({"path": message["path"], "val": val}))
 
 @socketio.on('callFunction')
+# 调用函数，message 表示消息
 def call_function(message):
     # message is {"path"}, no args yet (do we know which functions accept arguments from the odrive tree directly?)
     while globals()['inUse']:
@@ -167,14 +197,19 @@ def call_function(message):
     globals()['inUse'] = False
 
 @app.route('/', methods=['GET'])
+# 主目录
 def home():
     return "<h1>ODrive GUI Server</h1>"
 
+# 字典从只读，RO 表示只读
 def dictFromRO(RO):
     # create dict from an odrive RemoteObject that's suitable for sending as JSON
+    # 返回字典
     returnDict = {}
 
+    # 键
     for key in dir(RO):
+        # 取自 getattr(RO, key)
         v = getattr(RO, key)
         if not key.startswith('_') and isinstance(v, fibre.libfibre.RemoteObject):
             # recurse
@@ -183,7 +218,9 @@ def dictFromRO(RO):
         elif key.startswith('_') and key.endswith('_property'):
             # grab value of that property
             # indicate if this property can be written or not
+            # 数值
             val = str(v.read())
+            # 类型
             _type = str(v.read._outputs[0][1])
             if val == "inf":
                 val = "Infinity"
@@ -201,14 +238,19 @@ def dictFromRO(RO):
 
     return returnDict
 
+# post数值，odrives 表示可访问的ODrive设备集合，keyList 表示用于逐层访问对象的键序列，value 表示值
+# argType 表示参数类型
 def postVal(odrives, keyList, value, argType):
     # expect a list of keys in the form of ["key1", "key2", "keyN"]
     # "key1" will be "odriveN"
     # like this: postVal(odrives, ["odrive0","axis0","config","calibration_lockin","accel"], 17.0)
     try:
+        # ODrive设备对象
         odrv = keyList.pop(0)
+        # 只读
         RO = odrives[odrv]
         keyList[-1] = '_' + keyList[-1] + '_property'
+        # 键
         for key in keyList:
             RO = getattr(RO, key)
         if argType == "number":
@@ -227,13 +269,18 @@ def postVal(odrives, keyList, value, argType):
     except Exception as ex:
         print("exception in postVal: ", traceback.format_exc())
 
+# 获取数值，odrives 表示可访问的ODrive设备集合，keyList 表示用于逐层访问对象的键序列
 def getVal(odrives, keyList):
     try:
+        # ODrive设备对象
         odrv = keyList.pop(0)
+        # 只读
         RO = odrives[odrv]
         keyList[-1] = '_' + keyList[-1] + '_property'
+        # 键
         for key in keyList:
             RO = getattr(RO, key)
+        # 返回值数值
         retVal = RO.read()
         if retVal == math.inf:
             retVal = "Infinity"
@@ -246,21 +293,29 @@ def getVal(odrives, keyList):
         print("exception in getVal: ", traceback.format_exc())
         return 0
 
+# 获取已采样数据，vars 表示变量集
 def getSampledData(vars):
     #use getVal to populate a dict
     #return a dict {path:value}
+    # 样本
     samples = {}
+    # 对象或文件的访问路径
     for path in vars["paths"]:
+        # 键列表
         keys = path.split('.')
         samples[path] = getVal(globals()['odrives'], keys)
 
     return samples
 
+# 调用函数，odrives 表示可访问的ODrive设备集合，keyList 表示用于逐层访问对象的键序列
 def callFunc(odrives, keyList):
     try:
         #index = int(''.join([char for char in keyList.pop(0) if char.isnumeric()]))
+        # ODrive设备对象
         odrv = keyList.pop(0)
+        # 只读
         RO = odrives[odrv]
+        # 键
         for key in keyList:
             RO = getattr(RO, key)
         if hasattr(RO, '__call__'):
@@ -275,6 +330,7 @@ if __name__ == "__main__":
     #print(sys.argv[1:])
     # try to import based on command line arguments or config file
 
+    # 选项路径
     for optPath in sys.argv[1:]:
         print("adding " + str(optPath.rstrip()) + " to import path for odrive_server.py")
         sys.path.insert(0,optPath.rstrip())
@@ -293,6 +349,7 @@ if __name__ == "__main__":
     globals()['inUse'] = False
 
     log = fibre.Logger(verbose=False)
+    # 关闭
     shutdown = fibre.Event()
 
     socketio.run(app, host='0.0.0.0', port=5000)

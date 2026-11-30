@@ -61,15 +61,15 @@
 
 /* USER CODE END Includes */
 
-extern CAN_HandleTypeDef hcan1;
+extern CAN_HandleTypeDef hcan1; // CAN1外设句柄
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 
-void MX_CAN1_Init(void);
+void MX_CAN1_Init(void); // 初始化CAN1外设配置
 
 /* USER CODE BEGIN Prototypes */
 

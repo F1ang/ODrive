@@ -37,19 +37,32 @@ import random
 # Ar, Dr and Vr              Reached values of acceleration and velocity
 
 # Test scales:
+# 位置范围
 pos_range  = 10000.0
+# 速度上限范围
 Vmax_range = 8000.0
+# 加速度上限范围
 Amax_range = 10000.0
+# 绘制范围
 plot_range = 10000.0
 
 
+# 初始化规划梯形轨迹实例，Xf 表示目标位置，Xi 表示起始位置，Vi 表示初速度，Vmax 表示速度上限，Amax 表示加速度上限
+# Dmax 表示减速度幅值上限
 def PlanTrap(Xf, Xi, Vi, Vmax, Amax, Dmax):
+    # 起点到目标的位移
     dX = Xf - Xi    # Distance to travel
+    # 从初速度制动至零所需的距离
     stop_dist = Vi**2 / (2*Dmax)  # Minimum stopping distance
+    # 按初速度方向制动所需的位移
     dXstop = np.sign(Vi)*stop_dist # Minimum stopping displacement
+    # 巡航速度的方向符号
     s = np.sign(dX - dXstop)   # Sign of coast velocity (if any)
+    # 加速段采用的有符号加速度
     Ar = s*Amax     # Maximum Acceleration (signed)
+    # 减速段采用的有符号加速度
     Dr = -s*Dmax    # Maximum Deceleration (signed)
+    # 匀速段的有符号速度
     Vr = s*Vmax     # Maximum Velocity (signed)
 
     # If we start with a speed faster than cruising, then we need to decel instead of accel
@@ -59,11 +72,14 @@ def PlanTrap(Xf, Xi, Vi, Vmax, Amax, Dmax):
         Ar = -s*Amax
 
     # Time to accel/decel to/from Vr (cruise speed)
+    # 加速段持续时间
     Ta = (Vr-Vi)/Ar
+    # 减速段持续时间
     Td = -Vr/Dr
 
     # Integral of velocity ramps over the full accel and decel times to get
     # minimum displacement required to reach cuising speed
+    # 达到巡航速度再制动所需的位移
     dXmin = Ta*(Vr+Vi)/2.0 + Td*(Vr)/2.0
 
     # Are we displacing enough to reach cruising speed?
@@ -75,11 +91,13 @@ def PlanTrap(Xf, Xi, Vi, Vmax, Amax, Dmax):
         Vr = s*math.sqrt((Dr*Vi**2 + 2*Ar*Dr*dX) / (Dr-Ar))
         Ta = max(0, (Vr - Vi)/Ar)
         Td = max(0, -Vr/Dr)
+        # 匀速段持续时间
         Tv = 0
     else:
         print("Long move:")
         Tv = (dX - dXmin)/Vr # Coasting time
 
+    # 轨迹总时长
     Tf = Ta+Tv+Td
 
     print("Xi: {:.2f}\tXf: {:.2f}\tVi: {:.2f}".format(Xi, Xf, Vi))
@@ -90,18 +108,28 @@ def PlanTrap(Xf, Xi, Vi, Vmax, Amax, Dmax):
 
     return (Ar, Vr, Dr, Ta, Tv, Td, Tf)
 
+# 初始化求值梯形轨迹实例，Xf 表示目标位置，Xi 表示起始位置，Vi 表示初速度，Ar 表示加速段采用的有符号加速度
+# Vr 表示匀速段的有符号速度，Dr 表示减速段采用的有符号加速度，Ta 表示加速段持续时间，Tv 表示匀速段持续时间
+# Td 表示减速段持续时间，Tf 表示轨迹总时长
 def EvalTrap(Xf, Xi, Vi, Ar, Vr, Dr, Ta, Tv, Td, Tf):
     # Create the time series and preallocate the position, velocity, and acceleration arrays
+    # t轨迹
     t_traj = np.arange(0, Tf+0.1, 1/10000)
+    # 初值为 [None]*len(t_traj)
     y = [None]*len(t_traj)
+    # 规划速度
     yd = [None]*len(t_traj)
+    # 规划加速度
     ydd = [None]*len(t_traj)
 
     # We only know acceleration (Ar and Dr), so we integrate to create
     # the velocity and position curves
+    # y加速度
     y_Accel = Xi + Vi*Ta + 0.5*Ar*Ta**2
 
+    # 当前迭代的索引
     for i in range(len(t_traj)):
+        # 相对轨迹起点的时间
         t = t_traj[i]
         if t < 0: # Initial conditions
             y[i]   = Xi
@@ -116,6 +144,7 @@ def EvalTrap(Xf, Xi, Vi, Ar, Vr, Dr, Ta, Tv, Td, Tf):
             yd[i]  = Vr
             ydd[i] = 0
         elif t < Tf: # Deceleration
+            # 相对轨迹终点的时间
             td     = t-Tf
             y[i]   = Xf + 0*td + 0.5*Dr*td**2
             yd[i]  = 0 + Dr*td
@@ -127,12 +156,17 @@ def EvalTrap(Xf, Xi, Vi, Ar, Vr, Dr, Ta, Tv, Td, Tf):
         else:
             raise ValueError("t = {} is outside of considered range".format(t))
         
+    # 状态增量
     dy = np.diff(y)
+    # 状态增量最大
     dy_max = np.max(np.abs(dy))
+    # 取自 np.diff(yd)
     dyd = np.diff(yd)
+    # dyd最大
     dyd_max = np.max(np.abs(dyd))
     print("dy_max: {:.2f}\tdyd_max: {:.2f}".format(dy_max, dyd_max))
 
+    # 错误
     error = False
     if dy_max/pos_range > 0.001:
         print("---------- Bad Pos Continuity --------------------")
@@ -158,30 +192,47 @@ def EvalTrap(Xf, Xi, Vi, Ar, Vr, Dr, Ta, Tv, Td, Tf):
 
     return (y, yd, ydd, t_traj)
 
+# 图形测试
 def graphical_test():
+    # 编号行数
     numRows = 3
+    # 编号列数
     numCols = 5
+    # fig 为Matplotlib图形对象，axes 表示各轴
     fig, axes = plt.subplots(numRows, numCols)
     random.seed(3) # Repeatable tests by using specific seed
+    # 当前测试或绘图迭代序号
     for x in range(numRows*numCols):
+        # 当前行
         rownow = int(x/numCols)
+        # 当前列
         colnow = x % numCols
         print("row: {}, col: {}".format(rownow, colnow))
 
+        # 速度上限
         Vmax = random.uniform(0.1*Vmax_range, Vmax_range)
+        # 加速度上限
         Amax = random.uniform(0.1*Amax_range, Amax_range)
+        # 减速度幅值上限
         Dmax = Amax
+        # 目标位置
         Xf = random.uniform(-pos_range, pos_range)
+        # 起始位置
         Xi = random.uniform(-pos_range, pos_range)
         if random.random() <= 0.5:
+            # 初速度
             Vi = random.uniform(-Vmax*1.5, Vmax*1.5)
         else:
             Vi = 0
 
+        # Ar 表示加速段采用的有符号加速度，Vr 表示匀速段的有符号速度，Dr 表示减速段采用的有符号加速度，Ta 表示加速段持续时间
+        # Tv 表示匀速段持续时间，Td 表示减速段持续时间，Tf 表示轨迹总时长
         (Ar, Vr, Dr, Ta, Tv, Td, Tf) = PlanTrap(Xf, Xi, Vi, Vmax, Amax, Dmax)
+        # Y 表示规划位置，Yd 表示规划轨迹的瞬时速度，Ydd 表示规划轨迹的瞬时加速度，t 表示相对轨迹起点的时间
         (Y, Yd, Ydd, t) = EvalTrap(Xf, Xi, Vi, Ar, Vr, Dr, Ta, Tv, Td, Tf)
 
         # Plotting
+        # 主绘图坐标轴
         ax1 = axes[rownow, colnow]
         # Vel limits (draw first for clearer z-order)
         ax1.plot([t[0], t[-1]], [Vmax, Vmax], 'g--')
@@ -201,21 +252,32 @@ def graphical_test():
 
     plt.show()
 
+# 大测试
 def large_test():
     random.seed(1) # Repeatable tests by using specific seed
+    # 当前测试或绘图迭代序号
     for x in range(100):
         print("Test {}".format(x))
+        # 速度上限
         Vmax = random.uniform(0.1*Vmax_range, Vmax_range)
+        # 加速度上限
         Amax = random.uniform(0.1*Amax_range, Amax_range)
+        # 减速度幅值上限
         Dmax = Amax
+        # 目标位置
         Xf = random.uniform(-pos_range, pos_range)
+        # 起始位置
         Xi = random.uniform(-pos_range, pos_range)
         if random.random() <= 0.5:
+            # 初速度
             Vi = random.uniform(-Vmax*1.5, Vmax*1.5)
         else:
             Vi = 0
 
+        # Ar 表示加速段采用的有符号加速度，Vr 表示匀速段的有符号速度，Dr 表示减速段采用的有符号加速度，Ta 表示加速段持续时间
+        # Tv 表示匀速段持续时间，Td 表示减速段持续时间，Tf 表示轨迹总时长
         (Ar, Vr, Dr, Ta, Tv, Td, Tf) = PlanTrap(Xf, Xi, Vi, Vmax, Amax, Dmax)
+        # Y 表示规划位置，Yd 表示规划轨迹的瞬时速度，Ydd 表示规划轨迹的瞬时加速度，t 表示相对轨迹起点的时间
         (Y, Yd, Ydd, t) = EvalTrap(Xf, Xi, Vi, Ar, Vr, Dr, Ta, Tv, Td, Tf)
 
         print()

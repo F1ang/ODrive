@@ -66,11 +66,11 @@
 
 /* USER CODE END PV */
 
-PCD_HandleTypeDef hpcd_USB_OTG_FS;
-void _Error_Handler(char * file, int line);
+PCD_HandleTypeDef hpcd_USB_OTG_FS;  // 全速USB外设控制器句柄
+void _Error_Handler(char * file, int line);  // 处理初始化或运行错误，file 表示文件，line 表示行
 
 /* External functions --------------------------------------------------------*/
-void SystemClock_Config(void);
+void SystemClock_Config(void);  // 配置系统时钟源、倍频与总线分频
 
 /* USER CODE BEGIN 0 */
 /* USER CODE END 0 */
@@ -90,9 +90,9 @@ void SystemClock_Config(void);
 *******************************************************************************/
 /* MSP Init */
 
-void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
+void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)  // 配置PCD外设所需的底层硬件资源，pcdHandle 为USB外设控制器句柄
 {
-  GPIO_InitTypeDef GPIO_InitStruct;
+  GPIO_InitTypeDef GPIO_InitStruct;  // GPIO的引脚、模式及上下拉配置
   if(pcdHandle->Instance==USB_OTG_FS)
   {
   /* USER CODE BEGIN USB_OTG_FS_MspInit 0 */
@@ -122,7 +122,7 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
   }
 }
 
-void HAL_PCD_MspDeInit(PCD_HandleTypeDef* pcdHandle)
+void HAL_PCD_MspDeInit(PCD_HandleTypeDef* pcdHandle)  // 释放PCD外设所需的底层硬件资源，pcdHandle 为USB外设控制器句柄
 {
   if(pcdHandle->Instance==USB_OTG_FS)
   {
@@ -152,11 +152,11 @@ void HAL_PCD_MspDeInit(PCD_HandleTypeDef* pcdHandle)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器初始化阶段回调函数，hpcd 为USB外设控制器句柄
 {
-  USBD_StatusTypeDef ret = USBD_OK;
-  USBD_HandleTypeDef *pdev = hpcd->pData;
-  USBD_SetupReqTypedef    *req = &pdev->request;
+  USBD_StatusTypeDef ret = USBD_OK;  // 返回值
+  USBD_HandleTypeDef *pdev = hpcd->pData;  // 设备句柄
+  USBD_SetupReqTypedef    *req = &pdev->request;  // 请求
   USBD_ParseSetupRequest(req, (uint8_t *)hpcd->Setup);
   if ( ( USB_REQ_TYPE_VENDOR == (req->bmRequest & USB_REQ_TYPE_MASK) ) && ( MS_VendorCode == req->bRequest ) )
   {
@@ -180,7 +180,7 @@ void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef *hpcd)
   * @param  epnum: Endpoint number
   * @retval None
   */
-void HAL_PCD_DataOutStageCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
+void HAL_PCD_DataOutStageCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)  // HALUSB外设控制器数据输出阶段回调函数，hpcd 为USB外设控制器句柄，epnum 表示端点编号
 {
   USBD_LL_DataOutStage((USBD_HandleTypeDef*)hpcd->pData, epnum, hpcd->OUT_ep[epnum].xfer_buff);
 }
@@ -191,7 +191,7 @@ void HAL_PCD_DataOutStageCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
   * @param  epnum: Endpoint number
   * @retval None
   */
-void HAL_PCD_DataInStageCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
+void HAL_PCD_DataInStageCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)  // HALUSB外设控制器数据In阶段回调函数，hpcd 为USB外设控制器句柄，epnum 表示端点编号
 {
   USBD_LL_DataInStage((USBD_HandleTypeDef*)hpcd->pData, epnum, hpcd->IN_ep[epnum].xfer_buff);
 }
@@ -201,7 +201,7 @@ void HAL_PCD_DataInStageCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_SOFCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_SOFCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器SOF回调函数，hpcd 为USB外设控制器句柄
 {
   USBD_LL_SOF((USBD_HandleTypeDef*)hpcd->pData);
 }
@@ -211,9 +211,9 @@ void HAL_PCD_SOFCallback(PCD_HandleTypeDef *hpcd)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器复位回调函数，hpcd 为USB外设控制器句柄
 { 
-  USBD_SpeedTypeDef speed = USBD_SPEED_FULL;
+  USBD_SpeedTypeDef speed = USBD_SPEED_FULL;  // 速度
 
   /* Set USB current speed. */
   switch (hpcd->Init.speed)
@@ -241,7 +241,7 @@ void HAL_PCD_ResetCallback(PCD_HandleTypeDef *hpcd)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_SuspendCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_SuspendCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器挂起回调函数，hpcd 为USB外设控制器句柄
 {
   /* Inform USB library that core enters in suspend Mode. */
   USBD_LL_Suspend((USBD_HandleTypeDef*)hpcd->pData);
@@ -263,7 +263,7 @@ void HAL_PCD_SuspendCallback(PCD_HandleTypeDef *hpcd)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_ResumeCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_ResumeCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器恢复回调函数，hpcd 为USB外设控制器句柄
 {
   /* USER CODE BEGIN 3 */
   /* USER CODE END 3 */
@@ -276,7 +276,7 @@ void HAL_PCD_ResumeCallback(PCD_HandleTypeDef *hpcd)
   * @param  epnum: Endpoint number
   * @retval None
   */
-void HAL_PCD_ISOOUTIncompleteCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
+void HAL_PCD_ISOOUTIncompleteCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)  // HALUSB外设控制器ISOOUT未完成回调函数，hpcd 为USB外设控制器句柄，epnum 表示端点编号
 {
   USBD_LL_IsoOUTIncomplete((USBD_HandleTypeDef*)hpcd->pData, epnum);
 }
@@ -287,7 +287,7 @@ void HAL_PCD_ISOOUTIncompleteCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
   * @param  epnum: Endpoint number
   * @retval None
   */
-void HAL_PCD_ISOINIncompleteCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
+void HAL_PCD_ISOINIncompleteCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)  // HALUSB外设控制器ISOIN未完成回调函数，hpcd 为USB外设控制器句柄，epnum 表示端点编号
 {
   USBD_LL_IsoINIncomplete((USBD_HandleTypeDef*)hpcd->pData, epnum);
 }
@@ -297,7 +297,7 @@ void HAL_PCD_ISOINIncompleteCallback(PCD_HandleTypeDef *hpcd, uint8_t epnum)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_ConnectCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_ConnectCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器连接回调函数，hpcd 为USB外设控制器句柄
 {
   USBD_LL_DevConnected((USBD_HandleTypeDef*)hpcd->pData);
 }
@@ -307,7 +307,7 @@ void HAL_PCD_ConnectCallback(PCD_HandleTypeDef *hpcd)
   * @param  hpcd: PCD handle
   * @retval None
   */
-void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd)
+void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd)  // HALUSB外设控制器断开回调函数，hpcd 为USB外设控制器句柄
 {
   USBD_LL_DevDisconnected((USBD_HandleTypeDef*)hpcd->pData);
 }
@@ -321,7 +321,7 @@ void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef *hpcd)
   * @param  pdev: Device handle
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev)
+USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev)  // USB设备底层初始化，pdev 表示设备句柄
 {
   /* Init USB Ip. */
   if (pdev->id == DEVICE_FS) {
@@ -358,10 +358,10 @@ USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev)
   * @param  pdev: Device handle
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_DeInit(USBD_HandleTypeDef *pdev)
+USBD_StatusTypeDef USBD_LL_DeInit(USBD_HandleTypeDef *pdev)  // USB设备底层De初始化，pdev 表示设备句柄
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
 
   hal_status = HAL_PCD_DeInit(pdev->pData);
 
@@ -390,10 +390,10 @@ USBD_StatusTypeDef USBD_LL_DeInit(USBD_HandleTypeDef *pdev)
   * @param  pdev: Device handle
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_Start(USBD_HandleTypeDef *pdev)
+USBD_StatusTypeDef USBD_LL_Start(USBD_HandleTypeDef *pdev)  // USB设备底层启动，pdev 表示设备句柄
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
  
   hal_status = HAL_PCD_Start(pdev->pData);
      
@@ -422,10 +422,10 @@ USBD_StatusTypeDef USBD_LL_Start(USBD_HandleTypeDef *pdev)
   * @param  pdev: Device handle
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_Stop(USBD_HandleTypeDef *pdev)
+USBD_StatusTypeDef USBD_LL_Stop(USBD_HandleTypeDef *pdev)  // USB设备底层停止，pdev 表示设备句柄
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
 
   hal_status = HAL_PCD_Stop(pdev->pData);
 
@@ -457,10 +457,10 @@ USBD_StatusTypeDef USBD_LL_Stop(USBD_HandleTypeDef *pdev)
   * @param  ep_mps: Endpoint max packet size
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t ep_type, uint16_t ep_mps)
+USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t ep_type, uint16_t ep_mps)  // USB设备底层打开端点，pdev 表示设备句柄，ep_addr 表示端点地址，ep_type 表示端点类型，ep_mps 表示端点mps
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
 
   hal_status = HAL_PCD_EP_Open(pdev->pData, ep_addr, ep_mps, ep_type);
 
@@ -490,10 +490,10 @@ USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uin
   * @param  ep_addr: Endpoint number
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_CloseEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
+USBD_StatusTypeDef USBD_LL_CloseEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)  // USB设备底层关闭端点，pdev 表示设备句柄，ep_addr 表示端点地址
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
   
   hal_status = HAL_PCD_EP_Close(pdev->pData, ep_addr);
       
@@ -523,10 +523,10 @@ USBD_StatusTypeDef USBD_LL_CloseEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
   * @param  ep_addr: Endpoint number
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_FlushEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
+USBD_StatusTypeDef USBD_LL_FlushEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)  // USB设备底层刷新端点，pdev 表示设备句柄，ep_addr 表示端点地址
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
   
   hal_status = HAL_PCD_EP_Flush(pdev->pData, ep_addr);
       
@@ -556,10 +556,10 @@ USBD_StatusTypeDef USBD_LL_FlushEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
   * @param  ep_addr: Endpoint number
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_StallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
+USBD_StatusTypeDef USBD_LL_StallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)  // USB设备底层停滞端点，pdev 表示设备句柄，ep_addr 表示端点地址
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
   
   hal_status = HAL_PCD_EP_SetStall(pdev->pData, ep_addr);
 
@@ -589,10 +589,10 @@ USBD_StatusTypeDef USBD_LL_StallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
   * @param  ep_addr: Endpoint number
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_ClearStallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
+USBD_StatusTypeDef USBD_LL_ClearStallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)  // USB设备底层清除停滞端点，pdev 表示设备句柄，ep_addr 表示端点地址
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
   
   hal_status = HAL_PCD_EP_ClrStall(pdev->pData, ep_addr);  
      
@@ -622,9 +622,9 @@ USBD_StatusTypeDef USBD_LL_ClearStallEP(USBD_HandleTypeDef *pdev, uint8_t ep_add
   * @param  ep_addr: Endpoint number
   * @retval Stall (1: Yes, 0: No)
   */
-uint8_t USBD_LL_IsStallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
+uint8_t USBD_LL_IsStallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)  // USB设备底层是否停滞端点，pdev 表示设备句柄，ep_addr 表示端点地址
 {
-  PCD_HandleTypeDef *hpcd = (PCD_HandleTypeDef*) pdev->pData;
+  PCD_HandleTypeDef *hpcd = (PCD_HandleTypeDef*) pdev->pData;  // USB外设控制器句柄
   
   if((ep_addr & 0x80) == 0x80)
   {
@@ -642,10 +642,10 @@ uint8_t USBD_LL_IsStallEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
   * @param  dev_addr: Device address
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_SetUSBAddress(USBD_HandleTypeDef *pdev, uint8_t dev_addr)
+USBD_StatusTypeDef USBD_LL_SetUSBAddress(USBD_HandleTypeDef *pdev, uint8_t dev_addr)  // USB设备底层设置USB地址，pdev 表示设备句柄，dev_addr 表示设备地址
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
   
   hal_status = HAL_PCD_SetAddress(pdev->pData, dev_addr);
      
@@ -677,10 +677,10 @@ USBD_StatusTypeDef USBD_LL_SetUSBAddress(USBD_HandleTypeDef *pdev, uint8_t dev_a
   * @param  size: Data size    
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_Transmit(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t *pbuf, uint32_t size)
+USBD_StatusTypeDef USBD_LL_Transmit(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t *pbuf, uint32_t size)  // USB设备底层发送，pdev 表示设备句柄，ep_addr 表示端点地址，pbuf 表示数据缓冲区指针，size 表示大小
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
 
   hal_status = HAL_PCD_EP_Transmit(pdev->pData, ep_addr, pbuf, size);
      
@@ -712,10 +712,10 @@ USBD_StatusTypeDef USBD_LL_Transmit(USBD_HandleTypeDef *pdev, uint8_t ep_addr, u
   * @param  size: Data size
   * @retval USBD status
   */
-USBD_StatusTypeDef USBD_LL_PrepareReceive(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t *pbuf, uint32_t size)
+USBD_StatusTypeDef USBD_LL_PrepareReceive(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t *pbuf, uint32_t size)  // USB设备底层准备接收，pdev 表示设备句柄，ep_addr 表示端点地址，pbuf 表示数据缓冲区指针，size 表示大小
 {
-  HAL_StatusTypeDef hal_status = HAL_OK;
-  USBD_StatusTypeDef usb_status = USBD_OK;
+  HAL_StatusTypeDef hal_status = HAL_OK;  // HAL状态
+  USBD_StatusTypeDef usb_status = USBD_OK;  // USB状态
 
   hal_status = HAL_PCD_EP_Receive(pdev->pData, ep_addr, pbuf, size);
      
@@ -745,7 +745,7 @@ USBD_StatusTypeDef USBD_LL_PrepareReceive(USBD_HandleTypeDef *pdev, uint8_t ep_a
   * @param  ep_addr: Endpoint number
   * @retval Recived Data Size
   */
-uint32_t USBD_LL_GetRxDataSize(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
+uint32_t USBD_LL_GetRxDataSize(USBD_HandleTypeDef *pdev, uint8_t ep_addr)  // USB设备底层获取接收数据大小，pdev 表示设备句柄，ep_addr 表示端点地址
 {
   return HAL_PCD_EP_GetRxCount((PCD_HandleTypeDef*) pdev->pData, ep_addr);
 }
@@ -757,7 +757,7 @@ uint32_t USBD_LL_GetRxDataSize(USBD_HandleTypeDef *pdev, uint8_t ep_addr)
   * @param  msg: LPM message
   * @retval None
   */
-void HAL_PCDEx_LPM_Callback(PCD_HandleTypeDef *hpcd, PCD_LPM_MsgTypeDef msg)
+void HAL_PCDEx_LPM_Callback(PCD_HandleTypeDef *hpcd, PCD_LPM_MsgTypeDef msg)  // HALUSB外设控制器ExLPM回调函数，hpcd 为USB外设控制器句柄，msg 表示报文
 {
   switch (msg)
   {
@@ -793,7 +793,7 @@ void HAL_PCDEx_LPM_Callback(PCD_HandleTypeDef *hpcd, PCD_LPM_MsgTypeDef msg)
   * @param  Delay: Delay in ms
   * @retval None
   */
-void USBD_LL_Delay(uint32_t Delay)
+void USBD_LL_Delay(uint32_t Delay)  // USB设备底层延时，Delay 表示延时
 {
   HAL_Delay(Delay);
 }

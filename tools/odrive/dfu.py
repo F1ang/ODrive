@@ -21,7 +21,9 @@ from odrive.utils import Event, OperationAbortedException
 from odrive.dfuse import *
 
 if sys.version_info < (3, 0):
+    # 打印
     _print = print
+    # 打印，vals 表示值列表，kwargs 表示关键字参数
     def print(*vals, **kwargs):
         _print(*vals)
         if kwargs.get('flush', False):
@@ -30,34 +32,43 @@ if sys.version_info < (3, 0):
 try:
     from intelhex import IntelHex
 except:
+    # sudo前缀
     sudo_prefix = "" if platform.system() == "Windows" else "sudo "
     print("You need intelhex for this ({}pip install IntelHex)".format(sudo_prefix), file=sys.stderr)
     sys.exit(1)
 
 
+# 获取固件版本字符串，fw_version 表示固件版本
 def get_fw_version_string(fw_version):
     if (fw_version[0], fw_version[1], fw_version[2]) == (0, 0, 0):
         return "[unknown version]"
     else:
         return "v{}.{}.{}{}".format(fw_version[0], fw_version[1], fw_version[2], "-dev" if fw_version[3] else "")
 
+# 获取硬件版本字符串，hw_version 表示硬件版本
 def get_hw_version_string(hw_version):
     if hw_version == (0, 0, 0):
         return "[unknown version]"
     else:
         return "v{}.{}{}".format(hw_version[0], hw_version[1], ("-" + str(hw_version[2]) + "V") if hw_version[2] > 0 else "")
 
+# 填入扇区列表，sectors 表示扇区列表，hexfile 为HEX固件文件
 def populate_sectors(sectors, hexfile):
     """
     Checks for which on-device sectors there is data in the hex file and
     returns a (sector, data) tuple for each touched sector where data
     is a byte array of the same size as the sector.
     """
+    # 扇区
     for sector in sectors:
+        # 地址
         addr = sector['addr']
+        # 大小
         size = sector['len']
         # check if any segment from the hexfile overlaps with this sector
+        # 已修改
         touched = False
+        # start 表示启动，end 表示结束
         for (start, end) in hexfile.segments():
             if start < addr and end > addr:
                 touched = True
@@ -71,6 +82,7 @@ def populate_sectors(sectors, hexfile):
             yield (sector, hexfile.tobinarray(addr, addr + size - 1))
 
 
+# 获取首个不匹配索引，array1 表示数组1，array2 表示数组2
 def get_first_mismatch_index(array1, array2):
     """
     Compares two arrays and returns the index of the
@@ -78,11 +90,13 @@ def get_first_mismatch_index(array1, array2):
     """
     if len(array1) != len(array2):
         raise Exception("arrays must be same size")
+    # 位置
     for pos in range(len(array1)):
         if (array1[pos] != array2[pos]):
             return pos
     return None
 
+# 导出一次性可编程存储，dfudev 为DFU设备
 def dump_otp(dfudev):
     """
     Dumps the contents of the one-time-programmable
@@ -90,46 +104,61 @@ def dump_otp(dfudev):
     The OTP is used to determine the board version.
     """
     # 512 Byte OTP
+    # otp_sector 表示一次性可编程存储扇区，s 为DFU设备中的存储扇区描述
     otp_sector = [s for s in dfudev.sectors if s['name'] == 'OTP Memory' and s['addr'] == 0x1fff7800][0]
+    # 数据
     data = dfudev.read_sector(otp_sector)
+    # 以十六进制显示的字节
     print(' '.join('{:02X}'.format(x) for x in data))
 
     # 16 lock bytes
+    # 一次性可编程存储锁扇区
     otp_lock_sector = [s for s in dfudev.sectors if s['name'] == 'OTP Memory' and s['addr'] == 0x1fff7A00][0]
     data = dfudev.read_sector(otp_lock_sector)
     print(' '.join('{:02X}'.format(x) for x in data))
 
 class Firmware():
+    # 初始化实例
     def __init__(self):
+        # 固件版本
         self.fw_version = (0, 0, 0, True)
+        # 硬件版本
         self.hw_version = (0, 0, 0)
 
     @staticmethod
+    # 是否更新版本，a 表示待比较的第一个版本，b 表示待比较的第二个版本
     def is_newer(a, b):
+        # a编号
         a_num = (a[0], a[1], a[2])
+        # b编号
         b_num = (b[0], b[1], b[2])
         if a_num == (0, 0, 0) or b_num == (0, 0, 0):
             return False # Cannot compare unknown versions
         return a_num > b_num or (a_num == b_num and not a[3] and b[3])
 
+    # 执行gt，other 表示另一个对象
     def __gt__(self, other):
         """
         Compares two firmware versions. If both versions are equal, the
         prerelease version is considered older than the release version.
         """
         if not isinstance(other, tuple):
+            # 另一个对象
             other = other.fw_version
         return Firmware.is_newer(self.fw_version, other)
 
+    # 执行lt，other 表示另一个对象
     def __lt__(self, other):
         """
         Compares two firmware versions. If both versions are equal, the
         prerelease version is considered older than the release version.
         """
         if not isinstance(other, tuple):
+            # 另一个对象
             other = other.fw_version
         return Firmware.is_newer(other, self.fw_version)
 
+    # 是否兼容，hw_version 表示硬件版本
     def is_compatible(self, hw_version):
         """
         Determines if this firmware is compatible
@@ -141,72 +170,98 @@ class FirmwareFromGithub(Firmware):
     """
     Represents a firmware asset
     """
+    # 初始化实例，release_json 表示释放JSON，asset_json 表示附件JSON
     def __init__(self, release_json, asset_json):
         Firmware.__init__(self)
         if release_json['draft'] or release_json['prerelease']:
             release_json['tag_name'] += "*"
+        # 固件版本
         self.fw_version = odrive.version.version_str_to_tuple(release_json['tag_name'])
 
+        # 硬件版本正则表达式
         hw_version_regex = r'.*v([0-9]+).([0-9]+)(-(?P<voltage>[0-9]+)V)?.hex'
+        # 硬件版本匹配
         hw_version_match = re.search(hw_version_regex, asset_json['name'])
+        # 硬件版本
         self.hw_version = (int(hw_version_match.group(1)),
                           int(hw_version_match.group(2)),
                           int(hw_version_match.groupdict().get('voltage') or 0))
+        # GitHub附件标识符
         self.github_asset_id = asset_json['id']
+        # 十六进制
         self.hex = None
         # no technical reason to fetch this - just interesting
+        # 下载计数
         self.download_count = asset_json['download_count']
     
+    # 获取as十六进制
     def get_as_hex(self):
         """
         Returns the content of the firmware in as a binary array in Intel Hex format
         """
         if self.hex is None:
             print("Downloading firmware {}...".format(get_fw_version_string(self.fw_version)))
+            # 响应
             response = requests.get('https://api.github.com/repos/odriverobotics/ODrive/releases/assets/' + str(self.github_asset_id),
                                     headers={'Accept': 'application/octet-stream'})
             if response.status_code != 200:
                 raise Exception("failed to download firmware")
+            # 十六进制
             self.hex = response.content
         return io.StringIO(self.hex.decode('utf-8'))
 
 class FirmwareFromFile(Firmware):
+    # 初始化实例，file 表示文件
     def __init__(self, file):
         Firmware.__init__(self)
+        # 文件
         self._file = file
+    # 获取as十六进制
     def get_as_hex(self):
         return self._file
 
+# 获取全部GitHub固件列表
 def get_all_github_firmwares():
+    # 响应
     response = requests.get('https://api.github.com/repos/odriverobotics/ODrive/releases')
     if response.status_code != 200:
         raise Exception("could not fetch releases")
+    # 响应JSON
     response_json = response.json()
     
+    # 释放JSON
     for release_json in response_json:
+        # 附件JSON
         for asset_json in release_json['assets']:
             try:
                 if asset_json['name'].lower().endswith('.hex'):
+                    # 固件
                     fw = FirmwareFromGithub(release_json, asset_json)
                     yield fw
             except Exception as ex:
                 print(ex)
 
+# 获取最新固件，hw_version 表示硬件版本
 def get_newest_firmware(hw_version):
     """
     Returns the newest available firmware for the specified hardware version
     """
+    # 固件列表
     firmwares = get_all_github_firmwares()
+    # 固件
     firmwares = filter(lambda fw: not fw.fw_version[3], firmwares) # ignore prereleases
+    # 固件
     firmwares = filter(lambda fw: fw.hw_version == hw_version, firmwares)
     firmwares = list(firmwares)
     firmwares.sort()
     return firmwares[-1] if len(firmwares) else None
 
+# 显示延迟处理消息，message 表示消息，cancellation_token 表示用于请求取消异步操作的令牌
 def show_deferred_message(message, cancellation_token):
     """
     Shows a message after 10s, unless cancellation_token gets set.
     """
+    # 显示消息线程，message 表示消息，cancellation_token 表示用于请求取消异步操作的令牌
     def show_message_thread(message, cancellation_token):
         for _ in range(1,10):
             if cancellation_token.is_set():
@@ -214,10 +269,12 @@ def show_deferred_message(message, cancellation_token):
             time.sleep(1)
         if not cancellation_token.is_set():
             print(message)
+    # 异步显示提示消息的线程
     t = threading.Thread(target=show_message_thread, args=(message, cancellation_token))
     t.daemon = True
     t.start()
 
+# 写入intoDFU模式，device 表示设备，cancellation_token 表示用于请求取消异步操作的令牌
 def put_into_dfu_mode(device, cancellation_token):
     """
     Puts the specified device into DFU mode
@@ -242,12 +299,15 @@ def put_into_dfu_mode(device, cancellation_token):
                             "Use the Zadig utility to set the driver of 'STM32 BOOTLOADER' to libusb-win32.",
                             cancellation_token)
 
+# 查找设备inDFU模式，serial_number 表示设备序列号，cancellation_token 表示用于请求取消异步操作的令牌
 def find_device_in_dfu_mode(serial_number, cancellation_token):
     """
     Polls libusb until a device in DFU mode is found
     """
     while not cancellation_token.is_set():
+        # STM设备列表
         stm_devices = usb.core.find(idVendor=0x0483, idProduct=0xdf11, find_all=True)
+        # 设备
         for dev in stm_devices:
             try:
                 if (serial_number is None) or (dev.serial_number == serial_number):
@@ -257,12 +317,15 @@ def find_device_in_dfu_mode(serial_number, cancellation_token):
         time.sleep(1)
     return None
 
+# 获取硬件版本inDFU模式，dfudev 为DFU设备
 def get_hw_version_in_dfu_mode(dfudev):
     """
     Reads the hardware version from one-time-programmable memory.
     This is written on all ODrives sold since Summer 2018.
     """
+    # otp_sector 表示一次性可编程存储扇区，s 为DFU设备中的存储扇区描述
     otp_sector = [s for s in dfudev.sectors if s['name'] == 'OTP Memory' and s['addr'] == 0x1fff7800][0]
+    # 一次性可编程存储数据
     otp_data = dfudev.read_sector(otp_sector)
     if otp_data[0] == 0:
         otp_data = otp_data[16:]
@@ -271,11 +334,14 @@ def get_hw_version_in_dfu_mode(dfudev):
     else:
         return None
 
+# 解锁设备，serial_number 表示设备序列号，cancellation_token 表示用于请求取消异步操作的令牌
 def unlock_device(serial_number, cancellation_token):
     print("Looking for ODrive in DFU mode...")
     print("If the program hangs at this point, try to set the DFU switch to \"DFU\" and power cycle the ODrive.")
 
+    # STM设备
     stm_device = find_device_in_dfu_mode(serial_number, cancellation_token)
+    # DFU设备
     dfudev = DfuDevice(stm_device)
 
     print("Unlocking device (this may take a few seconds)...")
@@ -289,6 +355,8 @@ def unlock_device(serial_number, cancellation_token):
     print(" 4. Put the DFU switch on the ODrive to \"RUN\"")
 
 
+# 更新设备，device 表示设备，firmware 表示固件，logger 表示日志记录器
+# cancellation_token 表示用于请求取消异步操作的令牌
 def update_device(device, firmware, logger, cancellation_token):
     """
     Updates the specified device with the specified firmware.
@@ -300,8 +368,11 @@ def update_device(device, firmware, logger, cancellation_token):
     """
 
     if isinstance(device, usb.core.Device):
+        # 已发现inDFU
         found_in_dfu = True
+        # 设备序列号
         serial_number = device.serial_number
+        # DFU设备
         dfudev = DfuDevice(device)
         if (logger._verbose):
             logger.debug("OTP:")
@@ -314,8 +385,11 @@ def update_device(device, firmware, logger, cancellation_token):
         dfudev = None
 
         # Read hardware version as reported from firmware
+        # 硬件版本主版本
         hw_version_major = device.hw_version_major if hasattr(device, 'hw_version_major') else 0
+        # 硬件版本次版本
         hw_version_minor = device.hw_version_minor if hasattr(device, 'hw_version_minor') else 0
+        # 硬件版本变体
         hw_version_variant = device.hw_version_variant if hasattr(device, 'hw_version_variant') else 0
         hw_version = (hw_version_major, hw_version_minor, hw_version_variant)
 
@@ -327,10 +401,15 @@ def update_device(device, firmware, logger, cancellation_token):
         if not odrive.utils.yes_no_prompt("Do you still want to continue?", False):
             raise OperationAbortedException()
 
+    # 固件版本主版本
     fw_version_major = device.fw_version_major if hasattr(device, 'fw_version_major') else 0
+    # 固件版本次版本
     fw_version_minor = device.fw_version_minor if hasattr(device, 'fw_version_minor') else 0
+    # 固件版本修订号
     fw_version_revision = device.fw_version_revision if hasattr(device, 'fw_version_revision') else 0
+    # 固件版本预发布
     fw_version_prerelease = device.fw_version_unreleased != 0 if hasattr(device, 'fw_version_unreleased') else True
+    # 固件版本
     fw_version = (fw_version_major, fw_version_minor, fw_version_revision, fw_version_prerelease)
 
     print("Found ODrive {} ({}) with firmware {}{}".format(
@@ -342,11 +421,13 @@ def update_device(device, firmware, logger, cancellation_token):
     if firmware is None:
         if hw_version == (0, 0, 0):
             if dfudev is None:
+                # 建议
                 suggestion = 'You have to manually flash an up-to-date firmware to make automatic checks work. Run `odrivetool dfu --help` for more info.'
             else:
                 suggestion = 'Please contact info@odriverobotics.com with your order number for help.'
             raise Exception('Cannot check online for new firmware because the board version is unknown. ' + suggestion)
         print("Checking online for newest firmware...", end='')
+        # 固件
         firmware = get_newest_firmware(hw_version)
         if firmware is None:
             raise Exception("could not find any firmware release for this board version")
@@ -369,13 +450,16 @@ def update_device(device, firmware, logger, cancellation_token):
     # TODO: Either use the elf format or pack a custom format with a manifest.
     # This way we can for instance verify the target board version and only
     # have to publish one file for every board (instead of elf AND hex files).
+    # HEX固件文件
     hexfile = IntelHex(firmware.get_as_hex())
 
     logger.debug("Contiguous segments in hex file:")
+    # start 表示启动，end 表示结束
     for start, end in hexfile.segments():
         logger.debug(" {:08X} to {:08X}".format(start, end - 1))
 
     # Back up configuration
+    # 执行备份配置
     do_backup_config = False
     if dfudev is None:
         do_backup_config = device.user_config_loaded if hasattr(device, 'user_config_loaded') else False
@@ -386,12 +470,15 @@ def update_device(device, firmware, logger, cancellation_token):
 
     # Put the device into DFU mode if it's not already in DFU mode
     if dfudev is None:
+        # 查找ODrive取消令牌
         find_odrive_cancellation_token = Event(cancellation_token)
         put_into_dfu_mode(device, find_odrive_cancellation_token)
+        # STM设备
         stm_device = find_device_in_dfu_mode(serial_number, cancellation_token)
         find_odrive_cancellation_token.set()
         dfudev = DfuDevice(stm_device)
 
+    # 硬件版本
     hw_version = get_hw_version_in_dfu_mode(dfudev)
     if hw_version is None:
         logger.error("Could not determine hardware version. Flashing precompiled "
@@ -403,6 +490,7 @@ def update_device(device, firmware, logger, cancellation_token):
         return
 
     logger.debug("Sectors on device: ")
+    # 扇区
     for sector in dfudev.sectors:
         logger.debug(" {:08X} to {:08X} ({})".format(
             sector['addr'],
@@ -410,6 +498,7 @@ def update_device(device, firmware, logger, cancellation_token):
             sector['name']))
 
     # fill sectors with data
+    # 已修改扇区列表
     touched_sectors = list(populate_sectors(dfudev.sectors, hexfile))
 
     logger.debug("The following sectors will be flashed: ")
@@ -418,7 +507,9 @@ def update_device(device, firmware, logger, cancellation_token):
 
     # Erase
     try:
+        # 内部闪存扇区列表
         internal_flash_sectors = [sector for sector in dfudev.sectors if sector['name'] == 'Internal Flash']
+        # 当前迭代的索引
         for i, sector in enumerate(dfudev.sectors):
             if sector['name'] == 'Internal Flash':
                 print("Erasing... (sector {}/{})  \r".format(i, len(internal_flash_sectors)), end='', flush=True)
@@ -429,6 +520,7 @@ def update_device(device, firmware, logger, cancellation_token):
 
     # Flash
     try:
+        # 数据
         for i, (sector, data) in enumerate(touched_sectors):
             print("Flashing... (sector {}/{})  \r".format(i, len(touched_sectors)), end='', flush=True)
             dfudev.write_sector(sector, data)
@@ -438,13 +530,18 @@ def update_device(device, firmware, logger, cancellation_token):
 
     # Verify
     try:
+        # 预期数据
         for i, (sector, expected_data) in enumerate(touched_sectors):
             print("Verifying... (sector {}/{})  \r".format(i, len(touched_sectors)), end='', flush=True)
+            # 实测数据
             observed_data = dfudev.read_sector(sector)
+            # 不匹配位置
             mismatch_pos = get_first_mismatch_index(observed_data, expected_data)
             if not mismatch_pos is None:
                 mismatch_pos -= mismatch_pos % 16
+                # observed_snippet 表示实测代码片段，x 表示以十六进制显示的字节
                 observed_snippet = ' '.join('{:02X}'.format(x) for x in observed_data[mismatch_pos:mismatch_pos+16])
+                # 预期代码片段
                 expected_snippet = ' '.join('{:02X}'.format(x) for x in expected_data[mismatch_pos:mismatch_pos+16])
                 raise RuntimeError("Verification failed around address 0x{:08X}:\n".format(sector['addr'] + mismatch_pos) +
                                    "  expected: " + expected_snippet + "\n"
@@ -464,10 +561,12 @@ def update_device(device, firmware, logger, cancellation_token):
 
     if not found_in_dfu:
         logger.info("Waiting for the device to reappear...")
+        # 设备
         device = odrive.find_any(odrive.default_usb_search_path, serial_number,
                         cancellation_token, timeout=30)
 
         if do_backup_config:
+            # 温度配置文件名
             temp_config_filename = odrive.configuration.get_temp_config_filename(device)
             odrive.configuration.restore_config(device, None, logger)
             os.remove(temp_config_filename)
@@ -478,23 +577,29 @@ def update_device(device, firmware, logger, cancellation_token):
         logger.info("To complete the firmware update, set the DFU switch to \"RUN\" and power cycle the board.")
     
 
+# 启动DFU，args 表示参数，logger 表示日志记录器，cancellation_token 表示用于请求取消异步操作的令牌
 def launch_dfu(args, logger, cancellation_token):
     """
     Waits for a device that matches args.path and args.serial_number
     and then upgrades the device's firmware.
     """
 
+    # 设备序列号
     serial_number = args.serial_number
+    # 查找ODrive取消令牌
     find_odrive_cancellation_token = Event(cancellation_token)
 
     logger.info("Waiting for ODrive...")
 
+    # 设备列表
     devices = [None, None]
 
     # Start background thread to scan for ODrives in DFU mode
+    # 查找设备inDFU模式线程
     def find_device_in_dfu_mode_thread():
         devices[0] = find_device_in_dfu_mode(serial_number, find_odrive_cancellation_token)
         find_odrive_cancellation_token.set()
+    # 异步显示提示消息的线程
     t = threading.Thread(target=find_device_in_dfu_mode_thread)
     t.daemon = True
     t.start()
@@ -506,7 +611,9 @@ def launch_dfu(args, logger, cancellation_token):
         find_odrive_cancellation_token)
     find_odrive_cancellation_token.set()
     
+    # 设备
     device = devices[0] or devices[1]
+    # 固件
     firmware = FirmwareFromFile(args.file) if args.file else None
 
     update_device(device, firmware, logger, cancellation_token)

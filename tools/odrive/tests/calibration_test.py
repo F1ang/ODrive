@@ -16,12 +16,16 @@ class TestMotorCalibration():
     and checks if the measurements match the expectation.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
         """Returns all axes that are connected to a motor, along with the corresponding motor(s)"""
+        # 轴
         for axis in testrig.get_components(ODriveAxisComponent):
+            # motor 表示电机，tf 表示夹具
             for motor, tf in testrig.get_connected_components({'phases': axis}, MotorComponent):
                 yield (axis, motor, tf)
 
+    # 执行当前测试用例，axis_ctx 表示被测轴的访问上下文，motor_ctx 表示被测电机的访问上下文，logger 表示日志记录器
     def run_test(self, axis_ctx: ODriveAxisComponent, motor_ctx: MotorComponent, logger: Logger):
         # reset old calibration values
 
@@ -55,13 +59,17 @@ class TestDisconnectedMotorCalibration():
     Tests if the motor calibration fails as expected if the phases are floating.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
         """Returns all axes that are disconnected"""
+        # 轴
         for axis in testrig.get_components(ODriveAxisComponent):
             if axis.yaml == 'floating':
                 yield (axis, None)
 
+    # 执行当前测试用例，axis_ctx 表示被测轴的访问上下文，logger 表示日志记录器
     def run_test(self, axis_ctx: ODriveAxisComponent, logger: Logger):
+        # 轴
         axis = axis_ctx.handle
 
         # reset old calibration values
@@ -83,10 +91,14 @@ class TestEncoderDirFind():
     Runs the encoder index search.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
         return testrig.get_closed_loop_combos(init=False)
 
+    # 执行当前测试用例，axis_ctx 表示被测轴的访问上下文，motor_ctx 表示被测电机的访问上下文
+    # enc_ctx 表示被测编码器的访问上下文，logger 表示日志记录器
     def run_test(self, axis_ctx: ODriveAxisComponent, motor_ctx: MotorComponent, enc_ctx: EncoderComponent, logger: Logger):
+        # 轴
         axis = axis_ctx.handle
         time.sleep(1.0) # wait for PLLs to stabilize
 
@@ -117,10 +129,14 @@ class TestEncoderOffsetCalibration():
     Runs the encoder index search.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
         return testrig.get_closed_loop_combos(init=False)
 
+    # 执行当前测试用例，axis_ctx 表示被测轴的访问上下文，motor_ctx 表示被测电机的访问上下文
+    # enc_ctx 表示被测编码器的访问上下文，logger 表示日志记录器
     def run_test(self, axis_ctx: ODriveAxisComponent, motor_ctx: MotorComponent, enc_ctx: EncoderComponent, logger: Logger):
+        # 轴
         axis = axis_ctx.handle
         time.sleep(1.0) # wait for PLLs to stabilize
 
@@ -156,15 +172,23 @@ class TestEncoderIndexSearch():
     host's GPIO.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # axis 表示轴，motor 表示电机，encoder 表示编码器，tf1 表示夹具1
         for axis, motor, encoder, tf1 in testrig.get_closed_loop_combos(init=False):
+            # 备选项
             alternatives = []
+            # z_gpio 表示编码器索引脉冲对应的GPIO，tf2 表示夹具2
             for z_gpio, tf2 in testrig.get_connected_components((axis.parent.encoders[axis.num].z, False), LinuxGpioComponent):
                 alternatives.append((axis, motor, encoder, z_gpio, TestFixture.all_of(tf1, tf2)))
             yield AnyTestCase(*alternatives)
 
+    # 执行当前测试用例，axis_ctx 表示被测轴的访问上下文，motor_ctx 表示被测电机的访问上下文
+    # enc_ctx 表示被测编码器的访问上下文，z_gpio 表示编码器索引脉冲对应的GPIO，logger 表示日志记录器
     def run_test(self, axis_ctx: ODriveAxisComponent, motor_ctx: MotorComponent, enc_ctx: EncoderComponent, z_gpio: LinuxGpioComponent, logger: Logger):
+        # 轴
         axis = axis_ctx.handle
+        # 每转计数
         cpr = int(enc_ctx.yaml['cpr'])
         
         z_gpio.config(output=True)
@@ -202,6 +226,7 @@ class TestEncoderIndexSearch():
         test_assert_eq(modpm(axis_ctx.handle.encoder.pos_cpr_counts, cpr), 0.0, range=50)
         test_assert_eq(axis_ctx.handle.encoder.pos_abs, 0.0, range=50)
 
+# 测试
 tests = [
     TestMotorCalibration(),
     TestDisconnectedMotorCalibration(),

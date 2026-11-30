@@ -10,19 +10,23 @@ import { putVal } from "../lib/odrive_utils.js";
 export default {
   name: "clearErrors.vue",
   props: {
+    // 数据
     data: Object,
   },
   methods: {
+    // 清除
     clear() {
       // clear odrive errors
       // set them to 0?
       console.log(this.data);
+      // 路径列表
       let paths = [
         this.data.axis + ".error",
         this.data.axis + ".motor.error",
         this.data.axis + ".encoder.error",
         this.data.axis + ".controller.error",
       ];
+      // 对象或文件的访问路径
       for (const path of paths) {
         putVal(path, 0);
       }

@@ -65,7 +65,7 @@
 
 /* USER CODE END Private defines */
 
-void MX_GPIO_Init(void);
+void MX_GPIO_Init(void); // 初始化GPIO外设配置
 
 /* USER CODE BEGIN Prototypes */
 

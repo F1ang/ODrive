@@ -25,15 +25,15 @@
 #include <stdlib.h>
 
 #if defined(_MSC_VER)
-#   define DLL_EXPORT __declspec(dllexport)
-#   define DLL_IMPORT __declspec(dllimport)
+#   define DLL_EXPORT __declspec(dllexport)  // 动态库导出
+#   define DLL_IMPORT __declspec(dllimport)  // 动态库导入
 #elif defined(__GNUC__)
-#   define DLL_EXPORT __attribute__((visibility("default")))
-#   define DLL_IMPORT
+#   define DLL_EXPORT __attribute__((visibility("default")))  // 动态库导出
+#   define DLL_IMPORT  // 动态库导入
 #   if __GNUC__ > 4
-#       define DLL_LOCAL __attribute__((visibility("hidden")))
+#       define DLL_LOCAL __attribute__((visibility("hidden")))  // 动态库本地
 #   else
-#       define DLL_LOCAL
+#       define DLL_LOCAL  // 动态库本地
 #   endif
 #else
 #   error("Don't know how to export shared object libraries")
@@ -41,15 +41,15 @@
 
 #ifdef FIBRE_COMPILE
 #   ifndef FIBRE_PUBLIC
-#       define FIBRE_PUBLIC DLL_EXPORT
+#       define FIBRE_PUBLIC DLL_EXPORT  // Fibre公有
 #   endif
-#   define FIBRE_PRIVATE DLL_LOCAL
+#   define FIBRE_PRIVATE DLL_LOCAL  // Fibre私有
 #else
-#   define FIBRE_PUBLIC DLL_IMPORT
+#   define FIBRE_PUBLIC DLL_IMPORT  // Fibre公有
 #endif
 
 
-#define FIBRE_PRIVATE DLL_LOCAL
+#define FIBRE_PRIVATE DLL_LOCAL  // Fibre私有
 
 #ifdef __cplusplus
 extern "C" {
@@ -68,28 +68,35 @@ struct LibFibreDomain;
 
 // This enum must remain identical to fibre::Status.
 enum LibFibreStatus {
-    kFibreOk,
+    kFibreOk, // kFibre成功
+    // kFibre忙
     kFibreBusy, //<! The request will complete asynchronously
+    // kFibre已取消
     kFibreCancelled, //!< The operation was cancelled due to a request by the application or the remote peer
+    // kFibre已关闭
     kFibreClosed, //!< The operation has finished orderly or shall be finished orderly
+    // kFibre无效参数
     kFibreInvalidArgument, //!< Bug in the application
+    // kFibre内部错误
     kFibreInternalError, //!< Bug in the local fibre implementation
+    // kFibre协议错误
     kFibreProtocolError, //!< A remote peer is misbehaving (indicates bug in the remote peer)
+    // kFibre主机不可达
     kFibreHostUnreachable, //!< The remote peer can no longer be reached
     //kFibreInsufficientData, // maybe we will introduce this to tell the caller that the granularity of the data is too small
 };
 
 struct LibFibreVersion {
-    uint16_t major;
-    uint16_t minor;
-    uint16_t patch;
+    uint16_t major; // 主版本
+    uint16_t minor; // 次版本
+    uint16_t patch; // 补丁
 };
 
-typedef int (*post_cb_t)(void (*callback)(void*), void* cb_ctx);
-typedef int (*register_event_cb_t)(int fd, uint32_t events, void (*callback)(void*, uint32_t), void* cb_ctx);
-typedef int (*deregister_event_cb_t)(int fd);
-typedef struct EventLoopTimer* (*call_later_cb_t)(float delay, void (*callback)(void*), void* cb_ctx);
-typedef int (*cancel_timer_cb_t)(struct EventLoopTimer* timer);
+typedef int (*post_cb_t)(void (*callback)(void*), void* cb_ctx); // 回调函数，cb_ctx 表示调用回调时传回的上下文
+typedef int (*register_event_cb_t)(int fd, uint32_t events, void (*callback)(void*, uint32_t), void* cb_ctx); // 回调函数，fd 表示文件描述符，events 表示事件，cb_ctx 表示调用回调时传回的上下文
+typedef int (*deregister_event_cb_t)(int fd); // 文件描述符
+typedef struct EventLoopTimer* (*call_later_cb_t)(float delay, void (*callback)(void*), void* cb_ctx); // 回调函数，delay 表示延时，cb_ctx 表示调用回调时传回的上下文
+typedef int (*cancel_timer_cb_t)(struct EventLoopTimer* timer); // 定时器
 
 struct LibFibreEventLoop {
     /**
@@ -102,17 +109,17 @@ struct LibFibreEventLoop {
      * This allows libfibre to run other threads internally while keeping
      * threading promises made to the application.
      */
-    post_cb_t post;
+    post_cb_t post; // 将回调投递到事件循环的函数
 
     /**
      * @brief TODO: this is a Unix specific callback. Need to use IOCP on Windows.
      */
-    register_event_cb_t register_event;
+    register_event_cb_t register_event; // 注册事件
 
     /**
      * @brief TODO: this is a Unix specific callback. Need to use IOCP on Windows.
      */
-    deregister_event_cb_t deregister_event;
+    deregister_event_cb_t deregister_event; // 注销事件
 
     /**
      * @brief Called by libfibre to ask the application to call a certain
@@ -122,13 +129,13 @@ struct LibFibreEventLoop {
      * was called. The application should return an opaque handle that
      * libfibre can use to cancel the timer.
      */
-    call_later_cb_t call_later;
+    call_later_cb_t call_later; // 调用延后
 
     /**
      * @brief Called by libfibre to ask the application to cancel a callback
      * timer previously enqueued with call_later().
      */
-    cancel_timer_cb_t cancel_timer;
+    cancel_timer_cb_t cancel_timer; // 取消定时器
 };
 
 /**
@@ -142,8 +149,8 @@ struct LibFibreEventLoop {
  * @param specs, specs_length: The specs string that specifies discoverer-specific
  *        filter parameters.
  */
-typedef void (*on_start_discovery_cb_t)(void* ctx, LibFibreDomain* domain, const char* specs, size_t specs_length);
-typedef void (*on_stop_discovery_cb_t)(void* ctx, LibFibreDomain* domain);
+typedef void (*on_start_discovery_cb_t)(void* ctx, LibFibreDomain* domain, const char* specs, size_t specs_length); // ctx 表示调用方传递的上下文，domain 表示通信域，specs 表示描述，specs_length 表示描述长度
+typedef void (*on_stop_discovery_cb_t)(void* ctx, LibFibreDomain* domain); // ctx 表示调用方传递的上下文，domain 表示通信域
 
 /**
  * @brief on_found_object callback type for libfibre_start_discovery().
@@ -151,15 +158,17 @@ typedef void (*on_stop_discovery_cb_t)(void* ctx, LibFibreDomain* domain);
  * @param intf: The interface handle. Valid for as long as any handle of an
  *        object that implements it is valid.
  */
-typedef void (*on_found_object_cb_t)(void*, LibFibreObject* obj, LibFibreInterface* intf);
+typedef void (*on_found_object_cb_t)(void*, LibFibreObject* obj, LibFibreInterface* intf); // obj 表示对象，intf 表示接口
 
 /**
  * @brief on_lost_object callback type for libfibre_start_discovery().
  */
-typedef void (*on_lost_object_cb_t)(void*, LibFibreObject* obj);
+typedef void (*on_lost_object_cb_t)(void*, LibFibreObject* obj); // 对象
 
 typedef void (*on_stopped_cb_t)(void*, LibFibreStatus);
 
+// name 表示名称，name_length 表示名称长度，intf_name 表示接口名称
+// intf_name_length 表示接口名称长度
 typedef void (*on_attribute_added_cb_t)(void*, LibFibreAttribute*, const char* name, size_t name_length, LibFibreInterface*, const char* intf_name, size_t intf_name_length);
 typedef void (*on_attribute_removed_cb_t)(void*, LibFibreAttribute*);
 
@@ -182,6 +191,9 @@ typedef void (*on_attribute_removed_cb_t)(void*, LibFibreAttribute*);
  * @param output_names: Analogous to input_names.
  * @param output_codecs: Analogous to output names.
  */
+// ctx 表示调用方传递的上下文，func 表示待调用的函数，name 表示名称，name_length 表示名称长度
+// input_names 表示输入名称列表，input_codecs 表示输入编解码器，output_names 表示输出名称列表
+// output_codecs 表示输出编解码器
 typedef void (*on_function_added_cb_t)(void* ctx, LibFibreFunction* func, const char* name, size_t name_length, const char** input_names, const char** input_codecs, const char** output_names, const char** output_codecs);
 
 typedef void (*on_function_removed_cb_t)(void*, LibFibreFunction*);
@@ -220,10 +232,15 @@ typedef void (*on_function_removed_cb_t)(void*, LibFibreFunction*);
  *         and libfibre should consider the call cancelled. Libfibre will not
  *         invoke the callback anymore.
  */
+// 调用方传递的上下文
 typedef LibFibreStatus (*libfibre_call_cb_t)(void* ctx,
+        // 状态
         LibFibreStatus status,
+        // tx_end 表示发送区间的尾后位置，rx_end 表示接收区间的尾后位置
         const unsigned char* tx_end, unsigned char* rx_end,
+        // tx_buf 表示待发送数据缓冲区，tx_len 表示发送长度
         const unsigned char** tx_buf, size_t* tx_len,
+        // rx_buf 表示接收数据缓冲区，rx_len 表示接收长度
         unsigned char** rx_buf, size_t* rx_len);
 
 /**
@@ -245,7 +262,7 @@ typedef LibFibreStatus (*libfibre_call_cb_t)(void* ctx,
  *        kFibreClosed then the pointer may not precisely indicate the
  *        transmitted data range.
  */
-typedef void (*on_tx_completed_cb_t)(void* ctx, LibFibreTxStream* tx_stream, LibFibreStatus status, const uint8_t* tx_end);
+typedef void (*on_tx_completed_cb_t)(void* ctx, LibFibreTxStream* tx_stream, LibFibreStatus status, const uint8_t* tx_end); // ctx 表示调用方传递的上下文，tx_stream 表示发送数据流，status 表示状态，tx_end 表示发送区间的尾后位置
 
 /**
  * @brief RX completion callback type for libfibre_start_rx().
@@ -266,7 +283,7 @@ typedef void (*on_tx_completed_cb_t)(void* ctx, LibFibreTxStream* tx_stream, Lib
  *        kFibreClosed then the pointer may not precisely indicate the
  *        received data range.
  */
-typedef void (*on_rx_completed_cb_t)(void* ctx, LibFibreRxStream* rx_stream, LibFibreStatus status, uint8_t* rx_end);
+typedef void (*on_rx_completed_cb_t)(void* ctx, LibFibreRxStream* rx_stream, LibFibreStatus status, uint8_t* rx_end); // ctx 表示调用方传递的上下文，rx_stream 表示接收数据流，status 表示状态，rx_end 表示接收区间的尾后位置
 
 /**
  * @brief Returns the version of the libfibre library.
@@ -280,7 +297,7 @@ typedef void (*on_rx_completed_cb_t)(void* ctx, LibFibreRxStream* rx_stream, Lib
  * Even if breaking changes are introduced, we promise to keep this function
  * backwards compatible.
  */
-FIBRE_PUBLIC const struct LibFibreVersion* libfibre_get_version();
+FIBRE_PUBLIC const struct LibFibreVersion* libfibre_get_version(); // libfibre获取版本
 
 /**
  * @brief Opens and initializes a Fibre context.
@@ -291,7 +308,7 @@ FIBRE_PUBLIC const struct LibFibreVersion* libfibre_get_version();
           The event loop must be single threaded and all calls to libfibre must
           happen on the event loop thread.
  */
-FIBRE_PUBLIC struct LibFibreCtx* libfibre_open(LibFibreEventLoop event_loop);
+FIBRE_PUBLIC struct LibFibreCtx* libfibre_open(LibFibreEventLoop event_loop); // 初始化Fibre运行环境并返回库上下文，event_loop 表示负责分派异步事件的循环
 
 /**
  * @brief Closes a context that was previously opened with libfibre_open().
@@ -299,7 +316,7 @@ FIBRE_PUBLIC struct LibFibreCtx* libfibre_open(LibFibreEventLoop event_loop);
  * This function must not be invoked before all ongoing discovery processes
  * are stopped and all channels are closed.
  */
-FIBRE_PUBLIC void libfibre_close(struct LibFibreCtx* ctx);
+FIBRE_PUBLIC void libfibre_close(struct LibFibreCtx* ctx); // 关闭Fibre运行环境并释放上下文，ctx 表示调用方传递的上下文
 
 /**
  * @brief Registers an external channel provider.
@@ -309,8 +326,11 @@ FIBRE_PUBLIC void libfibre_close(struct LibFibreCtx* ctx);
  * This can be used by applications to implement transport providers which are
  * not supported natively in libfibre.
  */
+// libfibre注册后端，ctx 表示调用方传递的上下文，name 表示名称
 FIBRE_PUBLIC void libfibre_register_backend(LibFibreCtx* ctx, const char* name,
+    // name_length 表示名称长度，on_start_discovery 表示启动发现时的回调
     size_t name_length, on_start_discovery_cb_t on_start_discovery,
+    // on_stop_discovery 表示停止发现时的回调，cb_ctx 表示调用回调时传回的上下文
     on_stop_discovery_cb_t on_stop_discovery, void* cb_ctx);
 
 /**
@@ -323,19 +343,23 @@ FIBRE_PUBLIC void libfibre_register_backend(LibFibreCtx* ctx, const char* name,
  *        (https://github.com/samuelsadok/fibre/tree/devel).
  * @returns: An opaque handle which can be passed to libfibre_start_discovery().
  */
+// 在指定通信后端上建立通信域，ctx 表示调用方传递的上下文
 FIBRE_PUBLIC LibFibreDomain* libfibre_open_domain(LibFibreCtx* ctx,
+    // specs 表示描述，specs_len 表示描述长度
     const char* specs, size_t specs_len);
 
 /**
  * @brief Closes a domain that was previously opened with libfibre_open_domain().
  */
-FIBRE_PUBLIC void libfibre_close_domain(LibFibreDomain* domain);
+FIBRE_PUBLIC void libfibre_close_domain(LibFibreDomain* domain); // 关闭通信域并释放相关资源，domain 表示通信域
 
 /**
  * @brief Adds new TX and RX channels to a domain.
  * 
  * The channels can be closed with libfibre_close_tx() and libfibre_close_rx().
  */
+// libfibre添加通道，domain 表示通信域，tx_channel 表示发送通道，rx_channel 表示接收通道
+// mtu 表示最大传输单元
 FIBRE_PUBLIC void libfibre_add_channels(LibFibreDomain* domain, LibFibreRxStream** tx_channel, LibFibreTxStream** rx_channel, size_t mtu);
 
 /**
@@ -356,9 +380,13 @@ FIBRE_PUBLIC void libfibre_add_channels(LibFibreDomain* domain, LibFibreRxStream
  * @param cb_ctx: Arbitrary user data passed to the callbacks.
  * @returns: An opaque handle which should be passed to libfibre_stop_discovery().
  */
+// 在通信域内开始发现远端对象，domain 表示通信域
 FIBRE_PUBLIC void libfibre_start_discovery(LibFibreDomain* domain,
+    // handle 表示句柄，on_found_object 表示发现远端对象时调用的回调
     LibFibreDiscoveryCtx** handle, on_found_object_cb_t on_found_object,
+    // 远端对象断开时调用的回调
     on_lost_object_cb_t on_lost_object,
+    // on_stopped 表示操作停止时调用的回调，cb_ctx 表示调用回调时传回的上下文
     on_stopped_cb_t on_stopped, void* cb_ctx);
 
 /**
@@ -370,7 +398,7 @@ FIBRE_PUBLIC void libfibre_start_discovery(LibFibreDomain* domain,
  * libfibre_start_discovery() is invoked. Once this callback is invoked,
  * libfibre_stop_discovery() must no longer be called.
  */
-FIBRE_PUBLIC void libfibre_stop_discovery(LibFibreDiscoveryCtx* handle);
+FIBRE_PUBLIC void libfibre_stop_discovery(LibFibreDiscoveryCtx* handle); // 停止发现并撤销对应的发现句柄，handle 表示句柄
 
 /**
  * @brief Subscribes to changes on the interface.
@@ -397,11 +425,17 @@ FIBRE_PUBLIC void libfibre_stop_discovery(LibFibreDiscoveryCtx* handle);
  *        called exactly once for every call to on_function_added().
  * @param cb_ctx: Arbitrary user data passed to the callbacks.
  */
+// libfibre订阅到接口，interface 表示接口
 FIBRE_PUBLIC void libfibre_subscribe_to_interface(LibFibreInterface* interface,
+    // 属性已添加时的回调
     on_attribute_added_cb_t on_attribute_added,
+    // 属性已移除时的回调
     on_attribute_removed_cb_t on_attribute_removed,
+    // 函数已添加时的回调
     on_function_added_cb_t on_function_added,
+    // 函数已移除时的回调
     on_function_removed_cb_t on_function_removed,
+    // 调用回调时传回的上下文
     void* cb_ctx);
 
 /**
@@ -426,7 +460,7 @@ FIBRE_PUBLIC void libfibre_subscribe_to_interface(LibFibreInterface* interface,
  *        parent object handle is valid.
  * @returns: kFibreOk or kFibreInvalidArgument
  */
-FIBRE_PUBLIC LibFibreStatus libfibre_get_attribute(LibFibreObject* parent_obj, LibFibreAttribute* attr, LibFibreObject** child_obj_ptr);
+FIBRE_PUBLIC LibFibreStatus libfibre_get_attribute(LibFibreObject* parent_obj, LibFibreAttribute* attr, LibFibreObject** child_obj_ptr); // libfibre获取属性，parent_obj 表示父对象对象，attr 表示属性，child_obj_ptr 表示子项对象指针
 
 /**
  * @brief Starts a remote coroutine call or continues or cancels an ongoing call.
@@ -508,12 +542,19 @@ FIBRE_PUBLIC LibFibreStatus libfibre_get_attribute(LibFibreObject* parent_obj, L
  *         or the remote server cancelled the call. The application must not
  *         pass the cancelled call context handle to libfibre_call() anymore.
  */
+// libfibre调用，func 表示待调用的函数，handle 表示句柄
 FIBRE_PUBLIC LibFibreStatus libfibre_call(LibFibreFunction* func, LibFibreCallContext** handle,
+        // 状态
         LibFibreStatus status,
+        // tx_buf 表示待发送数据缓冲区，tx_len 表示发送长度
         const unsigned char* tx_buf, size_t tx_len,
+        // rx_buf 表示接收数据缓冲区，rx_len 表示接收长度
         unsigned char* rx_buf, size_t rx_len,
+        // 发送区间的尾后位置
         const unsigned char** tx_end,
+        // 接收区间的尾后位置
         unsigned char** rx_end,
+        // callback 表示回调函数，cb_ctx 表示调用回调时传回的上下文
         libfibre_call_cb_t callback, void* cb_ctx);
 
 /**
@@ -532,6 +573,8 @@ FIBRE_PUBLIC LibFibreStatus libfibre_call(LibFibreFunction* func, LibFibreCallCo
  *        or not.
  * @param ctx: Arbitrary user data passed to the on_completed callback.
  */
+// 通过发送流开始异步发送，tx_stream 表示发送数据流，tx_buf 表示待发送数据缓冲区，tx_len 表示发送长度
+// on_completed 表示操作结束时调用的回调，ctx 表示调用方传递的上下文
 FIBRE_PUBLIC void libfibre_start_tx(LibFibreTxStream* tx_stream, const uint8_t* tx_buf, size_t tx_len, on_tx_completed_cb_t on_completed, void* ctx);
 
 /**
@@ -547,14 +590,14 @@ FIBRE_PUBLIC void libfibre_start_tx(LibFibreTxStream* tx_stream, const uint8_t* 
  * 
  * @param tx_stream: The TX stream on which to cancel the ongoing TX operation.
  */
-FIBRE_PUBLIC void libfibre_cancel_tx(LibFibreTxStream* tx_stream);
+FIBRE_PUBLIC void libfibre_cancel_tx(LibFibreTxStream* tx_stream); // 取消正在进行的异步发送，tx_stream 表示发送数据流
 
 /**
  * @brief Permanently close TX stream.
  * 
  * Must not be called while a transfer is ongoing.
  */
-FIBRE_PUBLIC void libfibre_close_tx(LibFibreTxStream* tx_stream, LibFibreStatus status);
+FIBRE_PUBLIC void libfibre_close_tx(LibFibreTxStream* tx_stream, LibFibreStatus status); // libfibre关闭发送，tx_stream 表示发送数据流，status 表示状态
 
 /**
  * @brief Starts receiving data on the specified RX stream.
@@ -572,6 +615,8 @@ FIBRE_PUBLIC void libfibre_close_tx(LibFibreTxStream* tx_stream, LibFibreStatus 
  *        or not.
  * @param ctx: Arbitrary user data passed to the on_completed callback.
  */
+// 通过接收流开始异步读取，rx_stream 表示接收数据流，rx_buf 表示接收数据缓冲区，rx_len 表示接收长度
+// on_completed 表示操作结束时调用的回调，ctx 表示调用方传递的上下文
 FIBRE_PUBLIC void libfibre_start_rx(LibFibreRxStream* rx_stream, uint8_t* rx_buf, size_t rx_len, on_rx_completed_cb_t on_completed, void* ctx);
 
 /**
@@ -587,14 +632,14 @@ FIBRE_PUBLIC void libfibre_start_rx(LibFibreRxStream* rx_stream, uint8_t* rx_buf
  * 
  * @param rx_stream: The RX stream on which to cancel the ongoing RX operation.
  */
-FIBRE_PUBLIC void libfibre_cancel_rx(LibFibreRxStream* rx_stream);
+FIBRE_PUBLIC void libfibre_cancel_rx(LibFibreRxStream* rx_stream); // 取消正在进行的异步读取，rx_stream 表示接收数据流
 
 /**
  * @brief Permanently close RX stream.
  * 
  * Must not be called while a transfer is ongoing.
  */
-FIBRE_PUBLIC void libfibre_close_rx(LibFibreRxStream* rx_stream, LibFibreStatus status);
+FIBRE_PUBLIC void libfibre_close_rx(LibFibreRxStream* rx_stream, LibFibreStatus status); // libfibre关闭接收，rx_stream 表示接收数据流，status 表示状态
 
 #ifdef __cplusplus
 }

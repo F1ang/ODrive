@@ -2,24 +2,34 @@
 # This is only a stub for various commands.
 # Tup is used for the actual compilation.
 
+# 构建产物的输出目录
 BUILD_DIR = build
+# 固件的ELF输出路径
 FIRMWARE = $(BUILD_DIR)/ODriveFirmware.elf
+# 固件的HEX输出路径
 FIRMWARE_HEX = $(BUILD_DIR)/ODriveFirmware.hex
+# 指定调试探头序列号的命令行选项
 PROGRAMMER_CMD=$(if $(value PROGRAMMER),-c 'hla_serial $(PROGRAMMER)',)
 
 include tup.config # source build configuration to get CONFIG_BOARD_VERSION
 
 ifeq ($(shell python -c "import sys; print(sys.version_info.major)"), 3)
+	# Python命令
 	PY_CMD := python -B
 else
+	# Python命令
 	PY_CMD := python3 -B
 endif
 
 ifneq (,$(findstring v3.,$(CONFIG_BOARD_VERSION)))
+  # 连接调试器并初始化目标板的命令
   OPENOCD := openocd -f interface/stlink-v2.cfg $(PROGRAMMER_CMD) -f target/stm32f4x.cfg -c init
+  # 启动交叉调试器并连接目标板的命令
   GDB := arm-none-eabi-gdb --ex 'target extended-remote | openocd -f "interface/stlink-v2.cfg" -f "target/stm32f4x.cfg" -c "gdb_port pipe; log_output openocd.log"' --ex 'monitor reset halt'
 else ifneq (,$(findstring v4.,$(CONFIG_BOARD_VERSION)))
+  # 连接调试器并初始化目标板的命令
   OPENOCD := openocd -f interface/stlink.cfg $(PROGRAMMER_CMD) -f target/stm32f7x.cfg -c 'reset_config none separate' -c init
+  # 启动交叉调试器并连接目标板的命令
   GDB := arm-none-eabi-gdb --ex 'target extended-remote | openocd -f "interface/stlink-v2.cfg" -f "target/stm32f7x.cfg" -c "reset_config none separate" -c "gdb_port pipe; log_output openocd.log"' --ex 'monitor reset halt'
 else
   $(error unknown board version)

@@ -13,6 +13,7 @@ from test_runner import *
 
 # Each argument is described as tuple (name, format, scale).
 # Struct format codes: https://docs.python.org/2/library/struct.html
+# 命令设置
 command_set = {
     'heartbeat': (0x001, [('error', 'I', 1), ('current_state', 'B', 1), ('reserved', 'H', 1), ('controller_state', 'B', 1)]), # tested
     'estop': (0x002, []), # tested
@@ -40,40 +41,58 @@ command_set = {
     'clear_errors': (0x018, []), # partially tested
 }
 
+# 命令，bus 表示总线，node_id_ 为CAN节点编号，extended_id 表示扩展标识符，cmd_name 表示命令名称
+# kwargs 表示关键字参数
 def command(bus, node_id_, extended_id, cmd_name, **kwargs):
+    # 命令描述
     cmd_spec = command_set[cmd_name]
+    # 命令标识符
     cmd_id = cmd_spec[0]
+    # 格式
     fmt = '<' + ''.join([f for (n, f, s) in cmd_spec[1]]) # all little endian
 
     if (sorted([n for (n, f, s) in cmd_spec[1]]) != sorted(kwargs.keys())):
         raise Exception("expected arguments: " + str([n for (n, f, s) in cmd_spec[1]]))
 
+    # fields 表示字段，n 表示报文字段名称，f 表示报文字段的打包格式字符，s 表示报文字段的缩放因子
     fields = [((kwargs[n] / s) if f == 'f' else int(kwargs[n] / s)) for (n, f, s) in cmd_spec[1]]
+    # 数据
     data = struct.pack(fmt, *fields)
+    # 报文
     msg = can.Message(arbitration_id=((node_id_ << 5) | cmd_id), extended_id=extended_id, data=data)
     bus.send(msg)
 
+# 记录消息列表，bus 表示总线，node_id 为CAN节点编号，extended_id 表示扩展标识符，cmd_name 表示命令名称
+# timeout 表示超时
 async def record_messages(bus, node_id, extended_id, cmd_name, timeout = 5.0):
     """
     Returns an async generator that yields a dictionary for each CAN message that
     is received, provided that the CAN ID matches the expected value.
     """
 
+    # 命令描述
     cmd_spec = command_set[cmd_name]
+    # 命令标识符
     cmd_id = cmd_spec[0]
+    # fmt 表示格式，n 表示报文字段名称，f 表示报文字段的打包格式字符，s 表示报文字段的缩放因子
     fmt = '<' + ''.join([f for (n, f, s) in cmd_spec[1]]) # all little endian
 
+    # 读取器
     reader = can.AsyncBufferedReader()
+    # 通知器
     notifier = can.Notifier(bus, [reader], timeout = timeout, loop = asyncio.get_event_loop())
 
     try:
         # The timeout in can.Notifier only triggers if no new messages are received at all,
         # so we need a second monitoring method.
+        # 启动
         start = time.monotonic()
         while True:
             msg = await reader.get_message()
             if ((msg.arbitration_id == ((node_id << 5) | cmd_id)) and (msg.is_extended_id == extended_id) and not msg.is_remote_frame):
+                # 字段
                 fields = struct.unpack(fmt, msg.data[:(struct.calcsize(fmt))]) 
+                # res 表示结果，i 表示当前迭代的索引
                 res = {n: (fields[i] * s) for (i, (n, f, s)) in enumerate(cmd_spec[1])}
                 res['t'] = time.monotonic()
                 yield res
@@ -82,12 +101,16 @@ async def record_messages(bus, node_id, extended_id, cmd_name, timeout = 5.0):
     finally:
         notifier.stop()
 
+# 请求，bus 表示总线，node_id 为CAN节点编号，extended_id 表示扩展标识符，cmd_name 表示命令名称
+# timeout 表示超时
 async def request(bus, node_id, extended_id, cmd_name, timeout = 1.0):
     cmd_spec = command_set[cmd_name]
     cmd_id = cmd_spec[0]
 
+    # 报文生成器
     msg_generator = record_messages(bus, node_id, extended_id, cmd_name, timeout)
 
+    # 报文
     msg = can.Message(arbitration_id=((node_id << 5) | cmd_id), extended_id=extended_id, data=[], is_remote_frame=True)
     bus.send(msg)
 
@@ -96,17 +119,25 @@ async def request(bus, node_id, extended_id, cmd_name, timeout = 1.0):
 
     raise TimeoutError()
 
+# 获取全部，async_iterator 表示异步迭代器
 async def get_all(async_iterator):
+    # 异步迭代器产生的当前项
     return [x async for x in async_iterator]
 
 
 class TestSimpleCAN():
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # 目标ODrive设备
         for odrive in testrig.get_components(ODriveComponent):
+            # CAN接口
             can_interfaces = list(testrig.get_connected_components(odrive.can, CanInterfaceComponent))
+            # intf 表示接口，tf 表示夹具
             yield AnyTestCase(*[(odrive, intf, 0, False, tf) for intf, tf in can_interfaces]) # standard ID
             yield AnyTestCase(*[(odrive, intf, 0xfedcba, True, tf) for intf, tf in can_interfaces]) # extended ID
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，canbus 为CAN总线，node_id 为CAN节点编号
+    # extended_id 表示扩展标识符，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, canbus: CanInterfaceComponent, node_id: int, extended_id: bool, logger: Logger):
         odrive.disable_mappings()
         if odrive.yaml['board-version'].startswith("v3."):
@@ -119,6 +150,7 @@ class TestSimpleCAN():
         odrive.handle.config.enable_can_a = True
         odrive.save_config_and_reboot()
 
+        # 轴
         axis = odrive.handle.axis0
         axis.config.enable_watchdog = False
         odrive.handle.clear_errors()
@@ -126,9 +158,13 @@ class TestSimpleCAN():
         axis.config.can.is_extended = extended_id
         time.sleep(0.1)
         
+        # my命令，cmd_name 表示命令名称，kwargs 表示关键字参数
         def my_cmd(cmd_name, **kwargs): command(canbus.handle, node_id, extended_id, cmd_name, **kwargs)
+        # my请求，cmd_name 表示命令名称，kwargs 表示关键字参数
         def my_req(cmd_name, **kwargs): return asyncio.run(request(canbus.handle, node_id, extended_id, cmd_name, **kwargs))
+        # 屏障
         def fence(): my_req('get_vbus_voltage') # fence to ensure the CAN command was sent
+        # 刷新接收
         def flush_rx():
             while not canbus.handle.recv(timeout = 0) is None: pass
 
@@ -146,6 +182,7 @@ class TestSimpleCAN():
         test_assert_eq(axis.config.can.node_id, node_id)
 
         # Check that extended node IDs are not carelessly projected to 6-bit IDs
+        # 扩展标识符
         extended_id = not extended_id
         my_cmd('estop') # should not be accepted
         extended_id = not extended_id
@@ -227,8 +264,10 @@ class TestSimpleCAN():
 
         logger.debug('testing heartbeat...')
         flush_rx() # Flush RX buffer to get a clean state for the heartbeat test
+        # 心跳
         heartbeats = asyncio.run(get_all(record_messages(canbus.handle, node_id, extended_id, 'heartbeat', timeout = 2.0)))
         test_assert_eq(len(heartbeats), 2.0 / 0.1, accuracy=0.05)
+        # 报文
         test_assert_eq([msg['error'] for msg in heartbeats], [AXIS_ERROR_WATCHDOG_TIMER_EXPIRED] * len(heartbeats))
         test_assert_eq([msg['current_state'] for msg in heartbeats], [1] * len(heartbeats))
 
@@ -242,6 +281,7 @@ class TestSimpleCAN():
         time.sleep(2.0)
         odrive.prepare(logger)
 
+# 测试
 tests = [TestSimpleCAN()]
 
 if __name__ == '__main__':

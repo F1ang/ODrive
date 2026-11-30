@@ -56,7 +56,7 @@
 
 /* USER CODE END 0 */
 
-CAN_HandleTypeDef hcan1 = {
+CAN_HandleTypeDef hcan1 = {  // CAN1外设句柄
   .Instance = CAN1,
   .Init = {
     .Prescaler = 8,
@@ -96,10 +96,10 @@ CAN_HandleTypeDef hcan1 = {
 //
 //}
 //
-void HAL_CAN_MspInit(CAN_HandleTypeDef* canHandle)
+void HAL_CAN_MspInit(CAN_HandleTypeDef* canHandle)  // 配置CAN外设所需的底层硬件资源，canHandle 为CAN句柄
 {
 
-  GPIO_InitTypeDef GPIO_InitStruct;
+  GPIO_InitTypeDef GPIO_InitStruct;  // GPIO的引脚、模式及上下拉配置
   if(canHandle->Instance==CAN1)
   {
   /* USER CODE BEGIN CAN1_MspInit 0 */
@@ -134,7 +134,7 @@ void HAL_CAN_MspInit(CAN_HandleTypeDef* canHandle)
   }
 }
 
-void HAL_CAN_MspDeInit(CAN_HandleTypeDef* canHandle)
+void HAL_CAN_MspDeInit(CAN_HandleTypeDef* canHandle)  // 释放CAN外设所需的底层硬件资源，canHandle 为CAN句柄
 {
 
   if(canHandle->Instance==CAN1)

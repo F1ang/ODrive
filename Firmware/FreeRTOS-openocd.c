@@ -12,9 +12,9 @@
 #include "FreeRTOS.h"
 
 #ifdef __GNUC__
-#define USED __attribute__((used))
+#define USED __attribute__((used))  // 已使用
 #else
 #define USED
 #endif
 
-const int USED uxTopUsedPriority = configMAX_PRIORITIES - 1;
+const int USED uxTopUsedPriority = configMAX_PRIORITIES - 1; // ux顶层已使用优先级

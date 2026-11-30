@@ -67,11 +67,11 @@
 #include "stm32f4xx.h"
 
 #if !defined  (HSE_VALUE) 
-  #define HSE_VALUE    ((uint32_t)25000000) /*!< Default value of the External oscillator in Hz */
+  #define HSE_VALUE    ((uint32_t)25000000) /*!< Default value of the External oscillator in Hz */  // 外部高速时钟值
 #endif /* HSE_VALUE */
 
 #if !defined  (HSI_VALUE)
-  #define HSI_VALUE    ((uint32_t)16000000) /*!< Value of the Internal oscillator in Hz*/
+  #define HSI_VALUE    ((uint32_t)16000000) /*!< Value of the Internal oscillator in Hz*/  // 内部高速时钟值
 #endif /* HSI_VALUE */
 
 /**
@@ -108,6 +108,7 @@
 /*!< Uncomment the following line if you need to relocate your vector Table in
      Internal SRAM. */
 /* #define VECT_TAB_SRAM */
+// VECTTAB偏移
 #define VECT_TAB_OFFSET  0x00 /*!< Vector Table base offset field. 
                                    This value must be a multiple of 0x200. */
 /******************************************************************************/
@@ -135,9 +136,9 @@
                is no need to call the 2 first functions listed above, since SystemCoreClock
                variable is updated automatically.
   */
-uint32_t SystemCoreClock = 16000000;
-const uint8_t AHBPrescTable[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9};
-const uint8_t APBPrescTable[8]  = {0, 0, 0, 0, 1, 2, 3, 4};
+uint32_t SystemCoreClock = 16000000; // 系统内核时钟频率
+const uint8_t AHBPrescTable[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9}; // AHBPresc表
+const uint8_t APBPrescTable[8]  = {0, 0, 0, 0, 1, 2, 3, 4}; // APBPresc表
 /**
   * @}
   */
@@ -147,7 +148,7 @@ const uint8_t APBPrescTable[8]  = {0, 0, 0, 0, 1, 2, 3, 4};
   */
 
 #if defined (DATA_IN_ExtSRAM) || defined (DATA_IN_ExtSDRAM)
-  static void SystemInit_ExtMemCtl(void); 
+  static void SystemInit_ExtMemCtl(void); // 系统初始化外部内存Ctl
 #endif /* DATA_IN_ExtSRAM || DATA_IN_ExtSDRAM */
 
 /**
@@ -165,6 +166,7 @@ const uint8_t APBPrescTable[8]  = {0, 0, 0, 0, 1, 2, 3, 4};
   * @param  None
   * @retval None
   */
+// 配置处理器启动所需的系统资源
 void SystemInit(void)
 {
   /* FPU settings ------------------------------------------------------------*/
@@ -238,8 +240,11 @@ void SystemInit(void)
   * @param  None
   * @retval None
   */
+// 根据时钟寄存器更新内核时钟频率
 void SystemCoreClockUpdate(void)
 {
+  // tmp 表示临时值，pllvco 表示锁相环压控振荡器频率，pllp 表示锁相环输出分频数，pllsource 为pllsource参数
+  // pllm 表示锁相环输入分频数
   uint32_t tmp = 0, pllvco = 0, pllp = 2, pllsource = 0, pllm = 2;
   
   /* Get SYSCLK source -------------------------------------------------------*/
@@ -297,11 +302,12 @@ void SystemCoreClockUpdate(void)
   * @param  None
   * @retval None
   */
+// 系统初始化外部内存Ctl
 void SystemInit_ExtMemCtl(void)
 {
   __IO uint32_t tmp = 0x00;
 
-  register uint32_t tmpreg = 0, timeout = 0xFFFF;
+  register uint32_t tmpreg = 0, timeout = 0xFFFF; // tmpreg 表示临时寄存器值，timeout 表示超时
   register __IO uint32_t index;
 
   /* Enable GPIOC, GPIOD, GPIOE, GPIOF, GPIOG, GPIOH and GPIOI interface clock */
@@ -460,13 +466,14 @@ void SystemInit_ExtMemCtl(void)
   * @param  None
   * @retval None
   */
+// 系统初始化外部内存Ctl
 void SystemInit_ExtMemCtl(void)
 {
   __IO uint32_t tmp = 0x00;
 #if defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx) || defined(STM32F439xx)\
  || defined(STM32F446xx) || defined(STM32F469xx) || defined(STM32F479xx)
 #if defined (DATA_IN_ExtSDRAM)
-  register uint32_t tmpreg = 0, timeout = 0xFFFF;
+  register uint32_t tmpreg = 0, timeout = 0xFFFF; // tmpreg 表示临时寄存器值，timeout 表示超时
   register __IO uint32_t index;
 
 #if defined(STM32F446xx)

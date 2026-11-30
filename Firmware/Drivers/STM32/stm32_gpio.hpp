@@ -5,9 +5,11 @@
 
 class Stm32Gpio {
 public:
-    static const Stm32Gpio none;
+    static const Stm32Gpio none; // 无
 
+    // 初始化STM32GPIO实例
     Stm32Gpio() : port_(nullptr), pin_mask_(0) {}
+    // 初始化STM32GPIO实例，port 表示端口，pin 表示引脚
     Stm32Gpio(GPIO_TypeDef* port, uint16_t pin) : port_(port), pin_mask_(pin) {}
 
     operator bool() const { return port_ && pin_mask_; }
@@ -19,14 +21,16 @@ public:
      * 
      * If any subscription is in place, it is not disabled by this function.
      */
-    bool config(uint32_t mode, uint32_t pull, uint32_t speed = GPIO_SPEED_FREQ_LOW);
+    bool config(uint32_t mode, uint32_t pull, uint32_t speed = GPIO_SPEED_FREQ_LOW); // 配置，mode 表示模式，pull 表示上下拉，speed 表示速度
 
+    // 写入，state 表示状态
     void write(bool state) {
         if (port_) {
             HAL_GPIO_WritePin(port_, pin_mask_, state ? GPIO_PIN_SET : GPIO_PIN_RESET);
         }
     }
 
+    // 读取
     bool read() {
         return port_ && (port_->IDR & pin_mask_);
     }
@@ -48,7 +52,7 @@ public:
      * 
      * Returns true if the subscription was set up successfully or false otherwise.
      */
-    bool subscribe(bool rising_edge, bool falling_edge, void (*callback)(void*), void* ctx);
+    bool subscribe(bool rising_edge, bool falling_edge, void (*callback)(void*), void* ctx); // 订阅，回调函数，rising_edge 表示上升沿边沿，falling_edge 表示下降沿边沿，ctx 表示调用方传递的上下文
 
     /**
      * @brief Unsubscribes from external interrupt on the specified GPIO.
@@ -63,11 +67,12 @@ public:
      * After this function returns the callback given to subscribe() will no
      * longer be invoked.
      */
-    void unsubscribe();
+    void unsubscribe(); // 取消订阅
 
+    // 获取引脚编号
     uint16_t get_pin_number() {
-        uint16_t pin_number = 0;
-        uint16_t pin_mask = pin_mask_ >> 1;
+        uint16_t pin_number = 0; // 引脚编号
+        uint16_t pin_mask = pin_mask_ >> 1; // 引脚掩码
         while (pin_mask) {
             pin_mask >>= 1;
             pin_number++;
@@ -75,7 +80,8 @@ public:
         return pin_number;
     }
 
-    GPIO_TypeDef* port_;
+    GPIO_TypeDef* port_; // 端口
+    // 引脚掩码
     uint16_t pin_mask_; // TODO: store pin_number_ instead of pin_mask_
 };
 

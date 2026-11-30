@@ -6,8 +6,8 @@
 
 #include <algorithm>
 
-static constexpr auto CURRENT_ADC_LOWER_BOUND =        (uint32_t)((float)(1 << 12) * CURRENT_SENSE_MIN_VOLT / 3.3f);
-static constexpr auto CURRENT_ADC_UPPER_BOUND =        (uint32_t)((float)(1 << 12) * CURRENT_SENSE_MAX_VOLT / 3.3f);
+static constexpr auto CURRENT_ADC_LOWER_BOUND =        (uint32_t)((float)(1 << 12) * CURRENT_SENSE_MIN_VOLT / 3.3f); // 电流ADC下限边界
+static constexpr auto CURRENT_ADC_UPPER_BOUND =        (uint32_t)((float)(1 << 12) * CURRENT_SENSE_MAX_VOLT / 3.3f); // 电流ADC上限边界
 
 /**
  * @brief This control law adjusts the output voltage such that a predefined
@@ -16,14 +16,19 @@ static constexpr auto CURRENT_ADC_UPPER_BOUND =        (uint32_t)((float)(1 << 1
  * TODO: this might as well be implemented using the FieldOrientedController.
  */
 struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
+    // 复位电机状态
     void reset() final {
         test_voltage_ = 0.0f;
         test_mod_ = std::nullopt;
     }
 
+    // 接收本次电流与母线电压采样
     ODriveIntf::MotorIntf::Error on_measurement(
+            // 直流母线电压
             std::optional<float> vbus_voltage,
+            // 静止坐标系中的α、β轴电流
             std::optional<float2D> Ialpha_beta,
+            // 输入采样对应的定时器计数
             uint32_t input_timestamp) final {
 
         if (Ialpha_beta.has_value()) {
@@ -41,15 +46,19 @@ struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
         } else if (!vbus_voltage.has_value()) {
             return Motor::ERROR_UNKNOWN_VBUS_VOLTAGE;
         } else {
-            float vfactor = 1.0f / ((2.0f / 3.0f) * *vbus_voltage);
+            float vfactor = 1.0f / ((2.0f / 3.0f) * *vbus_voltage); // 电压系数
             test_mod_ = test_voltage_ * vfactor;
             return Motor::ERROR_NONE;
         }
     }
 
+    // 计算静止坐标系下的调制量和母线电流
     ODriveIntf::MotorIntf::Error get_alpha_beta_output(
+            // 预期输出生效时的定时器计数
             uint32_t output_timestamp,
+            // 静止坐标系中的α、β轴调制量
             std::optional<float2D>* mod_alpha_beta,
+            // 母线电流
             std::optional<float>* ibus) final {
         if (!test_mod_.has_value()) {
             return Motor::ERROR_CONTROLLER_INITIALIZING;
@@ -60,22 +69,24 @@ struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
         }
     }
 
+    // 返回相电阻测量结果
     float get_resistance() {
         return test_voltage_ / target_current_;
     }
 
+    // 获取β轴电流
     float get_Ibeta() {
         return I_beta_;
     }
 
-    const float kI = 1.0f; // [(V/s)/A]
-    const float kIBetaFilt = 80.0f;
-    float max_voltage_ = 0.0f;
-    float actual_current_ = 0.0f;
-    float target_current_ = 0.0f;
-    float test_voltage_ = 0.0f;
-    float I_beta_ = 0.0f; // [A] low pass filtered Ibeta response
-    std::optional<float> test_mod_ = NAN;
+    const float kI = 1.0f; // 电阻测量控制器的积分增益 [(V/s)/A]
+    const float kIBetaFilt = 80.0f; // kIβ滤波后
+    float max_voltage_ = 0.0f; // 最大电压
+    float actual_current_ = 0.0f; // 实际电流
+    float target_current_ = 0.0f; // 目标电流
+    float test_voltage_ = 0.0f; // 测试电压
+    float I_beta_ = 0.0f; // 低通滤波后的β轴电流 [A] low pass filtered Ibeta response
+    std::optional<float> test_mod_ = NAN; // 测试调制量
 };
 
 /**
@@ -86,23 +97,28 @@ struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
  * TODO: this method assumes a certain synchronization between current measurement and output application
  */
 struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
+    // 复位电机状态
     void reset() final {
         attached_ = false;
     }
 
+    // 接收本次电流与母线电压采样
     ODriveIntf::MotorIntf::Error on_measurement(
+            // 直流母线电压
             std::optional<float> vbus_voltage,
+            // 静止坐标系中的α、β轴电流
             std::optional<float2D> Ialpha_beta,
+            // 输入采样对应的定时器计数
             uint32_t input_timestamp) final
     {
         if (!Ialpha_beta.has_value()) {
             return {Motor::ERROR_UNKNOWN_CURRENT_MEASUREMENT};
         }
 
-        float Ialpha = Ialpha_beta->first;
+        float Ialpha = Ialpha_beta->first; // α轴电流
 
         if (attached_) {
-            float sign = test_voltage_ >= 0.0f ? 1.0f : -1.0f;
+            float sign = test_voltage_ >= 0.0f ? 1.0f : -1.0f; // 返回输入的符号
             deltaI_ += -sign * (Ialpha - last_Ialpha_);
         } else {
             start_timestamp_ = input_timestamp;
@@ -115,45 +131,56 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
         return Motor::ERROR_NONE;
     }
 
+    // 计算静止坐标系下的调制量和母线电流
     ODriveIntf::MotorIntf::Error get_alpha_beta_output(
+            // output_timestamp 表示预期输出生效时的定时器计数，mod_alpha_beta 表示静止坐标系中的α、β轴调制量
             uint32_t output_timestamp, std::optional<float2D>* mod_alpha_beta,
+            // 母线电流
             std::optional<float>* ibus) final
     {
         test_voltage_ *= -1.0f;
-        float vfactor = 1.0f / ((2.0f / 3.0f) * vbus_voltage);
+        float vfactor = 1.0f / ((2.0f / 3.0f) * vbus_voltage); // 电压系数
         *mod_alpha_beta = {test_voltage_ * vfactor, 0.0f};
         *ibus = 0.0f;
         return Motor::ERROR_NONE;
     }
 
+    // 返回相电感测量结果
     float get_inductance() {
         // Note: A more correct formula would also take into account that there is a finite timestep.
         // However, the discretisation in the current control loop inverts the same discrepancy
-        float dt = (float)(last_input_timestamp_ - start_timestamp_) / (float)TIM_1_8_CLOCK_HZ; // at 216MHz this overflows after 19 seconds
+        float dt = (float)(last_input_timestamp_ - start_timestamp_) / (float)TIM_1_8_CLOCK_HZ; // 时间步长 | at 216MHz this overflows after 19 seconds
         return std::abs(test_voltage_) / (deltaI_ / dt);
     }
 
     // Config
-    float test_voltage_ = 0.0f;
+    float test_voltage_ = 0.0f; // 测试电压
 
     // State
-    bool attached_ = false;
-    float sign_ = 0;
+    bool attached_ = false; // 已连接
+    float sign_ = 0; // 返回输入的符号
 
     // Outputs
-    uint32_t start_timestamp_ = 0;
-    float last_Ialpha_ = NAN;
-    uint32_t last_input_timestamp_ = 0;
-    float deltaI_ = 0.0f;
+    uint32_t start_timestamp_ = 0; // 启动时间戳
+    float last_Ialpha_ = NAN; // 上次α轴电流
+    uint32_t last_input_timestamp_ = 0; // 上次输入时间戳
+    float deltaI_ = 0.0f; // 增量I
 };
 
 
+// 电机，timer 表示定时器
 Motor::Motor(TIM_HandleTypeDef* timer,
+             // 电流传感器掩码
              uint8_t current_sensor_mask,
+             // 分流电阻电导
              float shunt_conductance,
+             // 栅极驱动
              TGateDriver& gate_driver,
+             // 运放
              TOpAmp& opamp,
+             // MOS管热敏电阻
              OnboardThermistorCurrentLimiter& fet_thermistor,
+             // 电机热敏电阻
              OffboardThermistorCurrentLimiter& motor_thermistor) :
         timer_(timer),
         current_sensor_mask_(current_sensor_mask),
@@ -192,6 +219,7 @@ Motor::Motor(TIM_HandleTypeDef* timer,
  *        timer update event.
  * @returns: True on success, false otherwise
  */
+// 为接下来的PWM输出启用控制律
 bool Motor::arm(PhaseControlLaw<3>* control_law) {
     axis_->mechanical_brake_.release();
 
@@ -225,14 +253,15 @@ bool Motor::arm(PhaseControlLaw<3>* control_law) {
  * 
  * @param tentative: If true, the update is not counted as "refresh".
  */
+// CCR更新
 void Motor::apply_pwm_timings(uint16_t timings[3], bool tentative) {
     CRITICAL_SECTION() {
         if (odrv.config_.enable_brake_resistor && !brake_resistor_armed) {
             disarm_with_error(ERROR_BRAKE_RESISTOR_DISARMED);
         }
 
-        TIM_HandleTypeDef* htim = timer_;
-        TIM_TypeDef* tim = htim->Instance;
+        TIM_HandleTypeDef* htim = timer_; // 定时器外设句柄
+        TIM_TypeDef* tim = htim->Instance; // 定时器
         tim->CCR1 = timings[0];
         tim->CCR2 = timings[1];
         tim->CCR3 = timings[2];
@@ -263,8 +292,9 @@ void Motor::apply_pwm_timings(uint16_t timings[3], bool tentative) {
  * motor phases are floating and will not be enabled again until
  * arm() is called.
  */
+// 禁用电机功率输出(回收制动->失能)
 bool Motor::disarm(bool* p_was_armed) {
-    bool was_armed;
+    bool was_armed; // was已使能
     
     CRITICAL_SECTION() {
         was_armed = is_armed_;
@@ -273,7 +303,7 @@ bool Motor::disarm(bool* p_was_armed) {
         }
         is_armed_ = false;
         armed_state_ = 0;
-        TIM_HandleTypeDef* timer = timer_;
+        TIM_HandleTypeDef* timer = timer_; // 定时器
         timer->Instance->BDTR &= ~TIM_BDTR_AOE; // prevent the PWMs from automatically enabling at the next update
         __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(timer);
         control_law_ = nullptr;
@@ -294,13 +324,15 @@ bool Motor::disarm(bool* p_was_armed) {
 // @brief Tune the current controller based on phase resistance and inductance
 // This should be invoked whenever one of these values changes.
 // TODO: allow update on user-request or update automatically via hooks
+// 更新电流控制器增益
 void Motor::update_current_controller_gains() {
     // Calculate current control gains
-    float p_gain = config_.current_control_bandwidth * config_.phase_inductance;
-    float plant_pole = config_.phase_resistance / config_.phase_inductance;
+    float p_gain = config_.current_control_bandwidth * config_.phase_inductance; // 比例增益
+    float plant_pole = config_.phase_resistance / config_.phase_inductance; // 被控对象极
     current_control_.pi_gains_ = {p_gain, plant_pole * p_gain};
 }
 
+// 应用当前模块的配置
 bool Motor::apply_config() {
     config_.parent = this;
     is_calibrated_ = config_.pre_calibrated;
@@ -309,18 +341,23 @@ bool Motor::apply_config() {
 }
 
 // @brief Set up the gate drivers
+// 初始化电机
+// 尝试初始化 Gate Driver。
+// 如果初始化失败，记录相应故障。
+// 进入空闲状态后，周期性重新尝试初始化。
+// 等待外部请求新的 Axis 状态。
 bool Motor::setup() {
     fet_thermistor_.update();
     motor_thermistor_.update();
 
     // Solve for exact gain, then snap down to have equal or larger range as requested
     // or largest possible range otherwise
-    constexpr float kMargin = 0.90f;
-    constexpr float max_output_swing = 1.35f; // [V] out of amplifier
-    float max_unity_gain_current = kMargin * max_output_swing * shunt_conductance_; // [A]
-    float requested_gain = max_unity_gain_current / config_.requested_current_range; // [V/V]
+    constexpr float kMargin = 0.90f; // k裕量
+    constexpr float max_output_swing = 1.35f; // 最大输出摆幅 [V] out of amplifier
+    float max_unity_gain_current = kMargin * max_output_swing * shunt_conductance_; // 最大单位增益电流 [A]
+    float requested_gain = max_unity_gain_current / config_.requested_current_range; // 请求的增益 [V/V]
     
-    float actual_gain;
+    float actual_gain; // 实际增益
     if (!gate_driver_.config(requested_gain, &actual_gain))
         return false;
 
@@ -337,6 +374,7 @@ bool Motor::setup() {
     return true;
 }
 
+// 记录故障并关闭功率输出，error 表示错误
 void Motor::disarm_with_error(Motor::Error error){
     error_ |= error;
     axis_->error_ |= Axis::ERROR_MOTOR_FAILED;
@@ -344,6 +382,7 @@ void Motor::disarm_with_error(Motor::Error error){
     disarm();
 }
 
+// 检查运行条件并记录故障，
 bool Motor::do_checks(uint32_t timestamp) {
     gate_driver_.do_checks();
 
@@ -362,9 +401,10 @@ bool Motor::do_checks(uint32_t timestamp) {
     return true;
 }
 
+// 计算考虑硬件和温度约束后的电流限值
 float Motor::effective_current_lim() {
     // Configured limit
-    float current_lim = config_.current_lim;
+    float current_lim = config_.current_lim; // 电流限值
     // Hardware limit
     if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_GIMBAL) {
         current_lim = std::min(current_lim, 0.98f*one_by_sqrt3*vbus_voltage); //gimbal motor is voltage control
@@ -382,18 +422,20 @@ float Motor::effective_current_lim() {
 
 //return the maximum available torque for the motor.
 //Note - for ACIM motors, available torque is allowed to be 0.
+// 最大可用转矩
 float Motor::max_available_torque() {
     if (config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
-        float max_torque = effective_current_lim_ * config_.torque_constant * axis_->acim_estimator_.rotor_flux_;
+        float max_torque = effective_current_lim_ * config_.torque_constant * axis_->acim_estimator_.rotor_flux_; // 最大转矩
         max_torque = std::clamp(max_torque, 0.0f, config_.torque_lim);
         return max_torque;
     } else {
-        float max_torque = effective_current_lim_ * config_.torque_constant;
+        float max_torque = effective_current_lim_ * config_.torque_constant; // 最大转矩
         max_torque = std::clamp(max_torque, 0.0f, config_.torque_lim);
         return max_torque;
     }
 }
 
+// 读取相电流
 std::optional<float> Motor::phase_current_from_adcval(uint32_t ADCValue) {
     // Make sure the measurements don't come too close to the current sensor's hardware limitations
     if (ADCValue < CURRENT_ADC_LOWER_BOUND || ADCValue > CURRENT_ADC_UPPER_BOUND) {
@@ -401,10 +443,10 @@ std::optional<float> Motor::phase_current_from_adcval(uint32_t ADCValue) {
         return std::nullopt;
     }
 
-    int adcval_bal = (int)ADCValue - (1 << 11);
-    float amp_out_volt = (3.3f / (float)(1 << 12)) * (float)adcval_bal;
-    float shunt_volt = amp_out_volt * phase_current_rev_gain_;
-    float current = shunt_volt * shunt_conductance_;
+    int adcval_bal = (int)ADCValue - (1 << 11); // ADC读数平衡
+    float amp_out_volt = (3.3f / (float)(1 << 12)) * (float)adcval_bal; // 安培输出电压
+    float shunt_volt = amp_out_volt * phase_current_rev_gain_; // 分流电阻电压
+    float current = shunt_volt * shunt_conductance_; // 电流
     return current;
 }
 
@@ -413,13 +455,15 @@ std::optional<float> Motor::phase_current_from_adcval(uint32_t ADCValue) {
 //--------------------------------
 
 // TODO check Ibeta balance to verify good motor connection
+// 测量相位电阻
 bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
-    ResistanceMeasurementControlLaw control_law;
+    ResistanceMeasurementControlLaw control_law; // 控制律
     control_law.target_current_ = test_current;
     control_law.max_voltage_ = max_voltage;
 
     arm(&control_law);
 
+    // 当前迭代的索引
     for (size_t i = 0; i < 3000; ++i) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
@@ -427,7 +471,7 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
         osDelay(1);
     }
 
-    bool success = is_armed_;
+    bool success = is_armed_; // 操作是否成功
 
     //// De-energize motor
     //if (!enqueue_voltage_timings(motor, 0.0f, 0.0f))
@@ -435,7 +479,7 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
 
     disarm();
 
-    config_.phase_resistance = control_law.get_resistance();
+    config_.phase_resistance = control_law.get_resistance(); // Rs
     if (is_nan(config_.phase_resistance)) {
         // TODO: the motor is already disarmed at this stage. This is an error
         // that only pretains to the measurement and its result so it should
@@ -444,7 +488,7 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
         success = false;
     }
 
-    float I_beta = control_law.get_Ibeta();
+    float I_beta = control_law.get_Ibeta(); // 低通滤波后的β轴电流
     if (is_nan(I_beta) || (abs(I_beta) / test_current) > 0.2f) {
         disarm_with_error(ERROR_UNBALANCED_PHASES);
         success = false;
@@ -454,12 +498,14 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
 }
 
 
+// 测量相位电感
 bool Motor::measure_phase_inductance(float test_voltage) {
-    InductanceMeasurementControlLaw control_law;
+    InductanceMeasurementControlLaw control_law; // 控制律
     control_law.test_voltage_ = test_voltage;
 
     arm(&control_law);
 
+    // 当前迭代的索引
     for (size_t i = 0; i < 1250; ++i) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
@@ -467,7 +513,7 @@ bool Motor::measure_phase_inductance(float test_voltage) {
         osDelay(1);
     }
 
-    bool success = is_armed_;
+    bool success = is_armed_; // 操作是否成功
 
     //// De-energize motor
     //if (!enqueue_voltage_timings(motor, 0.0f, 0.0f))
@@ -475,7 +521,7 @@ bool Motor::measure_phase_inductance(float test_voltage) {
 
     disarm();
 
-    config_.phase_inductance = control_law.get_inductance();
+    config_.phase_inductance = control_law.get_inductance(); // Ls
     
     // TODO arbitrary values set for now
     if (!(config_.phase_inductance >= 2e-6f && config_.phase_inductance <= 4000e-6f)) {
@@ -490,8 +536,9 @@ bool Motor::measure_phase_inductance(float test_voltage) {
 // TODO: motor calibration should only be a utility function that's called from
 // the UI on explicit user request. It should take its parameters as input
 // arguments and return the measured results without modifying any config values.
+// 电机参数校准 Rs Ls
 bool Motor::run_calibration() {
-    float R_calib_max_voltage = config_.resistance_calib_max_voltage;
+    float R_calib_max_voltage = config_.resistance_calib_max_voltage; // R校准最大电压
     if (config_.motor_type == MOTOR_TYPE_HIGH_CURRENT
         || config_.motor_type == MOTOR_TYPE_ACIM) {
         if (!measure_phase_resistance(config_.calibration_current, R_calib_max_voltage))
@@ -504,31 +551,35 @@ bool Motor::run_calibration() {
         return false;
     }
 
+    // 更新电流控制器增益
     update_current_controller_gains();
     
     is_calibrated_ = true;
     return true;
 }
 
+// Controller::update()->Motor::update()
 void Motor::update(uint32_t timestamp) {
     // Load torque setpoint, convert to motor direction
-    std::optional<float> maybe_torque = torque_setpoint_src_.present();
+    std::optional<float> maybe_torque = torque_setpoint_src_.present(); // 目标力矩
     if (!maybe_torque.has_value()) {
         error_ |= ERROR_UNKNOWN_TORQUE;
         return;
     }
-    float torque = direction_ * *maybe_torque;
+    float torque = direction_ * *maybe_torque; // 转矩
 
     // Load setpoints from previous iteration.
+    // id 为d轴电流，iq 为q轴电流
     auto [id, iq] = Idq_setpoint_.previous()
                      .value_or(float2D{0.0f, 0.0f});
     // Load effective current limit
-    float ilim = axis_->motor_.effective_current_lim_;
+    float ilim = axis_->motor_.effective_current_lim_; // 电流限值
 
+    // ACIM 感应电机自动励磁
     // Autoflux tracks old Iq (that may be 2-norm clamped last cycle) to make sure we are chasing a feasable current.
     if ((axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) && config_.acim_autoflux_enable) {
-        float abs_iq = std::abs(iq);
-        float gain = abs_iq > id ? config_.acim_autoflux_attack_gain : config_.acim_autoflux_decay_gain;
+        float abs_iq = std::abs(iq); // 绝对值q轴电流
+        float gain = abs_iq > id ? config_.acim_autoflux_attack_gain : config_.acim_autoflux_decay_gain; // 增益
         id += gain * (abs_iq - id) * current_meas_period;
         id = std::clamp(id, config_.acim_autoflux_min_Id, 0.9f * ilim); // 10% space reserved for Iq
     } else {
@@ -543,12 +594,12 @@ void Motor::update(uint32_t timestamp) {
     }
 
     // 2-norm clamping where Id takes priority
-    float iq_lim_sqr = SQ(ilim) - SQ(id);
-    float Iq_lim = (iq_lim_sqr <= 0.0f) ? 0.0f : sqrt(iq_lim_sqr);
+    float iq_lim_sqr = SQ(ilim) - SQ(id); // q轴电流限值平方
+    float Iq_lim = (iq_lim_sqr <= 0.0f) ? 0.0f : sqrt(iq_lim_sqr); // q轴电流限值
     iq = std::clamp(iq, -Iq_lim, Iq_lim);
 
     if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL) {
-        Idq_setpoint_ = {id, iq};
+        Idq_setpoint_ = {id, iq}; // 输出 dq 轴电流目标
     }
 
     // This update call is in bit a weird position because it depends on the
@@ -556,27 +607,28 @@ void Motor::update(uint32_t timestamp) {
     // in this function.
     // A cleaner fix would be to take the feedforward calculation out of here
     // and turn it into a separate component.
-    MEASURE_TIME(axis_->task_times_.acim_estimator_update)
+    MEASURE_TIME(axis_->task_times_.acim_estimator_update) // ACIM 磁链估算器
         axis_->acim_estimator_.update(timestamp);
 
-    float vd = 0.0f;
-    float vq = 0.0f;
+    float vd = 0.0f; // d轴电压
+    float vq = 0.0f; // q轴电压
 
-    std::optional<float> phase_vel = phase_vel_src_.present();
+    std::optional<float> phase_vel = phase_vel_src_.present(); // 估算或给定的电角速度
 
+    // dq 轴电压前馈补偿
     if (config_.R_wL_FF_enable) {
         if (!phase_vel.has_value()) {
             error_ |= ERROR_UNKNOWN_PHASE_VEL;
             return;
         }
 
-        vd -= *phase_vel * config_.phase_inductance * iq;
+        vd -= *phase_vel * config_.phase_inductance * iq;// dq 轴交叉耦合补偿
         vq += *phase_vel * config_.phase_inductance * id;
-        vd += config_.phase_resistance * id;
+        vd += config_.phase_resistance * id; // 电阻压降补偿
         vq += config_.phase_resistance * iq;
     }
 
-    if (config_.bEMF_FF_enable) {
+    if (config_.bEMF_FF_enable) { // 反电动势前馈补偿
         if (!phase_vel.has_value()) {
             error_ |= ERROR_UNKNOWN_PHASE_VEL;
             return;
@@ -585,6 +637,7 @@ void Motor::update(uint32_t timestamp) {
         vq += *phase_vel * (2.0f/3.0f) * (config_.torque_constant / config_.pole_pairs);
     }
     
+    // 特殊的直接电压控制
     if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_GIMBAL) {
         // reinterpret current as voltage
         Vdq_setpoint_ = {vd + id, vq + iq};
@@ -597,6 +650,7 @@ void Motor::update(uint32_t timestamp) {
 /**
  * @brief Called when the underlying hardware timer triggers an update event.
  */
+// 电流测量回调(减偏置、Is计算)
 void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
     // TODO: this is platform specific
     //const float current_meas_period = static_cast<float>(2 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) / TIM_1_8_CLOCK_HZ;
@@ -604,15 +658,16 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
 
     n_evt_current_measurement_++;
 
-    bool dc_calib_valid = (dc_calib_running_since_ >= config_.dc_calib_tau * 7.5f)
+    // 电流零偏校准是否有效
+    bool dc_calib_valid = (dc_calib_running_since_ >= config_.dc_calib_tau * 7.5f) // 经过 7.5 个时间常数后，理论收敛程度达到约 99.945%
                        && (abs(DC_calib_.phA) < max_dc_calib_)
                        && (abs(DC_calib_.phB) < max_dc_calib_)
                        && (abs(DC_calib_.phC) < max_dc_calib_);
 
-    if (armed_state_ == 1 || armed_state_ == 2) {
+    if (armed_state_ == 1 || armed_state_ == 2) { // 刚使能
         current_meas_ = {0.0f, 0.0f, 0.0f};
         armed_state_ += 1;
-    } else if (current.has_value() && dc_calib_valid) {
+    } else if (current.has_value() && dc_calib_valid) { // 电流零偏补偿
         current_meas_ = {
             current->phA - DC_calib_.phA,
             current->phB - DC_calib_.phB,
@@ -626,13 +681,14 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
     // The motor might be disarmed in this function. In this case the
     // handler will continue to run until the end but it won't have an
     // effect on the PWM.
-    odrv.do_fast_checks();
+    odrv.do_fast_checks(); // 执行快速检查项 电压
 
-    if (current_meas_.has_value()) {
+    if (current_meas_.has_value()) { // 过流保护Is
         // Check for violation of current limit
         // If Ia + Ib + Ic == 0 holds then we have:
         // Inorm^2 = Id^2 + Iq^2 = Ialpha^2 + Ibeta^2 = 2/3 * (Ia^2 + Ib^2 + Ic^2)
-        float Itrip = effective_current_lim_ + config_.current_lim_margin;
+        float Itrip = effective_current_lim_ + config_.current_lim_margin; // 跳闸电流
+        // 归一化电流平方
         float Inorm_sq = 2.0f / 3.0f * (SQ(current_meas_->phA)
                                       + SQ(current_meas_->phB)
                                       + SQ(current_meas_->phC));
@@ -649,7 +705,8 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
         disarm_with_error(ERROR_UNKNOWN_CURRENT_MEASUREMENT);
     }
 
-    if (control_law_) {
+    if (control_law_) { // 将电流数据传递给 FOC
+    // Motor::current_meas_cb()-> control_law_->on_measurement()-> FieldOrientedController::on_measurement()
         Error err = control_law_->on_measurement(vbus_voltage,
                             current_meas_.has_value() ?
                                 std::make_optional(std::array<float, 3>{current_meas_->phA, current_meas_->phB, current_meas_->phC})
@@ -664,12 +721,13 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
 /**
  * @brief Called when the underlying hardware timer triggers an update event.
  */
+// 零偏校准
 void Motor::dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
-    const float dc_calib_period = static_cast<float>(2 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) / TIM_1_8_CLOCK_HZ;
-    TaskTimerContext tmr{axis_->task_times_.dc_calib};
+    const float dc_calib_period = static_cast<float>(2 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) / TIM_1_8_CLOCK_HZ; // 直流校准周期
+    TaskTimerContext tmr{axis_->task_times_.dc_calib}; // 定时器
 
     if (current.has_value()) {
-        const float calib_filter_k = std::min(dc_calib_period / config_.dc_calib_tau, 1.0f);
+        const float calib_filter_k = std::min(dc_calib_period / config_.dc_calib_tau, 1.0f); // 校准滤波k
         DC_calib_.phA += (current->phA - DC_calib_.phA) * calib_filter_k;
         DC_calib_.phB += (current->phB - DC_calib_.phB) * calib_filter_k;
         DC_calib_.phC += (current->phC - DC_calib_.phC) * calib_filter_k;
@@ -682,16 +740,16 @@ void Motor::dc_calib_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current) {
     }
 }
 
-
+// PWM更新
 void Motor::pwm_update_cb(uint32_t output_timestamp) {
-    TaskTimerContext tmr{axis_->task_times_.pwm_update};
+    TaskTimerContext tmr{axis_->task_times_.pwm_update}; // 定时器
     n_evt_pwm_update_++;
 
-    Error control_law_status = ERROR_CONTROLLER_FAILED;
-    float pwm_timings[3] = {NAN, NAN, NAN};
-    std::optional<float> i_bus;
+    Error control_law_status = ERROR_CONTROLLER_FAILED; // 控制律状态
+    float pwm_timings[3] = {NAN, NAN, NAN}; // 三相PWM边沿的归一化时刻
+    std::optional<float> i_bus; // i总线
 
-    if (control_law_) {
+    if (control_law_) { // SVPWM
         control_law_status = control_law_->get_output(
             output_timestamp, pwm_timings, &i_bus);
     }
@@ -703,17 +761,18 @@ void Motor::pwm_update_cb(uint32_t output_timestamp) {
             (uint16_t)(pwm_timings[1] * (float)TIM_1_8_PERIOD_CLOCKS),
             (uint16_t)(pwm_timings[2] * (float)TIM_1_8_PERIOD_CLOCKS)
         };
-        apply_pwm_timings(next_timings, false);
-    } else if (is_armed_) {
+        apply_pwm_timings(next_timings, false); // CCR更新
+    } else if (is_armed_) { // 软件已经使能，但控制算法返回错误
         if (!(timer_->Instance->BDTR & TIM_BDTR_MOE) && (control_law_status == ERROR_CONTROLLER_INITIALIZING)) {
             // If the PWM output is armed in software but not yet in
             // hardware we tolerate the "initializing" error.
-            i_bus = 0.0f;
+            i_bus = 0.0f; // MOE = 0 且错误为 INITIALIZING
         } else {
             disarm_with_error(control_law_status);
         }
     }
 
+    // 母线电流有效性
     if (!is_armed_) {
         // If something above failed, reset I_bus to 0A.
         i_bus = 0.0f;
@@ -725,9 +784,10 @@ void Motor::pwm_update_cb(uint32_t output_timestamp) {
 
     I_bus_ = *i_bus;
 
+    // Pdc=U*I,Pac=3/2*(Vd*Id+Vq*Iq)
     if (*i_bus < config_.I_bus_hard_min || *i_bus > config_.I_bus_hard_max) {
         disarm_with_error(ERROR_I_BUS_OUT_OF_RANGE);
     }
 
-    update_brake_current();
+    update_brake_current(); // 更新制动电阻控制
 }

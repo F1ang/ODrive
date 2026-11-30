@@ -2,15 +2,17 @@
 #include "pwm_input.hpp"
 #include "odrive_main.h"
 
+// 初始化PWM输入
 void PwmInput::init() {
-    TIM_IC_InitTypeDef sConfigIC;
+    TIM_IC_InitTypeDef sConfigIC; // s配置输入捕获
     sConfigIC.ICPolarity = TIM_INPUTCHANNELPOLARITY_BOTHEDGE;
     sConfigIC.ICSelection = TIM_ICSELECTION_DIRECTTI;
     sConfigIC.ICPrescaler = TIM_ICPSC_DIV1;
     sConfigIC.ICFilter = 15;
 
-    uint32_t channels[] = {TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3, TIM_CHANNEL_4};
+    uint32_t channels[] = {TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3, TIM_CHANNEL_4}; // 通道
 
+    // 当前迭代的索引
     for (size_t i = 0; i < 4; ++i) {
         if (!fibre::is_endpoint_ref_valid(odrv.config_.pwm_mappings[i].endpoint))
             continue;
@@ -20,16 +22,17 @@ void PwmInput::init() {
 }
 
 //TODO: These expressions have integer division by 1MHz, so it will be incorrect for clock speeds of not-integer MHz
-#define TIM_2_5_CLOCK_HZ        TIM_APB1_CLOCK_HZ
-#define PWM_MIN_HIGH_TIME          ((TIM_2_5_CLOCK_HZ / 1000000UL) * 1000UL) // 1ms high is considered full reverse
-#define PWM_MAX_HIGH_TIME          ((TIM_2_5_CLOCK_HZ / 1000000UL) * 2000UL) // 2ms high is considered full forward
-#define PWM_MIN_LEGAL_HIGH_TIME    ((TIM_2_5_CLOCK_HZ / 1000000UL) * 500UL) // ignore high periods shorter than 0.5ms
-#define PWM_MAX_LEGAL_HIGH_TIME    ((TIM_2_5_CLOCK_HZ / 1000000UL) * 2500UL) // ignore high periods longer than 2.5ms
-#define PWM_INVERT_INPUT        false
+#define TIM_2_5_CLOCK_HZ        TIM_APB1_CLOCK_HZ  // 定时器25时钟Hz
+#define PWM_MIN_HIGH_TIME          ((TIM_2_5_CLOCK_HZ / 1000000UL) * 1000UL) // 1ms high is considered full reverse  // PWM最小高时间
+#define PWM_MAX_HIGH_TIME          ((TIM_2_5_CLOCK_HZ / 1000000UL) * 2000UL) // 2ms high is considered full forward  // PWM最大高时间
+#define PWM_MIN_LEGAL_HIGH_TIME    ((TIM_2_5_CLOCK_HZ / 1000000UL) * 500UL) // ignore high periods shorter than 0.5ms  // PWM最小有效高时间
+#define PWM_MAX_LEGAL_HIGH_TIME    ((TIM_2_5_CLOCK_HZ / 1000000UL) * 2500UL) // ignore high periods longer than 2.5ms  // PWM最大有效高时间
+#define PWM_INVERT_INPUT        false  // PWM反转输入
 
 /**
  * @param channel: A channel number in [0, 3]
  */
+// 处理脉冲，channel 表示通道，high_time 表示高时间
 void handle_pulse(int channel, uint32_t high_time) {
     if (high_time < PWM_MIN_LEGAL_HIGH_TIME || high_time > PWM_MAX_LEGAL_HIGH_TIME)
         return;
@@ -38,7 +41,8 @@ void handle_pulse(int channel, uint32_t high_time) {
         high_time = PWM_MIN_HIGH_TIME;
     if (high_time > PWM_MAX_HIGH_TIME)
         high_time = PWM_MAX_HIGH_TIME;
-    float fraction = (float)(high_time - PWM_MIN_HIGH_TIME) / (float)(PWM_MAX_HIGH_TIME - PWM_MIN_HIGH_TIME);
+    float fraction = (float)(high_time - PWM_MIN_HIGH_TIME) / (float)(PWM_MAX_HIGH_TIME - PWM_MIN_HIGH_TIME); // 比例
+    // 值
     float value = odrv.config_.pwm_mappings[channel].min +
                   (fraction * (odrv.config_.pwm_mappings[channel].max - odrv.config_.pwm_mappings[channel].min));
 
@@ -48,17 +52,18 @@ void handle_pulse(int channel, uint32_t high_time) {
 /**
  * @param channel: A channel number in [0, 3]
  */
+// 处理定时器输入捕获事件，channel 表示通道
 void PwmInput::on_capture(int channel, uint32_t timestamp) {
-    static uint32_t last_timestamp[4] = { 0 };
-    static bool last_pin_state[4] = { false };
-    static bool last_sample_valid[4] = { false };
+    static uint32_t last_timestamp[4] = { 0 }; // 上次时间戳
+    static bool last_pin_state[4] = { false }; // 上次引脚状态
+    static bool last_sample_valid[4] = { false }; // 上次采样有效
 
     if (channel >= 4)
         return;
-    Stm32Gpio gpio = get_gpio(gpios_[channel]);
+    Stm32Gpio gpio = get_gpio(gpios_[channel]); // 本次操作使用的GPIO引脚
     if (!gpio)
         return;
-    bool current_pin_state = gpio.read();
+    bool current_pin_state = gpio.read(); // 电流引脚状态
 
     if (last_sample_valid[channel]
         && (last_pin_state[channel] != PWM_INVERT_INPUT)
@@ -71,6 +76,7 @@ void PwmInput::on_capture(int channel, uint32_t timestamp) {
     last_sample_valid[channel] = true;
 }
 
+// 处理定时器输入捕获事件
 void PwmInput::on_capture() {
     if(__HAL_TIM_GET_FLAG(htim_, TIM_FLAG_CC1)) {
         __HAL_TIM_CLEAR_IT(htim_, TIM_IT_CC1);

@@ -4,6 +4,10 @@
 * The file matches a specific firmware version. If you add/remove/rename any
 * properties exposed by the ODrive, this file needs to be regenerated, otherwise
 * the ODrive will ignore all commands.
+*
+* 本文件定义 Arduino I2C 客户端使用的端点编号及其 C++ 数据类型，配合 odrive.h 使用。
+* 端点表与生成时的固件接口绑定，不能将编号当作跨固件版本通用的寄存器地址。
+* 固件接口变更后需重新生成；手工添加的注释可能被生成工具覆盖。
 */
 
 #ifndef __ODRIVE_ENDPOINTS_HPP
@@ -12,149 +16,174 @@
 
 namespace odrive {
     
-static constexpr const uint16_t json_crc = 0xbe97;
+static constexpr const uint16_t json_crc = 0xbe97; // 固件 JSON 接口描述的 CRC；随 I2C 请求发送，用于校验客户端与固件接口是否匹配。
 
+// 相邻轴的端点编号间隔：实际编号 = AXIS__ 基础编号 + axis * per_axis_offset。
+// axis 为 0 或 1；全局端点不使用此偏移。
 static constexpr const uint16_t per_axis_offset = 101;
 
+// 端点编号用于选择属性或无参数函数，不代表属性值；双下划线分隔对象层级。
 enum { 
-    VBUS_VOLTAGE = 1,
-    SERIAL_NUMBER = 2,
-    HW_VERSION_MAJOR = 3,
-    HW_VERSION_MINOR = 4,
-    HW_VERSION_VARIANT = 5,
-    FW_VERSION_MAJOR = 6,
-    FW_VERSION_MINOR = 7,
-    FW_VERSION_REVISION = 8,
-    FW_VERSION_UNRELEASED = 9,
-    USER_CONFIG_LOADED = 10,
-    BRAKE_RESISTOR_ARMED = 11,
-    SYSTEM_STATS__UPTIME = 12,
-    SYSTEM_STATS__MIN_HEAP_SPACE = 13,
-    SYSTEM_STATS__MIN_STACK_SPACE_AXIS0 = 14,
-    SYSTEM_STATS__MIN_STACK_SPACE_AXIS1 = 15,
-    SYSTEM_STATS__MIN_STACK_SPACE_COMMS = 16,
-    SYSTEM_STATS__MIN_STACK_SPACE_USB = 17,
-    SYSTEM_STATS__MIN_STACK_SPACE_UART = 18,
-    SYSTEM_STATS__MIN_STACK_SPACE_USB_IRQ = 19,
-    SYSTEM_STATS__MIN_STACK_SPACE_STARTUP = 20,
-    SYSTEM_STATS__USB__RX_CNT = 21,
-    SYSTEM_STATS__USB__TX_CNT = 22,
-    SYSTEM_STATS__USB__TX_OVERRUN_CNT = 23,
-    SYSTEM_STATS__I2C__ADDR = 24,
-    SYSTEM_STATS__I2C__ADDR_MATCH_CNT = 25,
-    SYSTEM_STATS__I2C__RX_CNT = 26,
-    SYSTEM_STATS__I2C__ERROR_CNT = 27,
-    CONFIG__BRAKE_RESISTANCE = 28,
-    CONFIG__ENABLE_UART = 29,
-    CONFIG__ENABLE_I2C_INSTEAD_OF_CAN = 30,
-    CONFIG__DC_BUS_UNDERVOLTAGE_TRIP_LEVEL = 31,
-    CONFIG__DC_BUS_OVERVOLTAGE_TRIP_LEVEL = 32,
-    TEST_PROPERTY = 235,
-    ADC_GPIO1 = 242,
-    ADC_GPIO2 = 243,
-    SAVE_CONFIGURATION = 244,
-    ERASE_CONFIGURATION = 245,
-    REBOOT = 246,
-    ENTER_DFU_MODE = 247,
+    // 设备信息与全局状态。
+    VBUS_VOLTAGE = 1, // 直流母线电压
+    SERIAL_NUMBER = 2, // 设备序列号
+    HW_VERSION_MAJOR = 3, // 硬件主版本号
+    HW_VERSION_MINOR = 4, // 硬件次版本号
+    HW_VERSION_VARIANT = 5, // 硬件变体编号
+    FW_VERSION_MAJOR = 6, // 固件主版本号
+    FW_VERSION_MINOR = 7, // 固件次版本号
+    FW_VERSION_REVISION = 8, // 固件修订版本号
+    FW_VERSION_UNRELEASED = 9, // 固件是否为未发布版本的标志
+    USER_CONFIG_LOADED = 10, // 是否已加载用户保存的配置
+    BRAKE_RESISTOR_ARMED = 11, // 制动电阻控制是否已使能
 
-    // Per-Axis endpoints (to be used with read_axis_property and write_axis_property)
-    AXIS__ERROR = 33,
-    AXIS__ENABLE_STEP_DIR = 34,
-    AXIS__CURRENT_STATE = 35,
-    AXIS__REQUESTED_STATE = 36,
-    AXIS__LOOP_COUNTER = 37,
-    AXIS__CONFIG__STARTUP_MOTOR_CALIBRATION = 38,
-    AXIS__CONFIG__STARTUP_ENCODER_INDEX_SEARCH = 39,
-    AXIS__CONFIG__STARTUP_ENCODER_OFFSET_CALIBRATION = 40,
-    AXIS__CONFIG__STARTUP_CLOSED_LOOP_CONTROL = 41,
-    AXIS__CONFIG__STARTUP_SENSORLESS_CONTROL = 42,
-    AXIS__CONFIG__ENABLE_STEP_DIR = 43,
-    AXIS__CONFIG__COUNTS_PER_STEP = 44,
-    AXIS__CONFIG__RAMP_UP_TIME = 45,
-    AXIS__CONFIG__RAMP_UP_DISTANCE = 46,
-    AXIS__CONFIG__SPIN_UP_CURRENT = 47,
-    AXIS__CONFIG__SPIN_UP_ACCELERATION = 48,
-    AXIS__CONFIG__SPIN_UP_TARGET_VEL = 49,
-    AXIS__MOTOR__ERROR = 50,
-    AXIS__MOTOR__ARMED_STATE = 51,
-    AXIS__MOTOR__IS_CALIBRATED = 52,
-    AXIS__MOTOR__CURRENT_MEAS_PHB = 53,
-    AXIS__MOTOR__CURRENT_MEAS_PHC = 54,
-    AXIS__MOTOR__DC_CALIB_PHB = 55,
-    AXIS__MOTOR__DC_CALIB_PHC = 56,
-    AXIS__MOTOR__PHASE_CURRENT_REV_GAIN = 57,
-    AXIS__MOTOR__CURRENT_CONTROL__P_GAIN = 58,
-    AXIS__MOTOR__CURRENT_CONTROL__I_GAIN = 59,
-    AXIS__MOTOR__CURRENT_CONTROL__V_CURRENT_CONTROL_INTEGRAL_D = 60,
-    AXIS__MOTOR__CURRENT_CONTROL__V_CURRENT_CONTROL_INTEGRAL_Q = 61,
-    AXIS__MOTOR__CURRENT_CONTROL__IBUS = 62,
-    AXIS__MOTOR__CURRENT_CONTROL__FINAL_V_ALPHA = 63,
-    AXIS__MOTOR__CURRENT_CONTROL__FINAL_V_BETA = 64,
-    AXIS__MOTOR__CURRENT_CONTROL__IQ_SETPOINT = 65,
-    AXIS__MOTOR__CURRENT_CONTROL__IQ_MEASURED = 66,
-    AXIS__MOTOR__CURRENT_CONTROL__MAX_ALLOWED_CURRENT = 67,
-    AXIS__MOTOR__GATE_DRIVER__DRV_FAULT = 68,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_GENERAL = 69,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_ADC_CB_I = 70,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_ADC_CB_DC = 71,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_MEAS_R = 72,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_MEAS_L = 73,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_ENC_CALIB = 74,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_IDX_SEARCH = 75,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_FOC_VOLTAGE = 76,
-    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_FOC_CURRENT = 77,
-    AXIS__MOTOR__CONFIG__PRE_CALIBRATED = 78,
-    AXIS__MOTOR__CONFIG__POLE_PAIRS = 79,
-    AXIS__MOTOR__CONFIG__CALIBRATION_CURRENT = 80,
-    AXIS__MOTOR__CONFIG__RESISTANCE_CALIB_MAX_VOLTAGE = 81,
-    AXIS__MOTOR__CONFIG__PHASE_INDUCTANCE = 82,
-    AXIS__MOTOR__CONFIG__PHASE_RESISTANCE = 83,
-    AXIS__MOTOR__CONFIG__DIRECTION = 84,
-    AXIS__MOTOR__CONFIG__MOTOR_TYPE = 85,
-    AXIS__MOTOR__CONFIG__CURRENT_LIM = 86,
-    AXIS__CONTROLLER__POS_SETPOINT = 87,
-    AXIS__CONTROLLER__VEL_SETPOINT = 88,
-    AXIS__CONTROLLER__VEL_INTEGRATOR_CURRENT = 89,
-    AXIS__CONTROLLER__CURRENT_SETPOINT = 90,
-    AXIS__CONTROLLER__CONFIG__CONTROL_MODE = 91,
-    AXIS__CONTROLLER__CONFIG__POS_GAIN = 92,
-    AXIS__CONTROLLER__CONFIG__VEL_GAIN = 93,
-    AXIS__CONTROLLER__CONFIG__VEL_INTEGRATOR_GAIN = 94,
-    AXIS__CONTROLLER__CONFIG__VEL_LIMIT = 95,
-    AXIS__CONTROLLER__START_ANTICOGGING_CALIBRATION = 105,
-    AXIS__ENCODER__ERROR = 106,
-    AXIS__ENCODER__IS_READY = 107,
-    AXIS__ENCODER__INDEX_FOUND = 108,
-    AXIS__ENCODER__SHADOW_COUNT = 109,
-    AXIS__ENCODER__COUNT_IN_CPR = 110,
-    AXIS__ENCODER__OFFSET = 111,
-    AXIS__ENCODER__INTERPOLATION = 112,
-    AXIS__ENCODER__PHASE = 113,
-    AXIS__ENCODER__POS_ESTIMATE = 114,
-    AXIS__ENCODER__POS_CPR = 115,
-    AXIS__ENCODER__HALL_STATE = 116,
-    AXIS__ENCODER__PLL_VEL = 117,
-    AXIS__ENCODER__PLL_KP = 118,
-    AXIS__ENCODER__PLL_KI = 119,
-    AXIS__ENCODER__CONFIG__MODE = 120,
-    AXIS__ENCODER__CONFIG__USE_INDEX = 121,
-    AXIS__ENCODER__CONFIG__PRE_CALIBRATED = 122,
-    AXIS__ENCODER__CONFIG__IDX_SEARCH_SPEED = 123,
-    AXIS__ENCODER__CONFIG__CPR = 124,
-    AXIS__ENCODER__CONFIG__OFFSET = 125,
-    AXIS__ENCODER__CONFIG__OFFSET_FLOAT = 126,
-    AXIS__ENCODER__CONFIG__CALIB_RANGE = 127,
-    AXIS__SENSORLESS_ESTIMATOR__ERROR = 128,
-    AXIS__SENSORLESS_ESTIMATOR__PHASE = 129,
-    AXIS__SENSORLESS_ESTIMATOR__PLL_POS = 130,
-    AXIS__SENSORLESS_ESTIMATOR__PLL_VEL = 131,
-    AXIS__SENSORLESS_ESTIMATOR__PLL_KP = 132,
-    AXIS__SENSORLESS_ESTIMATOR__PLL_KI = 133,
+    // 系统运行、内存及通信统计。
+    SYSTEM_STATS__UPTIME = 12, // 系统启动后的运行时间
+    SYSTEM_STATS__MIN_HEAP_SPACE = 13, // 历史最小剩余堆空间
+    SYSTEM_STATS__MIN_STACK_SPACE_AXIS0 = 14, // 轴 0 任务的最小剩余栈空间
+    SYSTEM_STATS__MIN_STACK_SPACE_AXIS1 = 15, // 轴 1 任务的最小剩余栈空间
+    SYSTEM_STATS__MIN_STACK_SPACE_COMMS = 16, // 通信任务的最小剩余栈空间
+    SYSTEM_STATS__MIN_STACK_SPACE_USB = 17, // USB 任务的最小剩余栈空间
+    SYSTEM_STATS__MIN_STACK_SPACE_UART = 18, // UART 任务的最小剩余栈空间
+    SYSTEM_STATS__MIN_STACK_SPACE_USB_IRQ = 19, // USB 中断处理任务的最小剩余栈空间
+    SYSTEM_STATS__MIN_STACK_SPACE_STARTUP = 20, // 启动任务的最小剩余栈空间
+    SYSTEM_STATS__USB__RX_CNT = 21, // USB 接收计数
+    SYSTEM_STATS__USB__TX_CNT = 22, // USB 发送计数
+    SYSTEM_STATS__USB__TX_OVERRUN_CNT = 23, // USB 发送溢出计数
+    SYSTEM_STATS__I2C__ADDR = 24, // 当前 I2C 从机地址
+    SYSTEM_STATS__I2C__ADDR_MATCH_CNT = 25, // I2C 地址匹配事件计数
+    SYSTEM_STATS__I2C__RX_CNT = 26, // I2C 接收计数
+    SYSTEM_STATS__I2C__ERROR_CNT = 27, // I2C 错误计数
+
+    // 全局配置、调试属性及设备操作。
+    CONFIG__BRAKE_RESISTANCE = 28, // 制动电阻阻值（Ω）
+    CONFIG__ENABLE_UART = 29, // 是否启用 UART 通信
+    CONFIG__ENABLE_I2C_INSTEAD_OF_CAN = 30, // 是否使用 I2C 替代 CAN
+    CONFIG__DC_BUS_UNDERVOLTAGE_TRIP_LEVEL = 31, // 直流母线欠压保护阈值（V）
+    CONFIG__DC_BUS_OVERVOLTAGE_TRIP_LEVEL = 32, // 直流母线过压保护阈值（V）
+    TEST_PROPERTY = 235, // 通信测试属性
+    ADC_GPIO1 = 242, // GPIO1 的 ADC 采样值
+    ADC_GPIO2 = 243, // GPIO2 的 ADC 采样值
+    SAVE_CONFIGURATION = 244, // 将配置保存到非易失存储器（通过 trigger 调用）
+    ERASE_CONFIGURATION = 245, // 擦除已保存配置（通过 trigger 调用）
+    REBOOT = 246, // 重启设备（通过 trigger 调用）
+    ENTER_DFU_MODE = 247, // 进入 DFU 固件升级模式（通过 trigger 调用）
+
+    // 轴端点：以下编号以轴 0 为基准，通过 read_axis_property / write_axis_property 选择轴。
+    AXIS__ERROR = 33, // 轴错误位掩码
+    AXIS__ENABLE_STEP_DIR = 34, // 当前 Step/Dir 脉冲方向接口使能状态
+    AXIS__CURRENT_STATE = 35, // 轴状态机当前状态
+    AXIS__REQUESTED_STATE = 36, // 请求轴状态机切换到的状态
+    AXIS__LOOP_COUNTER = 37, // 轴控制循环计数
+    AXIS__CONFIG__STARTUP_MOTOR_CALIBRATION = 38, // 启动时是否执行电机校准
+    AXIS__CONFIG__STARTUP_ENCODER_INDEX_SEARCH = 39, // 启动时是否搜索编码器索引脉冲
+    AXIS__CONFIG__STARTUP_ENCODER_OFFSET_CALIBRATION = 40, // 启动时是否校准编码器偏移
+    AXIS__CONFIG__STARTUP_CLOSED_LOOP_CONTROL = 41, // 启动后是否进入闭环控制
+    AXIS__CONFIG__STARTUP_SENSORLESS_CONTROL = 42, // 启动后是否进入无传感器控制
+    AXIS__CONFIG__ENABLE_STEP_DIR = 43, // Step/Dir 接口使能配置
+    AXIS__CONFIG__COUNTS_PER_STEP = 44, // 每个步进脉冲对应的编码器计数
+    AXIS__CONFIG__RAMP_UP_TIME = 45, // 无传感器启动时的电流爬升时间
+    AXIS__CONFIG__RAMP_UP_DISTANCE = 46, // 无传感器启动时的爬升运动距离
+    AXIS__CONFIG__SPIN_UP_CURRENT = 47, // 无传感器启动电流（A）
+    AXIS__CONFIG__SPIN_UP_ACCELERATION = 48, // 无传感器启动加速度
+    AXIS__CONFIG__SPIN_UP_TARGET_VEL = 49, // 无传感器启动目标速度
+
+    // 电机状态与电流环：d/q 为旋转坐标系分量，alpha/beta 为静止坐标系分量。
+    AXIS__MOTOR__ERROR = 50, // 电机错误位掩码
+    AXIS__MOTOR__ARMED_STATE = 51, // 电机功率输出使能状态
+    AXIS__MOTOR__IS_CALIBRATED = 52, // 电机是否已完成校准
+    AXIS__MOTOR__CURRENT_MEAS_PHB = 53, // B 相实测电流（A）
+    AXIS__MOTOR__CURRENT_MEAS_PHC = 54, // C 相实测电流（A）
+    AXIS__MOTOR__DC_CALIB_PHB = 55, // B 相电流采样的直流偏置校准值
+    AXIS__MOTOR__DC_CALIB_PHC = 56, // C 相电流采样的直流偏置校准值
+    AXIS__MOTOR__PHASE_CURRENT_REV_GAIN = 57, // 相电流采样放大器增益的倒数
+    AXIS__MOTOR__CURRENT_CONTROL__P_GAIN = 58, // 电流环比例增益
+    AXIS__MOTOR__CURRENT_CONTROL__I_GAIN = 59, // 电流环积分增益
+    AXIS__MOTOR__CURRENT_CONTROL__V_CURRENT_CONTROL_INTEGRAL_D = 60, // d 轴电流环积分电压（V）
+    AXIS__MOTOR__CURRENT_CONTROL__V_CURRENT_CONTROL_INTEGRAL_Q = 61, // q 轴电流环积分电压（V）
+    AXIS__MOTOR__CURRENT_CONTROL__IBUS = 62, // 母线电流（A）
+    AXIS__MOTOR__CURRENT_CONTROL__FINAL_V_ALPHA = 63, // 最终输出的 alpha 轴电压（V）
+    AXIS__MOTOR__CURRENT_CONTROL__FINAL_V_BETA = 64, // 最终输出的 beta 轴电压（V）
+    AXIS__MOTOR__CURRENT_CONTROL__IQ_SETPOINT = 65, // q 轴电流给定值（A）
+    AXIS__MOTOR__CURRENT_CONTROL__IQ_MEASURED = 66, // q 轴电流测量值（A）
+    AXIS__MOTOR__CURRENT_CONTROL__MAX_ALLOWED_CURRENT = 67, // 电流环当前允许的最大电流（A）
+    AXIS__MOTOR__GATE_DRIVER__DRV_FAULT = 68, // 栅极驱动器故障状态
+
+    // 控制过程的时序调试记录，数值含义取决于匹配固件的计时实现。
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_GENERAL = 69, // 通用时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_ADC_CB_I = 70, // 电流采样 ADC 回调时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_ADC_CB_DC = 71, // 直流偏置校准 ADC 回调时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_MEAS_R = 72, // 相电阻测量时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_MEAS_L = 73, // 相电感测量时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_ENC_CALIB = 74, // 编码器校准时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_IDX_SEARCH = 75, // 编码器索引搜索时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_FOC_VOLTAGE = 76, // FOC 电压控制时序记录
+    AXIS__MOTOR__TIMING_LOG__TIMING_LOG_FOC_CURRENT = 77, // FOC 电流控制时序记录
+
+    // 电机配置。
+    AXIS__MOTOR__CONFIG__PRE_CALIBRATED = 78, // 是否将电机视为已校准
+    AXIS__MOTOR__CONFIG__POLE_PAIRS = 79, // 电机极对数
+    AXIS__MOTOR__CONFIG__CALIBRATION_CURRENT = 80, // 电机校准电流（A）
+    AXIS__MOTOR__CONFIG__RESISTANCE_CALIB_MAX_VOLTAGE = 81, // 电阻校准允许的最大电压（V）
+    AXIS__MOTOR__CONFIG__PHASE_INDUCTANCE = 82, // 电机相电感（H）
+    AXIS__MOTOR__CONFIG__PHASE_RESISTANCE = 83, // 电机相电阻（Ω）
+    AXIS__MOTOR__CONFIG__DIRECTION = 84, // 电机方向系数
+    AXIS__MOTOR__CONFIG__MOTOR_TYPE = 85, // 电机类型枚举值
+    AXIS__MOTOR__CONFIG__CURRENT_LIM = 86, // 电机电流限制（A）
+
+    // 运动控制器；本接口的位置、速度采用编码器计数及计数/秒。
+    AXIS__CONTROLLER__POS_SETPOINT = 87, // 目标位置（编码器计数）
+    AXIS__CONTROLLER__VEL_SETPOINT = 88, // 目标速度（编码器计数/秒）
+    AXIS__CONTROLLER__VEL_INTEGRATOR_CURRENT = 89, // 速度环积分产生的电流分量（A）
+    AXIS__CONTROLLER__CURRENT_SETPOINT = 90, // 目标电流（A）
+    AXIS__CONTROLLER__CONFIG__CONTROL_MODE = 91, // 控制模式枚举值
+    AXIS__CONTROLLER__CONFIG__POS_GAIN = 92, // 位置环比例增益
+    AXIS__CONTROLLER__CONFIG__VEL_GAIN = 93, // 速度环比例增益
+    AXIS__CONTROLLER__CONFIG__VEL_INTEGRATOR_GAIN = 94, // 速度环积分增益
+    AXIS__CONTROLLER__CONFIG__VEL_LIMIT = 95, // 速度限制（编码器计数/秒）
+    // 轴函数需通过 trigger 显式传入基础编号 + axis * per_axis_offset 作为地址。
+    AXIS__CONTROLLER__START_ANTICOGGING_CALIBRATION = 105, // 启动齿槽转矩补偿校准
+
+    // 编码器状态、锁相环（PLL）及校准配置。
+    AXIS__ENCODER__ERROR = 106, // 编码器错误位掩码
+    AXIS__ENCODER__IS_READY = 107, // 编码器是否已就绪
+    AXIS__ENCODER__INDEX_FOUND = 108, // 是否已检测到编码器索引脉冲
+    AXIS__ENCODER__SHADOW_COUNT = 109, // 跨圈累计的编码器计数
+    AXIS__ENCODER__COUNT_IN_CPR = 110, // 当前一圈内的编码器计数
+    AXIS__ENCODER__OFFSET = 111, // 编码器运行时偏移量
+    AXIS__ENCODER__INTERPOLATION = 112, // 编码器计数间的插值分量
+    AXIS__ENCODER__PHASE = 113, // 编码器计算的电角度（rad）
+    AXIS__ENCODER__POS_ESTIMATE = 114, // 估算的累计位置（编码器计数）
+    AXIS__ENCODER__POS_CPR = 115, // 估算的单圈位置（编码器计数）
+    AXIS__ENCODER__HALL_STATE = 116, // 霍尔传感器状态编码
+    AXIS__ENCODER__PLL_VEL = 117, // 编码器 PLL 估算速度
+    AXIS__ENCODER__PLL_KP = 118, // 编码器 PLL 比例增益
+    AXIS__ENCODER__PLL_KI = 119, // 编码器 PLL 积分增益
+    AXIS__ENCODER__CONFIG__MODE = 120, // 编码器工作模式枚举值
+    AXIS__ENCODER__CONFIG__USE_INDEX = 121, // 是否使用编码器索引脉冲
+    AXIS__ENCODER__CONFIG__PRE_CALIBRATED = 122, // 是否将编码器视为已校准
+    AXIS__ENCODER__CONFIG__IDX_SEARCH_SPEED = 123, // 编码器索引搜索速度
+    AXIS__ENCODER__CONFIG__CPR = 124, // 编码器每机械圈计数（CPR）
+    AXIS__ENCODER__CONFIG__OFFSET = 125, // 编码器校准偏移的整数部分
+    AXIS__ENCODER__CONFIG__OFFSET_FLOAT = 126, // 编码器校准偏移的小数部分
+    AXIS__ENCODER__CONFIG__CALIB_RANGE = 127, // 编码器校准扫描范围
+
+    // 无传感器估算器：估算电角度，并通过 PLL 跟踪位置与速度。
+    AXIS__SENSORLESS_ESTIMATOR__ERROR = 128, // 无传感器估算器错误位掩码
+    AXIS__SENSORLESS_ESTIMATOR__PHASE = 129, // 估算电角度（rad）
+    AXIS__SENSORLESS_ESTIMATOR__PLL_POS = 130, // 无传感器 PLL 估算位置
+    AXIS__SENSORLESS_ESTIMATOR__PLL_VEL = 131, // 无传感器 PLL 估算速度
+    AXIS__SENSORLESS_ESTIMATOR__PLL_KP = 132, // 无传感器 PLL 比例增益
+    AXIS__SENSORLESS_ESTIMATOR__PLL_KI = 133, // 无传感器 PLL 积分增益
 };
 
+// 将端点编号映射到协议数据类型；主模板不定义，未列出的编号无法取得 type。
+// float/bool/定宽整数用于属性读写；void 表示应由 trigger 调用的无参数函数。
+// 此映射只描述数据类型，不表示对应属性可写；读写权限由固件接口决定。
 template<int I>
 struct endpoint_type;
 
+// 全局端点的数据类型，编号与上方枚举一一对应。
 template<> struct endpoint_type<VBUS_VOLTAGE> { typedef float type; };
 template<> struct endpoint_type<SERIAL_NUMBER> { typedef uint64_t type; };
 template<> struct endpoint_type<HW_VERSION_MAJOR> { typedef uint8_t type; };
@@ -196,7 +225,7 @@ template<> struct endpoint_type<REBOOT> { typedef void type; };
 template<> struct endpoint_type<ENTER_DFU_MODE> { typedef void type; };
 
 
-// Per-axis endpoints
+// 轴端点的数据类型：模板参数始终使用 AXIS__ 基础编号，轴偏移仅在发送请求时添加。
 template<> struct endpoint_type<AXIS__ERROR> { typedef uint16_t type; };
 template<> struct endpoint_type<AXIS__ENABLE_STEP_DIR> { typedef bool type; };
 template<> struct endpoint_type<AXIS__CURRENT_STATE> { typedef uint8_t type; };
@@ -291,6 +320,7 @@ template<> struct endpoint_type<AXIS__SENSORLESS_ESTIMATOR__PLL_KP> { typedef fl
 template<> struct endpoint_type<AXIS__SENSORLESS_ESTIMATOR__PLL_KI> { typedef float type; };
 
 
+// 简化类型访问，例如 endpoint_type_t<VBUS_VOLTAGE> 等同于 float。
 template<int I>
 using endpoint_type_t = typename endpoint_type<I>::type;
 

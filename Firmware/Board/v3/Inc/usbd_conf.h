@@ -89,27 +89,27 @@
   * @brief Defines for configuration of the Usb device.
   * @{
   */
- #define MS_VendorCode 'P'
+ #define MS_VendorCode 'P'  // 毫秒厂商代码
 
 /*---------- -----------*/
-#define USBD_MAX_NUM_INTERFACES     1
+#define USBD_MAX_NUM_INTERFACES     1  // USB设备最大编号接口
 /*---------- -----------*/
-#define USBD_MAX_NUM_CONFIGURATION     1
+#define USBD_MAX_NUM_CONFIGURATION     1  // USB设备最大编号配置
 /*---------- -----------*/
-#define USBD_MAX_STR_DESC_SIZ     512
+#define USBD_MAX_STR_DESC_SIZ     512  // USB设备最大字符串描述符大小
 /*---------- -----------*/
-#define USBD_SUPPORT_USER_STRING_DESC     1
+#define USBD_SUPPORT_USER_STRING_DESC     1  // USB设备支持用户字符串描述符
 /*---------- -----------*/
-#define USBD_DEBUG_LEVEL     0
+#define USBD_DEBUG_LEVEL     0  // USB设备调试电平
 /*---------- -----------*/
-#define USBD_LPM_ENABLED     0
+#define USBD_LPM_ENABLED     0  // USB设备LPM已启用
 /*---------- -----------*/
-#define USBD_SELF_POWERED     1
+#define USBD_SELF_POWERED     1  // USB设备SELF供电
 
 /****************************************/
 /* #define for FS and HS identification */
-#define DEVICE_FS 		0
-#define DEVICE_HS 		1
+#define DEVICE_FS 		0  // 设备FS
+#define DEVICE_HS 		1  // 设备HS
 
 /**
   * @}
@@ -123,44 +123,47 @@
 /* Memory management macros */
 
 /** Alias for memory allocation. */
-#define USBD_malloc         malloc
+#define USBD_malloc         malloc  // USB设备malloc
 
 /** Alias for memory release. */
-#define USBD_free           free
+#define USBD_free           free  // USB设备空闲
 
 /** Alias for memory set. */
-#define USBD_memset         memset
+#define USBD_memset         memset  // USB设备memset
 
 /** Alias for memory copy. */
-#define USBD_memcpy         memcpy
+#define USBD_memcpy         memcpy  // USB设备memcpy
 
 /** Alias for delay. */
-#define USBD_Delay          HAL_Delay
+#define USBD_Delay          HAL_Delay  // USB设备延时
 
 /* DEBUG macros */
 
 #if (USBD_DEBUG_LEVEL > 0)
+// USB设备用户日志
 #define USBD_UsrLog(...)    printf(__VA_ARGS__);\
                             printf("\n");
 #else
-#define USBD_UsrLog(...)
+#define USBD_UsrLog(...)  // USB设备用户日志
 #endif
 
 #if (USBD_DEBUG_LEVEL > 1)
 
+// USB设备误差日志
 #define USBD_ErrLog(...)    printf("ERROR: ") ;\
                             printf(__VA_ARGS__);\
                             printf("\n");
 #else
-#define USBD_ErrLog(...)
+#define USBD_ErrLog(...)  // USB设备误差日志
 #endif
 
 #if (USBD_DEBUG_LEVEL > 2)
+// USB设备调试日志
 #define USBD_DbgLog(...)    printf("DEBUG : ") ;\
                             printf(__VA_ARGS__);\
                             printf("\n");
 #else
-#define USBD_DbgLog(...)
+#define USBD_DbgLog(...)  // USB设备调试日志
 #endif
 
 /**

@@ -5,12 +5,16 @@ from odrive.enums import *
 import time
 
 print("Finding an odrive...")
+# ODrive设备对象
 odrv = odrive.find_any()
 
 # axes = [odrv.axis0, odrv.axis1];
+# 各轴
 axes = [odrv.axis0];
 
+# flip索引搜索方向
 flip_index_search_direction = False
+# 保存与重启
 save_and_reboot = True
 
 print("Setting config...")
@@ -18,6 +22,7 @@ print("Setting config...")
 odrv.config.dc_bus_overvoltage_trip_level = 14.8
 odrv.config.dc_bus_undervoltage_trip_level = 8.0
 odrv.config.brake_resistance = 0
+# 本次配置的轴
 for ax in axes:
     ax.motor.config.requested_current_range = 25
     ax.motor.config.calibration_current = 10
@@ -41,6 +46,7 @@ for ax in axes:
     ax.config.lockin.accel = 10
     ax.config.lockin.finish_distance = 30
 
+# 等待与退出处理错误，ax 表示本次配置的轴
 def wait_and_exit_on_error(ax):
     while ax.current_state != AXIS_STATE_IDLE:
         time.sleep(0.1)
@@ -48,6 +54,7 @@ def wait_and_exit_on_error(ax):
         dump_errors(odrv, True)
         exit()
 
+# 轴编号
 for axnum, ax in enumerate(axes):
     print("Calibrating motor {}...".format(axnum))
     ax.requested_state = AXIS_STATE_MOTOR_CALIBRATION

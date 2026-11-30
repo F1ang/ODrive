@@ -10,5 +10,6 @@ Vue.use(Tooltip);
 
 new Vue({
   store,
+  // 渲染，h 表示初值为 > h(App)
   render: h => h(App)
 }).$mount('#app')

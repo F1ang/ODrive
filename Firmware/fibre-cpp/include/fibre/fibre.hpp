@@ -20,19 +20,20 @@
 namespace fibre {
 
 struct CallBuffers {
-    Status status;
-    cbufptr_t tx_buf;
-    bufptr_t rx_buf;
+    Status status; // 状态
+    cbufptr_t tx_buf; // 待发送数据缓冲区
+    bufptr_t rx_buf; // 接收数据缓冲区
 };
 
 struct CallBufferRelease {
-    Status status;
-    const uint8_t* tx_end;
-    uint8_t* rx_end;
+    Status status; // 状态
+    const uint8_t* tx_end; // 发送区间的尾后位置
+    uint8_t* rx_end; // 接收区间的尾后位置
 };
 
 struct Function {
     virtual std::optional<CallBufferRelease>
+    // 调用
     call(void**, CallBuffers, Callback<std::optional<CallBuffers>, CallBufferRelease>) = 0;
 };
 
@@ -42,13 +43,13 @@ class Domain;
 
 template<typename T>
 struct StaticBackend {
-    std::string name;
-    T impl;
+    std::string name; // 名称
+    T impl; // 实现
 };
 
 struct Context {
-    size_t n_domains = 0;
-    EventLoop* event_loop;
+    size_t n_domains = 0; // n通信域
+    EventLoop* event_loop; // 负责分派异步事件的循环
 
     std::tuple<
 #if FIBRE_ENABLE_LIBUSB_BACKEND
@@ -66,10 +67,11 @@ struct Context {
 #if FIBRE_ENABLE_TCP_SERVER_BACKEND
         PosixTcpServerBackend
 #endif
+    // 静态后端
     > static_backends;
 
 #if FIBRE_ALLOW_HEAP
-    std::unordered_map<std::string, ChannelDiscoverer*> discoverers;
+    std::unordered_map<std::string, ChannelDiscoverer*> discoverers; // 发现器
 #endif
 
     /**
@@ -78,11 +80,11 @@ struct Context {
      * 
      * This potentially starts looking for channels on this domain.
      */
-    Domain* create_domain(std::string specs);
-    void close_domain(Domain* domain);
+    Domain* create_domain(std::string specs); // 创建通信域，specs 表示描述
+    void close_domain(Domain* domain); // 关闭通信域，domain 表示通信域
 
-    void register_backend(std::string name, ChannelDiscoverer* backend);
-    void deregister_backend(std::string name);
+    void register_backend(std::string name, ChannelDiscoverer* backend); // 注册后端，name 表示名称，backend 表示后端
+    void deregister_backend(std::string name); // 注销后端，name 表示名称
 };
 
 // TODO: don't declare these types here
@@ -96,27 +98,27 @@ public:
 #if FIBRE_ENABLE_CLIENT
     // TODO: add interface argument
     // TODO: support multiple discovery instances
-    void start_discovery(Callback<void, Object*, Interface*> on_found_object, Callback<void, Object*> on_lost_object);
-    void stop_discovery();
+    void start_discovery(Callback<void, Object*, Interface*> on_found_object, Callback<void, Object*> on_lost_object); // 启动发现，on_found_object 表示发现远端对象时调用的回调，on_lost_object 表示远端对象断开时调用的回调
+    void stop_discovery(); // 停止发现
 #endif
 
-    void add_channels(ChannelDiscoveryResult result);
+    void add_channels(ChannelDiscoveryResult result); // 添加通道，result 表示操作结果
 
-    Context* ctx;
+    Context* ctx; // 调用方传递的上下文
 private:
 #if FIBRE_ENABLE_CLIENT
-    void on_found_root_object(LegacyObjectClient* obj_client, std::shared_ptr<LegacyObject> obj);
-    void on_lost_root_object(LegacyObjectClient* obj_client, std::shared_ptr<LegacyObject> obj);
+    void on_found_root_object(LegacyObjectClient* obj_client, std::shared_ptr<LegacyObject> obj); // 发现远端根对象时调用的回调，obj_client 表示对象客户端，obj 表示对象
+    void on_lost_root_object(LegacyObjectClient* obj_client, std::shared_ptr<LegacyObject> obj); // 远端根对象断开时调用的回调，obj_client 表示对象客户端，obj 表示对象
 #endif
-    void on_stopped(LegacyProtocolPacketBased* protocol, StreamStatus status);
+    void on_stopped(LegacyProtocolPacketBased* protocol, StreamStatus status); // 操作停止时调用的回调，protocol 表示协议，status 表示状态
 
 #if FIBRE_ALLOW_HEAP
-    std::unordered_map<std::string, fibre::ChannelDiscoveryContext*> channel_discovery_handles;
+    std::unordered_map<std::string, fibre::ChannelDiscoveryContext*> channel_discovery_handles; // 通道发现句柄
 #endif
 #if FIBRE_ENABLE_CLIENT
-    Callback<void, Object*, Interface*> on_found_object_;
-    Callback<void, Object*> on_lost_object_;
-    std::unordered_map<Object*, Interface*> root_objects_;
+    Callback<void, Object*, Interface*> on_found_object_; // 发现远端对象时调用的回调
+    Callback<void, Object*> on_lost_object_; // 远端对象断开时调用的回调
+    std::unordered_map<Object*, Interface*> root_objects_; // 根对象列表
 #endif
 };
 
@@ -127,9 +129,9 @@ private:
  * 
  * @returns: A non-null pointer on success, null otherwise.
  */
-Context* open(EventLoop* event_loop);
+Context* open(EventLoop* event_loop); // 打开，event_loop 表示负责分派异步事件的循环
 
-void close(Context*);
+void close(Context*); // 关闭
 
 /**
  * @brief Launches an event loop on the current thread.
@@ -148,7 +150,7 @@ void close(Context*);
  *           not implemented on this operating system or if another error
  *           occurred.
  */
-bool launch_event_loop(Callback<void, EventLoop*> on_started);
+bool launch_event_loop(Callback<void, EventLoop*> on_started); // 启动事件循环，on_started 表示已启动时的回调
 
 }
 

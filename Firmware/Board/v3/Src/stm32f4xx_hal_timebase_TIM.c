@@ -61,8 +61,8 @@
 /* Private define ------------------------------------------------------------*/
 /* Private macro -------------------------------------------------------------*/
 /* Private variables ---------------------------------------------------------*/
-TIM_HandleTypeDef        htim14; 
-uint32_t                 uwIncrementState = 0;
+TIM_HandleTypeDef        htim14; // TIM14外设句柄
+uint32_t                 uwIncrementState = 0; // uw递增状态
 /* Private function prototypes -----------------------------------------------*/
 /* Private functions ---------------------------------------------------------*/
 
@@ -75,12 +75,13 @@ uint32_t                 uwIncrementState = 0;
   * @param  TickPriority: Tick interrupt priorty.
   * @retval HAL status
   */
+// HAL初始化节拍，TickPriority 表示节拍优先级
 HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
 {
-  RCC_ClkInitTypeDef    clkconfig;
-  uint32_t              uwTimclock = 0;
-  uint32_t              uwPrescalerValue = 0;
-  uint32_t              pFLatency;
+  RCC_ClkInitTypeDef    clkconfig; // 时钟配置
+  uint32_t              uwTimclock = 0; // uw定时器时钟
+  uint32_t              uwPrescalerValue = 0; // uw预分频器值
+  uint32_t              pFLatency; // pF延迟
   
   /*Configure the TIM14 IRQ priority */
   HAL_NVIC_SetPriority(TIM8_TRG_COM_TIM14_IRQn, TickPriority ,0); 
@@ -129,6 +130,7 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
   * @param  None
   * @retval None
   */
+// HAL挂起节拍
 void HAL_SuspendTick(void)
 {
   /* Disable TIM14 update Interrupt */
@@ -141,6 +143,7 @@ void HAL_SuspendTick(void)
   * @param  None
   * @retval None
   */
+// HAL恢复节拍
 void HAL_ResumeTick(void)
 {
   /* Enable TIM14 Update interrupt */

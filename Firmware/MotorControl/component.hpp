@@ -16,7 +16,7 @@ public:
      * @param timestamp: The timestamp (in HCLK ticks) for which this update
      * is run.
      */
-    virtual void update(uint32_t timestamp) = 0;
+    virtual void update(uint32_t timestamp) = 0; // 更新组件状态
 };
 
 
@@ -44,11 +44,13 @@ public:
      * present() and previous() cannot be used to fetch the
      * initialization value.
      */
+    // 初始化输出端口实例，val 表示数值
     OutputPort(T val) : content_(val) {}
     
     /**
      * @brief Updates the underlying value of this output port.
      */
+    // 值
     void operator=(T value) {
         content_ = value;
         age_ = 0;
@@ -59,6 +61,7 @@ public:
      * deleted and can still be accessed through some of the member functions
      * of this class.
      */
+    // 复位组件状态
     void reset() {
         // This will eventually overflow to 0 so present() could
         // theoretically return a very old value however it is very likely that
@@ -70,6 +73,7 @@ public:
      * @brief Returns the value from this control loop iteration or std::nullopt
      * if the value was not yet set during this control loop iteration.
      */
+    // 存在
     std::optional<T> present() {
         if (age_ == 0) {
             return content_;
@@ -85,6 +89,7 @@ public:
      * overwritten during this control loop iteration then this function returns
      * std::nullopt.
      */
+    // 前一次
     std::optional<T> previous() {
         if (age_ == 1) {
             return content_;
@@ -99,13 +104,14 @@ public:
      * 
      * This function is thread-safe if load/store operations of T are atomic.
      */
+    // 任一
     std::optional<T> any() {
         return content_;
     }
     
 private:
-    uint32_t age_ = 2; // Age in number of control loop iterations
-    T content_;
+    uint32_t age_ = 2; // 已用时间 | Age in number of control loop iterations
+    T content_; // 内容
 };
 
 /**
@@ -122,24 +128,28 @@ private:
 template<typename T>
 class InputPort {
 public:
+    // 连接到，input_port 表示输入端口
     void connect_to(OutputPort<T>* input_port) {
         content_ = input_port;
     }
 
+    // 连接到，input_ptr 表示输入指针
     void connect_to(T* input_ptr) {
         content_ = input_ptr;
     }
 
+    // 断开
     void disconnect() {
         content_ = (OutputPort<T>*)nullptr;
     }
 
+    // 存在
     std::optional<T> present() {
         if (content_.index() == 2) {
-            OutputPort<T>* ptr = std::get<2>(content_);
+            OutputPort<T>* ptr = std::get<2>(content_); // 指针
             return ptr ? ptr->present() : std::nullopt;
         } else if (content_.index() == 1) {
-            T* ptr = std::get<1>(content_);
+            T* ptr = std::get<1>(content_); // 指针
             return ptr ? std::make_optional(*ptr) : std::nullopt;
         } else {
             return std::get<0>(content_);
@@ -162,12 +172,13 @@ public:
     //    }
     //}
 
+    // 任一
     std::optional<T> any() {
         if (content_.index() == 2) {
-            OutputPort<T>* ptr = std::get<2>(content_);
+            OutputPort<T>* ptr = std::get<2>(content_); // 指针
             return ptr ? ptr->any() : std::nullopt;
         } else if (content_.index() == 1) {
-            T* ptr = std::get<1>(content_);
+            T* ptr = std::get<1>(content_); // 指针
             return ptr ? std::make_optional(*ptr) : std::nullopt;
         } else {
             return std::get<0>(content_);
@@ -175,7 +186,7 @@ public:
     }
     
 private:
-    std::variant<T, T*, OutputPort<T>*> content_;
+    std::variant<T, T*, OutputPort<T>*> content_; // 内容
 };
 
 

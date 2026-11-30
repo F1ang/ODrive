@@ -12,6 +12,7 @@ import math
 
 # Find a connected ODrive (this will block until you connect one)
 print("finding an odrive...")
+# my驱动
 my_drive = odrive.find_any()
 
 # Calibrate motor and wait for it to finish
@@ -30,12 +31,15 @@ my_drive.axis0.controller.input_pos = 3.14
 print("Position setpoint is " + str(my_drive.axis0.controller.pos_setpoint))
 
 # And this is how function calls are done:
+# 当前迭代的索引
 for i in [1,2,3,4]:
     print('voltage on GPIO{} is {} Volt'.format(i, my_drive.get_adc_voltage(i)))
 
 # A sine wave to test
+# 取自 time.monotonic()
 t0 = time.monotonic()
 while True:
+    # 设定值
     setpoint = 4.0 * math.sin((time.monotonic() - t0)*2)
     print("goto " + str(int(setpoint)))
     my_drive.axis0.controller.input_pos = setpoint

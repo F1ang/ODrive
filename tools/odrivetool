@@ -27,28 +27,36 @@ from fibre import Logger, Event
 # Flush stdout by default
 # Source:
 # https://stackoverflow.com/questions/230751/how-to-flush-output-of-python-print
+# 原有打印
 old_print = print
+# 打印，args 表示参数，kwargs 表示关键字参数
 def print(*args, **kwargs):
     kwargs.pop('flush', False)
     old_print(*args, **kwargs)
+    # 文件
     file = kwargs.get('file', sys.stdout)
     file.flush() if file is not None else sys.stdout.flush()
 
+# 脚本路径
 script_path=os.path.dirname(os.path.realpath(__file__))
 
 ## Parse arguments ##
+# 解析器
 parser = argparse.ArgumentParser(description='ODrive command line utility\n'
                                              'Running this tool without any arguments is equivalent to running `odrivetool shell`\n',
                                  formatter_class=argparse.RawTextHelpFormatter)
 
 # Subcommands
+# 子解析器
 subparsers = parser.add_subparsers(help='sub-command help', dest='command')
+# 命令行解析器
 shell_parser = subparsers.add_parser('shell', help='Drop into an interactive python shell that lets you interact with the ODrive(s)')
 shell_parser.add_argument("--no-ipython", action="store_true",
                           help="Use the regular Python shell "
                           "instead of the IPython shell, "
                           "even if IPython is installed.")
 
+# DFU解析器
 dfu_parser = subparsers.add_parser('dfu', help="Upgrade the ODrive device firmware."
                                                "If no serial number is specified, the first ODrive that is found is updated")
 dfu_parser.add_argument('file', metavar='HEX', nargs='?',
@@ -59,6 +67,7 @@ dfu_parser.add_argument('file', metavar='HEX', nargs='?',
                         'If no file is provided, the script automatically downloads '
                         'the latest firmware.')
 
+# 解锁解析器
 unlock_parser = subparsers.add_parser('unlock', help="Try to remove read-out protection."
                                                "If no serial number is specified, the first ODrive that is found is unlocked")
 
@@ -106,6 +115,7 @@ parser.add_argument("--version", action="store_true",
                     help="print version information and exit")
 
 parser.set_defaults(path="usb:idVendor=0x1209,idProduct=0x0D32,bInterfaceClass=0,bInterfaceSubClass=1,bInterfaceProtocol=0")
+# 参数
 args = parser.parse_args()
 
 # Default command
@@ -113,12 +123,15 @@ if args.command is None:
     args.command = 'shell'
     args.no_ipython = False
 
+# 日志记录器
 logger = Logger(verbose=args.verbose)
 
+# 打印版本
 def print_version():
     sys.stderr.write("ODrive control utility v" + odrive.__version__ + "\n")
     sys.stderr.flush()
 
+# 应用关闭令牌
 app_shutdown_token = Event()
 
 try:
@@ -156,10 +169,12 @@ try:
     elif args.command == 'liveplotter':
         from odrive.utils import start_liveplotter
         print("Waiting for ODrive...")
+        # myODrive参数
         my_odrive = odrive.find_any(path=args.path, serial_number=args.serial_number)
 
         # If you want to plot different values, change them here.
         # You can plot any number of values concurrently.
+        # 用于请求取消异步操作的令牌
         cancellation_token = start_liveplotter(lambda: [
             my_odrive.axis0.encoder.pos_estimate,
             my_odrive.axis1.encoder.pos_estimate,

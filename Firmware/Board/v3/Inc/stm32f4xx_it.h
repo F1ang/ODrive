@@ -47,30 +47,31 @@
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 
-void NMI_Handler(void);
-void HardFault_Handler(void);
-void MemManage_Handler(void);
-void BusFault_Handler(void);
-void UsageFault_Handler(void);
-void DebugMon_Handler(void);
-void SysTick_Handler(void);
-void DMA1_Stream0_IRQHandler(void);
-void DMA1_Stream2_IRQHandler(void);
-void DMA1_Stream4_IRQHandler(void);
-void DMA1_Stream5_IRQHandler(void);
-void DMA1_Stream6_IRQHandler(void);
-void DMA1_Stream7_IRQHandler(void);
+void NMI_Handler(void); // 不可屏蔽中断处理函数
+void HardFault_Handler(void); // 硬件故障处理函数
+void MemManage_Handler(void); // 内存管理处理函数
+void BusFault_Handler(void); // 总线故障处理函数
+void UsageFault_Handler(void); // 用量故障处理函数
+void DebugMon_Handler(void); // 调试Mon处理函数
+void SysTick_Handler(void); // 系统节拍处理函数
+void DMA1_Stream0_IRQHandler(void); // 处理DMA1_Stream0中断
+void DMA1_Stream2_IRQHandler(void); // 处理DMA1_Stream2中断
+void DMA1_Stream4_IRQHandler(void); // 处理DMA1_Stream4中断
+void DMA1_Stream5_IRQHandler(void); // 处理DMA1_Stream5中断
+void DMA1_Stream6_IRQHandler(void); // 处理DMA1_Stream6中断
+void DMA1_Stream7_IRQHandler(void); // 处理DMA1_Stream7中断
 //void ADC_IRQHandler(void);
+// 处理CAN1_TX中断
 void CAN1_TX_IRQHandler(void);
-void CAN1_RX0_IRQHandler(void);
-void CAN1_RX1_IRQHandler(void);
-void CAN1_SCE_IRQHandler(void);
-void USART2_IRQHandler(void);
-void TIM8_TRG_COM_TIM14_IRQHandler(void);
-void TIM5_IRQHandler(void);
-void SPI3_IRQHandler(void);
-void UART4_IRQHandler(void);
-void OTG_FS_IRQHandler(void);
+void CAN1_RX0_IRQHandler(void); // 处理CAN1_RX0中断
+void CAN1_RX1_IRQHandler(void); // 处理CAN1_RX1中断
+void CAN1_SCE_IRQHandler(void); // 处理CAN1_SCE中断
+void USART2_IRQHandler(void); // 处理USART2中断
+void TIM8_TRG_COM_TIM14_IRQHandler(void); // 处理TIM8_TRG_COM_TIM14中断
+void TIM5_IRQHandler(void); // 处理TIM5中断
+void SPI3_IRQHandler(void); // 处理SPI3中断
+void UART4_IRQHandler(void); // 处理UART4中断
+void OTG_FS_IRQHandler(void); // 处理OTG_FS中断
 
 #ifdef __cplusplus
 }

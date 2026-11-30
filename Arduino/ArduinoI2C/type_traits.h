@@ -18,23 +18,27 @@ namespace std
    */
 
   /// integral_constant
+  // 用于构造类型特征的编译期常量
   template<typename _Tp, _Tp __v>
     struct integral_constant
     {
-      static constexpr _Tp                  value = __v;
+      static constexpr _Tp                  value = __v; // 值
       typedef _Tp                           value_type;
       typedef integral_constant<_Tp, __v>   type;
+      // 将类型特征对象隐式转换为它封装的编译期常量
       constexpr operator value_type() const noexcept { return value; }
 #if __cplusplus > 201103L
 
-#define __cpp_lib_integral_constant_callable 201304
+#define __cpp_lib_integral_constant_callable 201304  // C++库积分常数可调用对象
 
+      // 允许像调用无参函数一样读取封装的常量
       constexpr value_type operator()() const noexcept { return value; }
 #endif
     };
 
+  // 用于构造类型特征的编译期常量
   template<typename _Tp, _Tp __v>
-    constexpr _Tp integral_constant<_Tp, __v>::value;
+    constexpr _Tp integral_constant<_Tp, __v>::value; // 值
 
   /// The type used as a compile-time boolean with true value.
   typedef integral_constant<bool, true>     true_type;
@@ -42,11 +46,13 @@ namespace std
   /// The type used as a compile-time boolean with false value.
   typedef integral_constant<bool, false>    false_type;
 
+  // 用于构造类型特征的编译期常量
   template<bool __v>
     using __bool_constant = integral_constant<bool, __v>;
 
 #if __cplusplus > 201402L
-# define __cpp_lib_bool_constant 201505
+# define __cpp_lib_bool_constant 201505  // C++库布尔值常数
+  // 用于构造类型特征的编译期常量
   template<bool __v>
     using bool_constant = integral_constant<bool, __v>;
 #endif

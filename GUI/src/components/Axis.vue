@@ -42,23 +42,33 @@ export default {
     clearErrors,
   },
   props: ["axis", "odrives"],
+  // 返回组件实例的初始状态
   data() {
     return {
+      // 显示错误
       showError: false,
+      // 轴误差
       axisErr: undefined,
+      // 电机误差
       motorErr: undefined,
+      // 控制器误差
       controllerErr: undefined,
+      // 编码器误差
       encoderErr: undefined,
     };
   },
   methods: {
+    // 获取错误字符串，errCode 表示操作返回的错误码，errType 表示误差类型
     getErrorString(errCode, errType) {
+      // 返回值报文
       let retMsg = "none";
 
       if (errCode != 0) {
         // we got an error!
         // mask errors depending on which page is active
+        // 错误列表
         let errs = [];
+        // name 表示名称，value 表示值
         for (const [name, value] of Object.entries(odriveEnums)) {
           if (name.includes(errType) && errCode & value) {
             errs.push(name);
@@ -71,10 +81,13 @@ export default {
     },
   },
   computed: {
+    // 已连接
     connected() {
       return this.$store.state.ODrivesConnected[this.axis.split(".")[0]];
     },
+    // 轴错误报文
     axisErrorMsg() {
+      // 操作返回的错误码
       let errCode = this.axisErr;
 
       if (this.$store.state.currentDash == "Wizard") {
@@ -84,7 +97,9 @@ export default {
 
       return this.getErrorString(errCode, 'AXIS_ERROR');
     },
+    // 电机错误报文
     motorErrorMsg() {
+      // 操作返回的错误码
       let errCode = this.motorErr;
 
       if (this.$store.state.currentDash == "Wizard") {
@@ -94,7 +109,9 @@ export default {
 
       return this.getErrorString(errCode, 'MOTOR_ERROR');
     },
+    // 编码器错误报文
     encoderErrorMsg() {
+      // 操作返回的错误码
       let errCode = this.encoderErr;
 
       if (this.$store.state.currentDash == "Wizard") {
@@ -104,12 +121,16 @@ export default {
 
       return this.getErrorString(errCode, 'ENCODER_ERROR');
     },
+    // 控制器错误报文
     controllerErrorMsg() {
+      // 操作返回的错误码
       let errCode = this.controllerErr;
 
       return this.getErrorString(errCode, 'CONTROLLER_ERROR');
     },
+    // 轴错误
     axisError() {
+      // 操作返回的错误码
       let errCode = this.axisErr;
       if (this.$store.state.currentDash == "Wizard") {
         errCode &= ~odriveEnums.AXIS_ERROR_MOTOR_FAILED;
@@ -117,7 +138,9 @@ export default {
       }
       return errCode != 0;
     },
+    // 电机错误
     motorError() {
+      // 操作返回的错误码
       let errCode = this.motorErr;
       if (this.$store.state.currentDash == "Wizard") {
         errCode &= ~odriveEnums.MOTOR_ERROR_PHASE_RESISTANCE_OUT_OF_RANGE;
@@ -125,7 +148,9 @@ export default {
       }
       return errCode != 0;
     },
+    // 编码器错误
     encoderError() {
+      // 操作返回的错误码
       let errCode = this.encoderErr;
       if (this.$store.state.currentDash == "Wizard") {
         errCode &= ~odriveEnums.ENCODER_ERROR_CPR_POLEPAIRS_MISMATCH;
@@ -133,10 +158,13 @@ export default {
       }
       return errCode != 0;
     },
+    // 控制器错误
     controllerError() {
+      // 操作返回的错误码
       let errCode = this.controllerErr;
       return errCode != 0;
     },
+    // 错误
     error() {
       return (
         this.axisError ||
@@ -146,8 +174,10 @@ export default {
       );
     },
   },
+  // 创建
   created() {
     // set up timeout loop for grabbing axis error values
+    // 更新轴状态
     let update = () => {
       // Do we have an active connection to the ODrive that contains this axis?
       if (this.$store.state.ODrivesConnected[this.axis.split(".")[0]]) {
@@ -163,6 +193,7 @@ export default {
     };
     this.cyclicUpdate = setInterval(update, 1000);
   },
+  // 组件销毁前清理资源
   beforeDestroy() {
     clearInterval(this.cyclicUpdate);
   }

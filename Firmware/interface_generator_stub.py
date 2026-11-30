@@ -4,6 +4,7 @@ import sys
 import os
 
 try:
+    # 对象或文件的访问路径
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'tools', 'fibre-tools', 'interface_generator.py')
     exec(compile(open(path).read(), path, 'exec'))
 except ImportError as ex:

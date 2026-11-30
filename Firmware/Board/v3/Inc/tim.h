@@ -61,29 +61,29 @@
 
 /* USER CODE END Includes */
 
-extern TIM_HandleTypeDef htim1;
-extern TIM_HandleTypeDef htim2;
-extern TIM_HandleTypeDef htim3;
-extern TIM_HandleTypeDef htim4;
-extern TIM_HandleTypeDef htim5;
-extern TIM_HandleTypeDef htim8;
-extern TIM_HandleTypeDef htim13;
+extern TIM_HandleTypeDef htim1; // TIM1外设句柄
+extern TIM_HandleTypeDef htim2; // TIM2外设句柄
+extern TIM_HandleTypeDef htim3; // TIM3外设句柄
+extern TIM_HandleTypeDef htim4; // TIM4外设句柄
+extern TIM_HandleTypeDef htim5; // TIM5外设句柄
+extern TIM_HandleTypeDef htim8; // TIM8外设句柄
+extern TIM_HandleTypeDef htim13; // TIM13外设句柄
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 
-void MX_TIM1_Init(void);
-void MX_TIM2_Init(void);
-void MX_TIM3_Init(void);
-void MX_TIM4_Init(void);
-void MX_TIM5_Init(void);
-void MX_TIM8_Init(void);
-void MX_TIM13_Init(void);
+void MX_TIM1_Init(void); // 初始化TIM1外设配置
+void MX_TIM2_Init(void); // 初始化TIM2外设配置
+void MX_TIM3_Init(void); // 初始化TIM3外设配置
+void MX_TIM4_Init(void); // 初始化TIM4外设配置
+void MX_TIM5_Init(void); // 初始化TIM5外设配置
+void MX_TIM8_Init(void); // 初始化TIM8外设配置
+void MX_TIM13_Init(void); // 初始化TIM13外设配置
                         
-void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim); // HAL定时器底层外设Post初始化，htim 表示定时器外设句柄
                                                             
 /* USER CODE BEGIN Prototypes */
 

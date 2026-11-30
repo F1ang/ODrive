@@ -3,15 +3,20 @@ import can
 import cantools
 import time
 
+# 数据库
 db = cantools.database.load_file("odrive-cansimple.dbc")
 # print(db)
 
 # bus = can.Bus("vcan0", bustype="virtual")
+# 总线
 bus = can.Bus("can0", bustype="socketcan")
+# 轴标识符
 axisID = 0x1
 
 print("\nRequesting AXIS_STATE_FULL_CALIBRATION_SEQUENCE (0x03) on axisID: " + str(axisID))
+# 报文
 msg = db.get_message_by_name('Set_Axis_State')
+# 数据
 data = msg.encode({'Axis_Requested_State': 0x03})
 msg = can.Message(arbitration_id=msg.frame_id | axisID << 5, is_extended_id=False, data=data)
 print(db.decode_message('Set_Axis_State', msg.data))
@@ -28,6 +33,7 @@ print("Waiting for calibration to finish...")
 while True:
     msg = bus.recv()
     if msg.arbitration_id == ((axisID << 5) | db.get_message_by_name('Heartbeat').frame_id):
+        # 当前状态
         current_state = db.decode_message('Heartbeat', msg.data)['Axis_State']
         if current_state == 0x1:
             print("\nAxis has returned to Idle state.")
@@ -35,6 +41,7 @@ while True:
 
 for msg in bus:
     if msg.arbitration_id == ((axisID << 5) | db.get_message_by_name('Heartbeat').frame_id):
+        # 错误代码
         errorCode = db.decode_message('Heartbeat', msg.data)['Axis_Error']
         if errorCode == 0x00:
             print("No errors")
@@ -64,14 +71,17 @@ for msg in bus:
             print("Axis failed to enter closed loop")
         break
 
+# 目标
 target = 0
 
 data = db.encode_message('Set_Limits', {'Velocity_Limit':10.0, 'Current_Limit':10.0})
 msg = can.Message(arbitration_id=axisID << 5 | 0x00F, is_extended_id=False, data=data)
 bus.send(msg)
 
+# 取自 time.monotonic()
 t0 = time.monotonic()
 while True:
+    # 设定值
     setpoint = 4.0 * math.sin((time.monotonic() - t0)*2)
     print("goto " + str(setpoint))
     data = db.encode_message('Set_Input_Pos', {'Input_Pos':setpoint, 'Vel_FF':0.0, 'Torque_FF':0.0})

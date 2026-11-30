@@ -19,9 +19,11 @@ interfaces:
       The odrv0, odrv1, ... objects that appear in odrivetool implement this
       toplevel interface.
     attributes:
+      # 错误
       error:
         nullflag: NONE
         flags:
+          # 漏掉了一次控制循环
           CONTROL_ITERATION_MISSED:
             brief: At least one control iteration was missed.
             doc: |
@@ -29,6 +31,7 @@ interfaces:
               If the device is computationally overloaded (e.g. too many active
               components) it's possible that one or more control iterations
               are skipped.
+          # 直流母线欠压
           DC_BUS_UNDER_VOLTAGE:
             brief: The DC voltage fell below the limit configured in `config.dc_bus_undervoltage_trip_level`.
             doc: |
@@ -47,6 +50,7 @@ interfaces:
               limit. To limit your PSU power draw you can limit your motor
               current and/or velocity limit `Axis:controller.config.vel_limit` and
               `Axis:motor.config.current_lim`.
+          # 直流母线过压
           DC_BUS_OVER_VOLTAGE:
             brief: The DC voltage exceeded the limit configured in `config.dc_bus_overvoltage_trip_level`.
             doc: |
@@ -65,6 +69,7 @@ interfaces:
               connections you can also try increasing your brake resistance by
               ~ 0.01 ohm at a time to a maximum of 0.05 greater than your brake
               resistor value.
+          # 回馈电流超过允许的上限
           DC_BUS_OVER_REGEN_CURRENT:
             doc: |
               Current flowing back into the power supply exceeded `config.dc_max_negative_current`.
@@ -72,19 +77,25 @@ interfaces:
               
               Check that `config.enable_brake_resistor` is `True` and that
               `(V_power_supply / Brake_resistance) > (total motor.config.current_lim + total motor.config.current_lim_margin)`.
+          # 直流母线电流超过正向上限
           DC_BUS_OVER_CURRENT:
             doc: |
               Too much current was pulled from the power supply. `ibus` exceeded `config.dc_max_positive_current`.
+          # 制动输出的开关死区时间不足
           BRAKE_DEADTIME_VIOLATION:
+          # 制动输出的占空比为非数值
           BRAKE_DUTY_CYCLE_NAN:
+          # 制动电阻配置值无效
           INVALID_BRAKE_RESISTANCE: {doc: '`config.brake_resistance` is non-positive or NaN. Make sure that `config.brake_resistance` is a positive number.'}
 #          BRAKE_RESISTOR_DISARMED:
 #            doc: The brake resistor was unexpectedly disarmed.
         
+      # 直流母线电压
       vbus_voltage:
         type: readonly float32
         unit: V
         brief: Voltage on the DC bus as measured by the ODrive.
+      # 母线电流
       ibus:
         type: readonly float32
         unit: A
@@ -96,80 +107,132 @@ interfaces:
           This value is equal to the sum of the motor currents and the brake resistor currents.
           The motor currents are measured, the brake resistor current is calculated based on
           `config.brake_resistance`.
+      # 母线电流报告滤波k
       ibus_report_filter_k:
           type: float32
           doc: |
             Filter gain for the reported `ibus`. Set to a value below 1.0 to get a smoother
             line when plotting `ibus`. Set to 1.0 to disable. This filter is only applied to
             the reported value and not for internal calculations.
+      # 设备序列号
       serial_number: readonly uint64
+      # 硬件版本主版本
       hw_version_major: readonly uint8
+      # 硬件版本次版本
       hw_version_minor: readonly uint8
+      # 硬件版本变体
       hw_version_variant: readonly uint8
+      # 固件版本主版本
       fw_version_major: readonly uint8
+      # 固件版本次版本
       fw_version_minor: readonly uint8
+      # 固件版本修订号
       fw_version_revision: readonly uint8
+      # 固件版本未发布
       fw_version_unreleased:
         type: readonly uint8
         doc: 0 for official releases, 1 otherwise
+      # 制动电阻器已使能
       brake_resistor_armed: readonly bool
+      # 制动电阻器已饱和
       brake_resistor_saturated: readonly bool
+      # 制动电阻器电流
       brake_resistor_current:
         type: readonly float32
         doc: Commanded brake resistor current
       # Diagnostics & performance monitoring
+      # n事件采样
       n_evt_sampling: {type: readonly uint32, doc: Number of input sampling events since startup (modulo 2^32)}
+      # n事件控制循环
       n_evt_control_loop: {type: readonly uint32, doc: Number of control loop iterations since startup (modulo 2^32)}
+      # 任务定时器已使能
       task_timers_armed:
         type: bool
         doc: |
           Set by a profiling application to trigger sampling of a single
           control iteration. Cleared by the device as soon as the sampling
           is complete.
+      # 任务次数
       task_times:
         c_is_class: False
         attributes:
+          # 是否正在采样
           sampling: TaskTimer
+          # 控制循环杂项
           control_loop_misc: TaskTimer
+          # 控制循环检查项
           control_loop_checks: TaskTimer
+          # 直流校准等待
           dc_calib_wait: TaskTimer
+      # 系统统计
       system_stats:
         c_is_class: False
         attributes:
+          # 设备启动以来的运行时间
           uptime: readonly uint32
+          # 最小堆空间
           min_heap_space: readonly uint32
+          # 最大栈用量轴
           max_stack_usage_axis: readonly uint32
+          # 最大栈用量USB
           max_stack_usage_usb: readonly uint32
+          # 最大栈用量UART
           max_stack_usage_uart: readonly uint32
+          # 最大栈用量CAN
           max_stack_usage_can: readonly uint32
+          # 最大栈用量启动
           max_stack_usage_startup: readonly uint32
+          # 最大栈用量模拟量
           max_stack_usage_analog: readonly uint32
+          # 栈大小轴
           stack_size_axis: readonly uint32
+          # 栈大小USB
           stack_size_usb: readonly uint32
+          # 栈大小UART
           stack_size_uart: readonly uint32
+          # 栈大小启动
           stack_size_startup: readonly uint32
+          # 栈大小CAN
           stack_size_can: readonly uint32
+          # 栈大小模拟量
           stack_size_analog: readonly uint32
+          # 优先级轴
           prio_axis: readonly int32
+          # 优先级USB
           prio_usb: readonly int32
+          # 优先级UART
           prio_uart: readonly int32
+          # 优先级启动
           prio_startup: readonly int32
+          # 优先级CAN
           prio_can: readonly int32
+          # 优先级模拟量
           prio_analog: readonly int32
+          # USB接口状态
           usb:
             c_is_class: False
             attributes:
+              # 接收计数
               rx_cnt: readonly uint32
+              # 发送计数
               tx_cnt: readonly uint32
+              # 发送溢出计数
               tx_overrun_cnt: readonly uint32
+          # I²C
           i2c:
             c_is_class: False
             attributes:
+              # 地址
               addr: readonly uint8
+              # 地址匹配计数
               addr_match_cnt: readonly uint32
+              # 接收计数
               rx_cnt: readonly uint32
+              # 错误计数
               error_cnt: readonly uint32
+      # 固件是否已加载用户配置
       user_config_loaded: readonly uint32
+      # 配置错误
       misconfigured:
         # TODO: make this a system error
         type: readonly bool
@@ -191,27 +254,42 @@ interfaces:
              capability were both used as interrupt input.
              Example: `Axis:config.step_gpio_pin` of both axes were set to the same GPIO.
             
+      # 示波器
       oscilloscope: {type: Oscilloscope}
+      # CAN参数
       can: {type: Can}
+      # 测试属性
       test_property: uint32
+      # 一次性可编程存储有效
       otp_valid: readonly bool
         
     functions:
+      # test_function 为测试函数，delta 为增量，cnt 为计数
       test_function: {in: {delta: int32},out: {cnt: int32}}
+      # 将ADC采样值换算为引脚电压
       get_adc_voltage: 
+        # 本次操作使用的GPIO引脚
         in: {gpio: uint32}
+        # 电压
         out: {voltage: float32}
         doc: Reads the ADC voltage of the specified GPIO. The GPIO should be in `GPIO_MODE_ANALOG_IN`.}
+      # save_configuration 为将当前配置写入非易失存储，success 为操作是否成功
       save_configuration: {out: {success: bool}, doc: Saves the current configuration to non-volatile memory and reboots the board.}
+      # 擦除已保存的配置
       erase_configuration:
         doc: Resets all `config` variables to their default values and reboots the controller
+      # 重启
       reboot:
         doc: Reboots the controller without saving the current configuraiton
+      # 进入DFU模式
       enter_dfu_mode:
         doc:  Enters the Device Firmware Update mode
+      # 获取中断状态
       get_interrupt_status:
+        # 中断号
         in: {irqn: {type: int32, doc: '-12...-1: processor interrupts, 0...239: NVIC interrupts'}}
         out:
+          # 状态
           status:
             type: uint32
             doc: |
@@ -220,9 +298,12 @@ interfaces:
               bits 7:0:   priority (0 is highest priority)
               0xffffffff if the specified number is not a valid interrupt number.
         doc: Returns information about the specified interrupt number.
+      # 获取DMA状态
       get_dma_status:
+        # 数据流编号
         in: {stream_num: {type: uint8, doc: '0...7: DMA1 streams, 8...15: DMA2 streams'}}
         out:
+          # 状态
           status:
             type: uint32
             doc: |
@@ -231,16 +312,21 @@ interfaces:
               bits 1:0:   priority (3 is highest priority)
               0xffffffff if the specified number is not a valid DMA stream number.
         doc: Returns information about the specified DMA stream.
+      # 获取GPIO各状态
       get_gpio_states:
+        # 状态
         out: {status: {type: uint32}}
         doc: Returns the logic states of all GPIOs. Bit i represents the state of GPIOi.
+      # get_drv_fault 为获取驱动故障，drv_fault 为驱动故障
       get_drv_fault: {out: {drv_fault: uint64}}
+      # 清除已记录的故障
       clear_errors:
         doc: Clear all the errors of this device including all contained submodules.
 
   ODrive.Config:
     c_is_class: False
     attributes:
+      # 启用UARTa
       enable_uart_a:
         type: bool
         brief: Enables/disables UART_A.
@@ -248,6 +334,7 @@ interfaces:
           You also need to set the corresponding GPIOs to GPIO_MODE_UART_A.
           Refer to [interfaces](interfaces.md) to see which pins support UART_A.
           Changing this requires a reboot.
+      # 启用UARTb
       enable_uart_b:
         type: bool
         brief: Enables/disables UART_B.
@@ -255,7 +342,9 @@ interfaces:
           You also need to set the corresponding GPIOs to GPIO_MODE_UART_B.
           Refer to [interfaces](interfaces.md) to see which pins support UART_B.
           Changing this requires a reboot.
+      # 启用UARTc
       enable_uart_c: {type: bool, doc: Not supported on ODrive v3.x.}
+      # UARTa波特率
       uart_a_baudrate:
         type: uint32
         unit: baud/s
@@ -297,16 +386,20 @@ interfaces:
           For more information refer to Section 30.3.4 and Table 142 (the column with f_PCLK = 42 MHz) in the
           `STM datasheet <https://www.st.com/content/ccc/resource/technical/document/reference_manual/3d/6d/5a/66/b4/99/40/d4/DM00031020.pdf/files/DM00031020.pdf/jcr:content/translations/en.DM00031020.pdf>`__.
 
+      # UARTb波特率
       uart_b_baudrate:
         type: uint32
         unit: baud/s
         brief: Defines the baudrate used on the UART interface.
         doc: See `uart_a_baudrate` for details.
+      # UARTc波特率
       uart_c_baudrate: {type: uint32, doc: Not supported on ODrive v3.x.}
+      # 启用CANa
       enable_can_a:
         type: bool
         doc: |
           Enables CAN. Changing this setting requires a reboot.
+      # 启用i2ca
       enable_i2c_a:
         type: bool
         doc: |
@@ -314,6 +407,7 @@ interfaces:
           This setting has no effect if `enable_can_a` is also true.
           This setting has no effect on ODrive v3.2 or earlier.
           Changing this setting requires a reboot.
+      # USBCDC协议
       usb_cdc_protocol:
         type: StreamProtocolType
         doc: |
@@ -323,14 +417,19 @@ interfaces:
           is the virtual COM port (affected by this option) and the other
           one is a vendor specific interface which always runs Fibre.
           So changing this option does not affect the working of odrivetool.
+      # UART0协议
       uart0_protocol: StreamProtocolType
+      # UART1协议
       uart1_protocol: StreamProtocolType
+      # UART2协议
       uart2_protocol: StreamProtocolType
+      # 最大回馈电流
       max_regen_current: 
         type: float32
         unit: Amps
         doc: |
           The bus current allowed to flow back to the power supply before the brake resistor module will start shunting current.
+      # 制动电阻
       brake_resistance:
         type: float32
         unit: ohm
@@ -344,6 +443,7 @@ interfaces:
           If you set this to a higher value than the true brake resistance
           then the ODrive will unnecessarily burn more power than required
           during braking.
+      # 启用制动电阻器
       enable_brake_resistor:
         type: bool
         brief: Enable/disable the use of a brake resistor.
@@ -353,10 +453,12 @@ interfaces:
           connected can break the power supply.
           Changes to this value require a reboot to take effect.
 
+      # 直流总线欠压跳闸电平
       dc_bus_undervoltage_trip_level:
         type: float32
         unit: V
         brief: Minimum voltage below which the motor stops operating.
+      # 直流总线过压跳闸电平
       dc_bus_overvoltage_trip_level:
         type: float32
         unit: V
@@ -366,6 +468,7 @@ interfaces:
           the brake power if the brake resistor is disabled.
           The default is 26V for the 24V board version and 52V for the 48V board version.
 
+      # 启用直流总线过压斜坡
       enable_dc_bus_overvoltage_ramp:
         type: bool
         status: experimental
@@ -383,12 +486,14 @@ interfaces:
           Remarks:
            - This feature is active even when all motors are disarmed.
            - This feature is disabled if `brake_resistance` is non-positive.
+      # 直流总线过压斜坡启动
       dc_bus_overvoltage_ramp_start:
         type: float32
         status: experimental
         brief: See `enable_dc_bus_overvoltage_ramp`.
         doc: Do not set this lower than your usual `ODrive:vbus_voltage`,
           unless you like fried brake resistors.
+      # 直流总线过压斜坡结束
       dc_bus_overvoltage_ramp_end:
         type: float32
         status: experimental
@@ -396,10 +501,12 @@ interfaces:
         doc: Must be larger than `dc_bus_overvoltage_ramp_start`,
           otherwise the ramp feature is disabled.
 
+      # 直流最大正向电流
       dc_max_positive_current:
         type: float32
         unit: A
         brief: Max current the power supply can source.
+      # 直流最大负向电流
       dc_max_negative_current:
         type: float32
         unit: A
@@ -408,37 +515,50 @@ interfaces:
           You most likely want a non-positive value here. Set to -INFINITY to disable.
           Note: This should be greater in magnitude than `max_regen_current`
 
+      # 错误GPIO引脚
       error_gpio_pin: {type: uint32}
 
+      # GPIO3模拟量映射
       gpio3_analog_mapping: {type: Endpoint, c_name: 'analog_mappings[3]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_ANALOG_IN`.}
+      # GPIO4模拟量映射
       gpio4_analog_mapping: {type: Endpoint, c_name: 'analog_mappings[4]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_ANALOG_IN`.}
 
   ODrive.Can:
     c_is_class: True
     attributes:
+      # 错误
       error:
         nullflag: NONE
+        # 重复CAN标识符
         flags: {DUPLICATE_CAN_IDS: }
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 总线波特率
           baud_rate: {type: uint32, c_setter: 'set_baud_rate'}
+          # 协议
           protocol:
             type: Protocol
 
   ODrive.Endpoint:
     c_is_class: False
     attributes:
+      # 端点
       endpoint: endpoint_ref
+      # 最小
       min: float32
+      # 最大
       max: float32
 
   ODrive.Axis:
     c_is_class: True
     attributes:
+      # 错误
       error:
         nullflag: NONE
         flags:
+          # 无效状态
           INVALID_STATE:
             brief: An invalid state was requested.
             doc: |
@@ -446,74 +566,99 @@ interfaces:
               tried to run encoder calibration or closed loop control before the
               motor was calibrated, or you tried to run closed loop control
               before the encoder was calibrated.
+          # 电机失败
           MOTOR_FAILED:
             bit: 6
             doc: Check `motor.error` for more information.
+          # 无传感器估算器失败
           SENSORLESS_ESTIMATOR_FAILED:
+          # 编码器失败
           ENCODER_FAILED:
             doc: Check `encoder.error` for more information.
+          # 控制器失败
           CONTROLLER_FAILED:
+          # 看门狗定时器已过期
           WATCHDOG_TIMER_EXPIRED:
             bit: 11
             brief: The axis watchdog timer expired.
             doc: |
               An amount of time greater than `config.watchdog_timeout` passed
               without the watchdog being fed.
+          # 最小限位开关已触发
           MIN_ENDSTOP_PRESSED:
             brief: The min endstop was pressed
+          # 最大限位开关已触发
           MAX_ENDSTOP_PRESSED:
             brief: The max endstop was pressed
+          # 急停请求的
           ESTOP_REQUESTED:
             brief: The estop message was sent over CAN
+          # 回零缺少限位开关
           HOMING_WITHOUT_ENDSTOP:
             bit: 17
             doc: the min endstop was not enabled during homing
+          # 过载温度
           OVER_TEMP:
             # unused
             doc: Check `motor.error` for more details.
+          # 未知位置
           UNKNOWN_POSITION:
             doc: There isn't a valid position estimate available.
+      # 步进方向生效
       step_dir_active: readonly bool
+      # 上次驱动故障
       last_drv_fault: readonly uint32
+      # 步数
       steps: 
         type: readonly int64
         brief: The current commanded position, in steps, while in `step_dir` mode
+      # 当前状态
       current_state: 
         type: readonly AxisState
         brief: The current state of the axis
+      # 请求进入的状态
       requested_state: 
         type: AxisState
         brief: The user's commanded axis state
         doc: |
           This is used to command the axis to change state or perform certain routines.
           Values input here will be "consumed" and queued by the state machine handler.  Thus, reading this value back will usually show `UNDEFINED` (0).
+      # 是否已回零
       is_homed: 
         type: bool
         c_name: homing_.is_homed
         brief: Whether or not the axis has been successfully homed.
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 启动电机校准
           startup_motor_calibration:
             type: bool
             doc: Run motor calibration at startup, skip otherwise
+          # 启动编码器索引搜索
           startup_encoder_index_search:
             type: bool
             doc: Run encoder index search after startup, skip otherwise this only has an effect if encoder.config.use_index is also true
+          # 启动编码器偏移校准
           startup_encoder_offset_calibration:
             type: bool
             doc: Run encoder offset calibration after startup, skip otherwise
+          # 启动已关闭循环控制
           startup_closed_loop_control:
             type: bool
             doc: Enable closed loop control after calibration/startup
+          # 启动回零
           startup_homing:
             type: bool
             doc: Enable homing after calibration/startup
+          # 是否使用步进与方向输入
           enable_step_dir:
             type: bool
             doc: |
               Enable step/dir input after calibration.
               Make sure to set the corresponding GPIO's mode to `GPIO_MODE_DIGITAL`.
+          # 步进方向始终处理
           step_dir_always_on:
             type: bool
             doc: |
@@ -521,92 +666,151 @@ interfaces:
               This is ignored if enable_step_dir is false.
               This setting only takes effect on a state transition
               into idle or out of closed loop control.
+          # 启用无传感器模式
           enable_sensorless_mode: bool
+          # 看门狗超时
           watchdog_timeout:
             type: float32
             unit: s
+          # 启用看门狗
           enable_watchdog: bool
+          # 步进GPIO引脚
           step_gpio_pin: {type: uint16, c_setter: 'set_step_gpio_pin'}
+          # 方向GPIO引脚
           dir_gpio_pin: {type: uint16, c_setter: 'set_dir_gpio_pin'}
+          # 校准开环锁定
           calibration_lockin: # TODO: this is a subset of lockin state
             c_is_class: False
             attributes:
+              # 电流
               current: float32
+              # 斜坡时间
               ramp_time: float32
+              # 斜坡距离
               ramp_distance: float32
+              # 加速度
               accel: float32
+              # 速度
               vel: float32
+          # 无传感器斜坡
           sensorless_ramp: LockinConfig
+          # 通用开环锁定
           general_lockin: LockinConfig
+          # CAN参数
           can: CanConfig
+      # 电机
       motor: Motor
+      # 控制器
       controller: Controller
+      # 编码器
       encoder: Encoder
+      # 感应电机估算器
       acim_estimator: AcimEstimator
+      # 无传感器估算器
       sensorless_estimator: SensorlessEstimator
+      # 梯形轨迹轨迹
       trap_traj: TrapezoidalTrajectory
+      # 最小限位开关
       min_endstop: Endstop
+      # 最大限位开关
       max_endstop: Endstop
+      # 机械制动
       mechanical_brake: MechanicalBrake
+      # 任务次数
       task_times:
         c_is_class: False
         attributes:
+          # 热敏电阻更新
           thermistor_update: TaskTimer
+          # 编码器更新
           encoder_update: TaskTimer
+          # 无传感器估算器更新
           sensorless_estimator_update: TaskTimer
+          # 限位开关更新
           endstop_update: TaskTimer
+          # CAN心跳
           can_heartbeat: TaskTimer
+          # 控制器更新
           controller_update: TaskTimer
+          # 打开循环控制器更新
           open_loop_controller_update: TaskTimer
+          # 感应电机估算器更新
           acim_estimator_update: TaskTimer
+          # 电机更新
           motor_update: TaskTimer
+          # 电流控制器更新
           current_controller_update: TaskTimer
+          # 直流校准
           dc_calib: TaskTimer
+          # 电流检测
           current_sense: TaskTimer
+          # PWM更新
           pwm_update: TaskTimer
     functions:
+      # 重装轴看门狗计数器
       watchdog_feed:
         doc: Feed the watchdog to prevent watchdog timeouts.
 
   ODrive.Axis.LockinConfig:
     c_is_class: False
     attributes:
+      # 电流
       current:
         type: float32
         unit: A
+      # 斜坡时间
       ramp_time:
         type: float32
         unit: s
+      # 斜坡距离
       ramp_distance:
         type: float32
         unit: rad
+      # 加速度
       accel:
         type: float32
         unit: rad/s^2
+      # 速度
       vel:
         type: float32
         unit: rad/s
+      # 完成距离
       finish_distance:
         type: float32
         unit: rad
+      # 完成处理速度
       finish_on_vel: bool
+      # 完成处理距离
       finish_on_distance: bool
+      # 完成处理编码器索引
       finish_on_enc_idx: bool
 
   ODrive.Axis.CanConfig:
     c_is_class: False
     attributes:
+      # CAN节点编号
       node_id: uint32
+      # 是否扩展
       is_extended: bool
+      # 心跳速率毫秒
       heartbeat_rate_ms: uint32
+      # 编码器速率毫秒
       encoder_rate_ms: uint32
+      # 电机错误速率毫秒
       motor_error_rate_ms: uint32
+      # 编码器错误速率毫秒
       encoder_error_rate_ms: uint32
+      # 控制器错误速率毫秒
       controller_error_rate_ms: uint32
+      # 无传感器错误速率毫秒
       sensorless_error_rate_ms: uint32
+      # 编码器计数速率毫秒
       encoder_count_rate_ms: uint32
+      # q轴电流速率毫秒
       iq_rate_ms: uint32
+      # 无传感器速率毫秒
       sensorless_rate_ms: uint32
+      # 总线vi速率毫秒
       bus_vi_rate_ms: uint32
 
   ODrive.ThermistorCurrentLimiter:
@@ -615,49 +819,67 @@ interfaces:
   ODrive.OnboardThermistorCurrentLimiter:
     c_is_class: True
     attributes:
+      # 温度
       temperature:
         type: readonly float32
         unit: °C
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 温度限值下限
           temp_limit_lower: 
             type: float32
             doc: The lower limit when the controller starts limiting current.
+          # 温度限值上限
           temp_limit_upper: 
             type: float32
             doc: The upper limit when current limit reaches 0 Amps and an over temperature error is triggered.
+          # 已启用
           enabled: {type: bool, doc: Whether this thermistor is enabled. }
 
   ODrive.OffboardThermistorCurrentLimiter:
     c_is_class: True
     attributes:
+      # 温度
       temperature:
         type: readonly float32
         unit: °C
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # GPIO引脚
           gpio_pin: {type: uint16, c_setter: set_gpio_pin}
+          # 多项式coefficient0
           poly_coefficient_0: {type: float32, c_name: 'thermistor_poly_coeffs[0]'}
+          # 多项式coefficient1
           poly_coefficient_1: {type: float32, c_name: 'thermistor_poly_coeffs[1]'}
+          # 多项式coefficient2
           poly_coefficient_2: {type: float32, c_name: 'thermistor_poly_coeffs[2]'}
+          # 多项式coefficient3
           poly_coefficient_3: {type: float32, c_name: 'thermistor_poly_coeffs[3]'}
+          # 温度限值下限
           temp_limit_lower: 
             type: float32
             doc: The lower limit when the controller starts limiting current.
+          # 温度限值上限
           temp_limit_upper: 
             type: float32
             doc: The upper limit when current limit reaches 0 Amps and an over temperature error is triggered.
+          # 已启用
           enabled: {type: bool, doc: Whether this thermistor is enabled. }
 
   ODrive.Motor:
     c_is_class: True
     attributes:
+      # 上次错误时间
       last_error_time: float32
+      # 错误
       error:
         nullflag: NONE
         flags:
+          # 相位电阻输出的范围
           PHASE_RESISTANCE_OUT_OF_RANGE:
             brief: The measured motor phase resistance is outside of the plausible range.
             doc: |
@@ -689,10 +911,12 @@ interfaces:
               resistance_calib_max_voltage > calibration_current * phase_resistance
               resistance_calib_max_voltage < 0.5 * vbus_voltage
               ```
+          # 相位电感输出的范围
           PHASE_INDUCTANCE_OUT_OF_RANGE:
             brief: The measured motor phase inductance is outside of the plausible range.
             doc: |
               See `PHASE_RESISTANCE_OUT_OF_RANGE` for details.
+          # 驱动故障
           DRV_FAULT:
             bit: 3
             brief: The gate driver chip reported an error.
@@ -710,7 +934,9 @@ interfaces:
               test motor and 50A on another test motor. Refer to
               [this post](https://discourse.odriverobotics.com/t/drv-fault-on-odrive-v3-4/558)
               for instructions for a hardware fix.
+          # 控制截止时间遗漏
           CONTROL_DEADLINE_MISSED:
+          # 调制幅值
           MODULATION_MAGNITUDE:
             bit: 7
             doc: |
@@ -723,6 +949,7 @@ interfaces:
               For gimbal motors, it is recommended to set the
               `config.calibration_current` and `config.current_lim`
               to half your bus voltage, or less.
+          # 电流检测饱和
           CURRENT_SENSE_SATURATION:
             bit: 10
             doc: |
@@ -730,6 +957,7 @@ interfaces:
               This can be caused by setting `config.current_lim` higher than
               `config.requested_current_range`. If this happens, increase the
               requested current range, save the configuration, and reboot the controller.
+          # 电流限值违规
           CURRENT_LIMIT_VIOLATION:
             bit: 12
             doc: |
@@ -738,17 +966,25 @@ interfaces:
               are automatically calculated based on `config.current_control_bandwidth` and the
               motor resistance and inductance (pole placement). Some overshoot is normal, so a sensible
               solution is to increase the current limit margin if your current limit is large.
+          # 调制是否非数
           MODULATION_IS_NAN: {bit: 16}
+          # 电机热敏电阻过载温度
           MOTOR_THERMISTOR_OVER_TEMP: {doc: The motor thermistor measured a temperature above motor.motor_thermistor.config.temp_limit_upper}
+          # MOS管热敏电阻过载温度
           FET_THERMISTOR_OVER_TEMP: {doc: The inverter thermistor measured a temperature above motor.fet_thermistor.config.temp_limit_upper}
+          # 定时器更新遗漏
           TIMER_UPDATE_MISSED: {doc: A timer update event was missed. Perhaps the previous timer update took too much time. This is not expected in official release firmware.}
+          # 电流测量值不可用
           CURRENT_MEASUREMENT_UNAVAILABLE: {doc: The phase current measurement is not available. The ADC failed to sample the current sensor in time. This is not expected in official release firmware.}
+          # 控制器失败
           CONTROLLER_FAILED: {doc: The motor was disarmed because the underlying controller failed. Usually this is the FOC controller.}
+          # I总线输出的范围
           I_BUS_OUT_OF_RANGE:
             doc: |
               The DC current sourced/sunk by this motor exceeded the configured
               hard limits. More specifically `I_bus` fell outside of the range
               `config.I_bus_hard_min` ... `config.I_bus_hard_max`.
+          # 制动电阻器已关闭输出
           BRAKE_RESISTOR_DISARMED:
             doc: |
               An attempt was made to run the motor PWM while the brake resistor was configured as enabled
@@ -761,36 +997,60 @@ interfaces:
               The root cause will usually show up under `system` when you run `dump_errors(odrvX)`.
 
               To re-arm the brake resistor reboot the ODrive or run `odrvX.clear_errors()`.
+          # 系统电平
           SYSTEM_LEVEL:
             doc: |
               The motor had to be disarmed because of a system level error.
               See `ODrive:error` for more details.
+          # 异常时序
           BAD_TIMING: {doc: The main control loop got out of sync with the motor control loop. This could indicate that the main control loop got stuck.}
+          # 未知相位估计值
           UNKNOWN_PHASE_ESTIMATE: {doc: The current controller did not get a valid angle input. Maybe you didn't calibrate the encoder.}
+          # 未知相位速度
           UNKNOWN_PHASE_VEL: {doc: The motor controller did not get a valid phase velocity input.}
+          # 未知转矩
           UNKNOWN_TORQUE: {doc: The motor controller did not get a valid torque input.}
+          # 未知电流命令
           UNKNOWN_CURRENT_COMMAND: {doc: The current controller did not get a valid current setpoint. Maybe you didn't configure the controller correctly.}
+          # 未知电流测量值
           UNKNOWN_CURRENT_MEASUREMENT: {doc: The current controller did not get a valid current measurement.}
+          # 未知母线电压
           UNKNOWN_VBUS_VOLTAGE: {doc: 'The current controller did not get a valid `ODrive:vbus_voltage` measurement.'}
+          # 未知电压命令
           UNKNOWN_VOLTAGE_COMMAND: {doc: The current controller did not get a valid feedforward voltage setpoint.}
+          # 未知增益
           UNKNOWN_GAINS: {doc: The current controller gains were not configured. Run motor calibration or set `config.phase_resistance` and `config.phase_inductance` manually.}
+          # 控制器初始化中
           CONTROLLER_INITIALIZING: {doc: Internal value used while the controller is not yet ready to generate PWM timings.}
+          # 不平衡各相
           UNBALANCED_PHASES: {doc: The motor phases are not balanced.}
+      # 功率输出是否已使能
       is_armed: readonly bool
+      # 是否已校准
       is_calibrated: readonly bool
+      # 电流测量相A
       current_meas_phA: {type: readonly float32, c_getter: 'current_meas_.value_or(Iph_ABC_t{0.0f, 0.0f, 0.0f}).phA'}
+      # 电流测量相B
       current_meas_phB: {type: readonly float32, c_getter: 'current_meas_.value_or(Iph_ABC_t{0.0f, 0.0f, 0.0f}).phB'}
+      # 电流测量相C
       current_meas_phC: {type: readonly float32, c_getter: 'current_meas_.value_or(Iph_ABC_t{0.0f, 0.0f, 0.0f}).phC'}
+      # 直流校准相A
       DC_calib_phA: {type: float32, c_name: DC_calib_.phA}
+      # 直流校准相B
       DC_calib_phB: {type: float32, c_name: DC_calib_.phB}
+      # 直流校准相C
       DC_calib_phC: {type: float32, c_name: DC_calib_.phC}
+      # I总线
       I_bus: {type: readonly float32, unit: A, doc: The current in the ODrive DC bus.  This is also the current seen by the power supply in most systems.}
+      # 相位电流反向增益
       phase_current_rev_gain: float32
+      # 计算考虑硬件和温度约束后的电流限值
       effective_current_lim: 
         type: readonly float32
         unit: A
         doc: |
           This value is the internally-limited value of phase current allowed according to the set current limit and the FET and Motor thermistor limits.
+      # 最大允许电流
       max_allowed_current:
         type: readonly float32
         unit: A
@@ -798,97 +1058,137 @@ interfaces:
           Indicates the maximum current that can be measured by the current
           sensors in the current hardware configuration. This value depends on
           `config.requested_current_range`.
+      # 最大直流校准
       max_dc_calib: {type: readonly float32, unit: A}
+      # MOS管热敏电阻
       fet_thermistor: OnboardThermistorCurrentLimiter
+      # 电机热敏电阻
       motor_thermistor: OffboardThermistorCurrentLimiter
+      # 电流环
       current_control:
         c_is_class: True
         attributes:
+          # 比例增益
           p_gain: {type: readonly float32, c_getter: 'pi_gains_.value_or(float2D{0.0f, 0.0f}).first'}
+          # 积分增益
           i_gain: {type: readonly float32, c_getter: 'pi_gains_.value_or(float2D{0.0f, 0.0f}).second'}
+          # I实测值报告滤波k
           I_measured_report_filter_k: float32
+          # 标识符设定值
           Id_setpoint: {type: readonly float32, c_getter: 'Idq_setpoint_.value_or(float2D{0.0f, 0.0f}).first'}
+          # q轴电流设定值
           Iq_setpoint: {type: readonly float32, c_getter: 'Idq_setpoint_.value_or(float2D{0.0f, 0.0f}).second'}
+          # d轴电压设定值
           Vd_setpoint: {type: readonly float32, c_getter: 'Vdq_setpoint_.value_or(float2D{0.0f, 0.0f}).first'}
+          # q轴电压设定值
           Vq_setpoint: {type: readonly float32, c_getter: 'Vdq_setpoint_.value_or(float2D{0.0f, 0.0f}).second'}
+          # 相位
           phase: {type: readonly float32, c_getter: 'phase_.value_or(0.0f)'}
+          # 估算或给定的电角速度
           phase_vel: {type: readonly float32, c_getter: 'phase_vel_.value_or(0.0f)'}
+          # α轴电流实测值
           Ialpha_measured: {type: readonly float32, c_getter: 'Ialpha_beta_measured_.value_or(float2D{0.0f, 0.0f}).first'}
+          # β轴电流实测值
           Ibeta_measured: {type: readonly float32, c_getter: 'Ialpha_beta_measured_.value_or(float2D{0.0f, 0.0f}).second'}
+          # 标识符实测值
           Id_measured: 
             type: readonly float32
             unit: A
             doc: |
               The phase current measured along the "d" axis in the FOC control loop.  This should be close to 0 for typical surface permanent magnet motors.
+          # q轴电流实测值
           Iq_measured: 
             type: readonly float32
             unit: A
             doc: |
               The phase current measured along the "q" axis in the FOC control loop.  This is the torque-generating current, so motor torque is approx. `torque_constant * Iq_measured`
+          # 功率
           power: 
             type: readonly float32
             unit: W
             doc: |
               The electrical power being delivered to the motor
+          # d轴电流环的积分电压
           v_current_control_integral_d: float32
+          # q轴电流环的积分电压
           v_current_control_integral_q: float32
+          # 最终vα
           final_v_alpha: readonly float32
+          # 最终vβ
           final_v_beta: readonly float32
+      # n事件电流测量值
       n_evt_current_measurement: {type: readonly uint32, doc: Number of current measurement events since startup (modulo 2^32)}
+      # n事件PWM更新
       n_evt_pwm_update: {type: readonly uint32, doc: Number of PWM update events since startup (modulo 2^32)}
 
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 预先已校准
           pre_calibrated: 
             type: bool
             c_setter: set_pre_calibrated
             doc: |
               Indicates to the ODrive that the parameters `config.phase_resistance` and `config.phase_inductance` are valid at system start.
               If these are valid and `pre_calibrated` is set to `True`, motor calibration can be skipped.
+          # 电机极对数
           pole_pairs: 
             type: int32
             doc: |
               The number of pole pairs in the motor.
               Note this is equal to 1/2 of the number of magnets (not coils!) in a typical hobby motor.
+          # 校准电流
           calibration_current:
             type: float32
             doc: The current used to measure resistance during `AXIS_STATE_MOTOR_CALIBRATION`.
+          # 电阻校准最大电压
           resistance_calib_max_voltage: 
             type: float32
             doc: |
               The maximum voltage allowed during `AXIS_STATE_MOTOR_CALIBRATION`.
               This should be set to less than `(0.5 * vbus_voltage)`, but high enough to satisfy V=IR during motor calibration, where I is `config.calibration_current` and R is `config.phase_resistance`
+          # 电机相电感
           phase_inductance: {type: float32, unit: henry, c_setter: set_phase_inductance}
+          # 电机相电阻
           phase_resistance: {type: float32, unit: ohm, c_setter: set_phase_resistance}
+          # 电机转矩常数
           torque_constant: {type: float32, unit: N·m/A}
+          # 电机类型
           motor_type: MotorType
+          # 电流限值
           current_lim: 
             type: float32
             unit: A
             doc: Maximum commanded current allowed
+          # 电流限值裕量
           current_lim_margin: 
             type: float32
             unit: A
             doc: Maximum measured current allowed above `current_lim`.  Any value above `current_lim + curren_lim_margin` will throw a `CURRENT_LIMIT_VIOLATION` error.
+          # 转矩限值
           torque_lim: 
             type: float32
             unit: N·m
             doc: Maximum commanded torque allowed in the torque loop.
+          # 逆变器温度限值下限
           inverter_temp_limit_lower: 
             type: float32
             unit: °C
             doc: Not implemented.
+          # 逆变器温度限值上限
           inverter_temp_limit_upper: 
             type: float32
             unit: °C
             doc: Not implemented.
+          # 请求的电流范围
           requested_current_range:
             type: float32
             unit: A
             doc: |
               The minimum phase current range expected to be measured.  This is used to set the current shunt amplifier gains.
               This should be set > `current_lim + curren_lim_margin`, but as low as possible to maximize precision and accuracy of the controller.
+          # 电流控制带宽
           current_control_bandwidth: 
             type: float32
             c_setter: set_current_control_bandwidth
@@ -896,17 +1196,25 @@ interfaces:
             doc: |
               Sets the PI gains of the Q and D axis FOC control according to `phase_resistance` and `phase_inductance` to create a critically-damped controller with a -3dB
               bandwidth at this frequency.
+          # 感应电机增益最小磁链
           acim_gain_min_flux: float32
+          # 感应电机自动磁链最小标识符
           acim_autoflux_min_Id: float32
+          # 感应电机自动磁链启用
           acim_autoflux_enable: bool
+          # 感应电机自动磁链attack增益
           acim_autoflux_attack_gain: float32
+          # 感应电机自动磁链衰减增益
           acim_autoflux_decay_gain: float32
+          # RwL前馈启用
           R_wL_FF_enable: 
             type: bool
             doc: Enables automatic feedforward of the R*wL term in the current controller.
+          # b电动势前馈启用
           bEMF_FF_enable: 
             type: bool
             doc: Enables automatic feedforward of the bEMF term in the current controller.
+          # I总线硬件最小
           I_bus_hard_min:
             type: float32
             unit: A
@@ -915,6 +1223,7 @@ interfaces:
               above this value the motor gets disarmed immediately. Most likely
               you want a negative value here. Set to -inf to disable. Take noise
               into account when chosing a value.
+          # I总线硬件最大
           I_bus_hard_max:
             type: float32
             unit: A
@@ -923,6 +1232,7 @@ interfaces:
               below this value the motor gets disarmed immediately. Usually this
               is set in conjunction with `I_bus_hard_min`. Set to inf to disable.
               Take noise into account when chosing a value.
+          # I泄漏最大
           I_leak_max:
             type: float32
             unit: A
@@ -934,49 +1244,61 @@ interfaces:
 
               Note that this feature is only works on devices with three current
               sensors (e.g. ODrive v4).
+          # 直流校准时间常数
           dc_calib_tau: float32
 
   ODrive.Oscilloscope:
     c_is_class: True
     attributes:
+      # 大小
       size: readonly uint32
     functions:
+      # get_val 为获取数值，index 为索引，val 为数值
       get_val: {in: {index: uint32}, out: {val: float32}}
   
   ODrive.AcimEstimator:
     c_is_class: True
     attributes:
+      # 转子磁链
       rotor_flux: {type: readonly float32, unit: A, doc: estimated magnitude of the rotor flux}
+      # 转差速度
       slip_vel:
         type: readonly float32
         unit: rad/s
         doc: estimated slip between physical and electrical angular velocity}
         c_getter: slip_vel_.any().value_or(0.0f)
+      # 定子与转子电角度的偏移
       phase_offset:
         type: readonly float32
         unit: rad
         doc: estimate offset between physical and electrical angular position}
+      # 定子相位速度
       stator_phase_vel:
         type: readonly float32
         unit: rad/s
         doc: calculated setpoint for the electrical velocity}
         c_getter: stator_phase_vel_.any().value_or(0.0f)
+      # 定子相位
       stator_phase:
         type: readonly float32
         unit: rad
         doc: calculated setpoint for the electrical phase}
         c_getter: stator_phase_.any().value_or(0.0f)
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 转差速度
           slip_velocity: float32
 
   ODrive.Controller:
     c_is_class: True
     attributes:
+      # 错误
       error: 
         nullflag: NONE
         flags:
+          # 超速
           OVERSPEED:
             brief: Motor speed exceeded `config.vel_limit * config.vel_limit_tolerance` and `config.enable_overspeed_error` was enabled.
             doc: |
@@ -990,6 +1312,7 @@ interfaces:
               default value of 1.2 means it will only allow a 20% violation of
               the speed limit. You can set `config.enable_overspeed_error` to False
               to disable this error.
+          # 无效输入模式
           INVALID_INPUT_MODE:
             brief: The `config.input_mode` setting was set to an invalid value. See InputMode for available values
             doc: |
@@ -997,16 +1320,22 @@ interfaces:
               like position, velocity, or torque control. Input modes modify the input given (`input_pos`, etc) to
               give desired behavior. For example, in position *control mode*, the position filter *input mode* will
               smooth out `input_pos` commands to give smoother motion.
+          # 不稳定增益
           UNSTABLE_GAIN:
             doc: "`motor.config.bandwidth` was set too high to create a stable controller."
+          # 无效镜像轴
           INVALID_MIRROR_AXIS:
             doc: An invalid `axis_to_mirror` was selected
+          # 无效加载编码器
           INVALID_LOAD_ENCODER:
             doc: An invalid `load_encoder_axis` was selected
+          # 无效估计值
           INVALID_ESTIMATE:
             doc: Indicates the encoder estimation module declined to output a linear position or velocity value and the exception was caught.
+          # 无效周期性范围
           INVALID_CIRCULAR_RANGE:
             doc: Indicates the encoder estimation module declined to output a circular position value and the exception was caught.
+          # 失步已检测到
           SPINOUT_DETECTED:
             doc: |
               The motor mechanical power and electrical power do not agree. This is usually
@@ -1014,7 +1343,9 @@ interfaces:
               Check that your encoder is not slipping on the motor. If using an Index pin, check
               that you are not getting false index pulses caused by noise. This can happen if you
               are using unshielded cable for the encoder signals.
+      # 上次错误时间
       last_error_time: float32
+      # 输入位置
       input_pos:
         type: float32
         unit: turn
@@ -1023,6 +1354,7 @@ interfaces:
           Set the desired position of the axis.  Only valid in `CONTROL_MODE_POSITION_CONTROL`.startup.
           Also updates the step count.
           In `INPUT_MODE_TUNING`, this acts as a DC offset for the position sine wave.
+      # 输入速度
       input_vel:
         type: float32
         unit: turn/s
@@ -1030,6 +1362,7 @@ interfaces:
           In `CONTROL_MODE_VELOCITY_CONTROL`, sets the desired velocity of the axis.
           In `CONTROL_MODE_POSITION_CONTROL`, sets the feed-forward velocity of the velocity controller
           In `INPUT_MODE_TUNING`, this acts as a DC offset for the velocity sine wave.
+      # 输入转矩
       input_torque:
         type: float32
         unit: N·m
@@ -1037,176 +1370,237 @@ interfaces:
           In `CONTROL_MODE_TORQUE_CONTROL`, sets the desired output torque of the axis.
           In `CONTROL_MODE_VELOCITY_CONTROL` and `CONTROL_MODE_POSITION_CONTROL`, sets the feed-forward torque of the torque controller.
           In `INPUT_MODE_TUNING`, this acts as a DC offset for the torque sine wave.
+      # 位置设定值
       pos_setpoint:
         type: readonly float32
         unit: turn
         doc: The position reference actually being used by the position controller.  This is the same as `input_pos` in `INPUT_MODE_PASSTHROUGH`, but may vary according to `InputMode`.
+      # 速度设定值
       vel_setpoint:
         type: readonly float32
         unit: turn/s
         doc: The velocity reference actually being used by the velocity controller.  This is the same as `input_vel` in `INPUT_MODE_PASSTHROUGH`, but may vary according to `InputMode`.
+      # 转矩设定值
       torque_setpoint: 
         type: readonly float32
         unit: N·m
         doc: The torque reference actually being used by the torque controller.  This is the same as `input_vel` in `INPUT_MODE_PASSTHROUGH`, but may vary according to `InputMode`.
+      # 轨迹完成
       trajectory_done: 
         type: readonly bool
         doc: Indicates the last commanded Trapezoidal Trajectory movement is complete.
+      # 速度环积分项贡献的转矩
       vel_integrator_torque: 
         type: float32
         unit: N·m
         doc: The accumulated value of the velocity loop integrator
+      # 齿槽转矩补偿有效
       anticogging_valid: bool
+      # 自动调谐相位
       autotuning_phase: 
         type: float32
         unit: rad
         doc: The current phase angle of the `INPUT_MODE_TUNING` sine wave generator
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 调整增益的位置误差区间宽度
           gain_scheduling_width: float32
+          # 启用速度限值
           enable_vel_limit: bool
+          # 启用转矩模式速度限值
           enable_torque_mode_vel_limit:
             type: bool
             doc: Enable velocity limit in torque control mode (requires a valid velocity estimator).
+          # 启用增益调度
           enable_gain_scheduling: 
             type: bool
             doc: |
               Enable the experimental "gain scheduling" module, which reduces the `pos_gain`, `vel_gain`, and `vel_integrator_gain` according to the position error.
               Also known as "anti-hunt"
+          # 启用超速错误
           enable_overspeed_error: 
             type: bool
             doc: Enables the velocity controller's overspeed error
+          # 控制模式
           control_mode: {type: ControlMode, c_setter: set_control_mode}
+          # 输入模式
           input_mode: InputMode
+          # 位置环比例增益
           pos_gain:
             type: float32
             unit: (turn/s) / turn
             doc: units = (turn/s) / turn
+          # 速度环比例增益
           vel_gain:
             type: float32
             unit: N·m / (turn/s)
             doc: units = N·m / (turn/s)
+          # 速度环积分增益
           vel_integrator_gain:
             type: float32
             unit: N·m / (turn/s * s)
             doc: units = N·m / (turn/s * s)
+          # 速度环积分项的限幅值
           vel_integrator_limit:
             type: float32
             unit: N·m
             doc: Limit the integrator output (independent of proportional gain output). Set to infinity to disable. Units = N·m
+          # 速度上限
           vel_limit:
             type: float32
             unit: turn/s
             doc: Infinity to disable.
+          # 超速检测相对于速度上限的容差系数
           vel_limit_tolerance:
             type: float32
             doc: Ratio to `vel_limit`. Infinity to disable.
+          # 速度斜坡每秒允许的变化量
           vel_ramp_rate: 
             type: float32
             unit: turn/s^2
+          # 转矩斜坡速率
           torque_ramp_rate:
             type: float32
             unit: N·m / sec
+          # 周期性设定值
           circular_setpoints:
             type: bool
+          # 周期性设定值范围
           circular_setpoint_range:
             type: float32
             doc: circular range in [turns] for position setpoints when circular_setpoints is True
+          # 每个循环位置区间对应的步进脉冲数
           steps_per_circular_range:
             type: int32
             doc: Number of steps within the circular setpoint range. Set this and the circular setpoint range to powers of 2 for the best results.
             c_setter: set_steps_per_circular_range
+          # 回零速度
           homing_speed:
             type: float32
             unit: turn/s
             doc: The speed at which the axis moves towards the `min_endstop` during `AXIS_STATE_HOMING`
+          # 转动惯量
           inertia:
             type: float32
             unit: N·m/(turn/s^2)
+          # 提供跟随位置和转矩的源轴编号
           axis_to_mirror: 
             type: uint8
             doc: The axis used for mirroring when in `INPUT_MODE_MIRROR`
+          # 镜像比例
           mirror_ratio: 
             type: float32
             doc: The ratio applied to position and velocity movements of the mirrored axis.  To reverse movements, use a negative value
+          # 转矩镜像比例
           torque_mirror_ratio: 
             type: float32
             doc: The ratio applied to torque values of the mirrored axis.
+          # 提供负载位置反馈的编码器所在轴
           load_encoder_axis:
             type: uint8
             # TODO: this is meaningless for a user. Should there be a separate developer note?
             doc: Default depends on Axis number and is set in load_configuration()
+          # 输入滤波带宽
           input_filter_bandwidth:
             type: float32
             unit: rad/s
             c_setter: set_input_filter_bandwidth
             brief: The desired bandwidth for `INPUT_MODE_POS_FILTER`.
             doc: Sets the position filter's P and I gains to emulate a critically-damped 2nd order mass-spring-damper motion.
+          # 齿槽转矩补偿
           anticogging:
             c_is_class: False
             attributes:
+              # 索引
               index: readonly uint32
+              # 预先已校准
               pre_calibrated: bool
+              # 校准齿槽转矩补偿
               calib_anticogging: readonly bool
+              # 校准位置阈值
               calib_pos_threshold: float32
+              # 校准速度阈值
               calib_vel_threshold: float32
+              # 齿槽转矩比例
               cogging_ratio: readonly float32
+              # 齿槽转矩补偿已启用
               anticogging_enabled: bool
+          # 机械功率带宽
           mechanical_power_bandwidth:
             type: float32
             doc: "Bandwidth for mechanical power estimate. Used for spinout detection"
             unit: rad/s
+          # 电气功率带宽
           electrical_power_bandwidth:
             type: float32
             doc: "Bandwidth for electrical power estimate. Used for spinout detection. Dot product of Vdq and Idq"
             unit: rad/s
+          # 失步机械功率阈值
           spinout_mechanical_power_threshold:
             type: float32
             doc: "Mechanical power threshold for spinout detection. This should be a negative value"
             unit: Watt
+          # 失步电气功率阈值
           spinout_electrical_power_threshold:
             type: float32
             doc: "Electrical power threshold for spinout detection. This should be a positive value"
             unit: Watt
+      # 自动调谐
       autotuning:
         c_is_class: False
         doc: Automatically generate sine waves for frequency-domain response tuning
         attributes:
+          # 频率
           frequency: {type: float32, unit: Hz}
+          # 位置幅值
           pos_amplitude: {type: float32, unit: turns}
+          # 速度幅值
           vel_amplitude: {type: float32, unit: turns/sec}
+          # 转矩幅值
           torque_amplitude: {type: float32, unit: N·m}
+      # 机械功率
       mechanical_power:
         type: readonly float32
         unit: Watt
         doc: "Mechanical power estimate. Torque * velocity"
+      # 电气功率
       electrical_power:
         type: readonly float32
         unit: Watt
         doc: "Electrical power estimate. Vdq·Idq"
     functions:
+      # 根据相对位移更新轨迹目标
       move_incremental:
         doc: Moves the axes' goal point by a specified increment.
         in:
+          # 位移
           displacement: {type: float32, doc: The desired position change.}
+          # 从输入位置
           from_input_pos: {type: bool, doc:
             'If true, the increment is applied relative to `input_pos`.
             If false, the increment is applied relative to `pos_setpoint`, which
             usually corresponds roughly to the current position of the axis.'
           }
+      # 启动齿槽转矩补偿校准
       start_anticogging_calibration:
+      # remove_anticogging_bias 为移除齿槽转矩补偿偏置，val 为数值
       remove_anticogging_bias: {out: {val: float32}}
+      # get_anticogging_value 为获取齿槽转矩补偿值，index 为索引，val 为数值
       get_anticogging_value: {in: {index: uint32}, out: {val: float32}}
 
 
   ODrive.Encoder:
     c_is_class: True
     attributes:
+      # 错误
       error:
         nullflag: NONE
         flags:
+          # 不稳定增益
           UNSTABLE_GAIN:
+          # 每转计数极对数不匹配
           CPR_POLEPAIRS_MISMATCH:
             doc: |
               Confirm you have entered the correct count per rotation (CPR) for
@@ -1226,112 +1620,153 @@ interfaces:
               switches on the encoder PCB and so you may need to check that
               these are in the right positions. If your encoder lists its pulse
               per rotation (PPR) multiply that number by four to get CPR.
+          # 无响应
           NO_RESPONSE:
             doc: |
               Confirm that your encoder is plugged into the right pins on the
               ODrive board.
+          # 不支持编码器模式
           UNSUPPORTED_ENCODER_MODE:
+          # 非法霍尔状态
           ILLEGAL_HALL_STATE:
             doc: |
               Hall effect encoder only have 6 valid states out of 8 (2^3) possible states.
               An invalid state can be caused by noise or a hardware fault. If you get this
               error and you are sure that your electrical connections are correct, add
               22nF capacitors between the encoder A,B,Z pins and ground to filter out noise.
+          # 索引未已发现尚未
           INDEX_NOT_FOUND_YET:
             doc: |
               Check that your encoder is a model that has an index pulse. If
               your encoder does not have a wire connected to pin Z on your
               ODrive then it does not output an index pulse.
+          # 绝对值SPI超时
           ABS_SPI_TIMEOUT:
+          # 绝对值SPI通信失败
           ABS_SPI_COM_FAIL:
+          # 绝对值SPI未就绪
           ABS_SPI_NOT_READY:
+          # 霍尔未已校准尚未
           HALL_NOT_CALIBRATED_YET:
+      # 是否已就绪
       is_ready: readonly bool
+      # 索引已发现
       index_found: readonly bool
+      # 编码器累计计数
       shadow_count: 
         type: readonly int32
         unit: counts
         doc: Raw linear count from the encoder.
+      # 单圈内的编码器计数
       count_in_cpr: 
         type: readonly int32
         unit: counts
         doc: Raw circular count from the encoder on [0, cpr)
+      # 插值
       interpolation: readonly float32
+      # 相位
       phase: {type: readonly float32, c_getter: phase_.any().value_or(0.0f)}
+      # 估算位置
       pos_estimate: 
         type: readonly float32
         c_getter: pos_estimate_.any().value_or(0.0f)
         unit: turns
         doc: Linear position estimate of the encoder, in turns.  Also known as "multi-turn" position.
+      # 位置估计值计数
       pos_estimate_counts:
         type: readonly float32
         unit: counts
         doc: Linear position estimate of the encoder, in counts.  Equal to `pos_estimate * config.cpr`
+      # 位置周期性
       pos_circular: 
         type: readonly float32
         c_getter: pos_circular_.any().value_or(0.0f)
         unit: turns
         doc: Circular position estimate of the encoder, as a decimal from [0, 1).  Also known as "single-turn" position.
+      # 单圈内的位置估计值，以编码器计数表示
       pos_cpr_counts:
         type: readonly float32
         unit: counts
         doc: Circular position estimate of the encoder, on the space [0, cpr).
+      # 增量位置每转计数计数
       delta_pos_cpr_counts: 
         type: readonly float32
         unit: counts
         doc: Circular position delta of the encoder in the most recent loop. Primarily for debug purposes, it indicates much the encoder changed since the last time it was checked.
+      # 霍尔状态
       hall_state: readonly uint8
+      # 估算速度
       vel_estimate: 
         type: readonly float32
         c_getter: vel_estimate_.any().value_or(0.0f)
         unit: turn/s
         doc: Estimate of the linear velocity of an axis in turn/s
+      # 速度估计值计数
       vel_estimate_counts: 
         type: readonly float32
         unit: counts/sec
         doc: Estimate of the linear velocity of an axis, in counts/s.
+      # 校准扫描响应
       calib_scan_response: readonly float32
+      # 位置绝对值
       pos_abs:
         type: int32
         doc: The last (valid) position from an absolute encoder, if used.
+      # SPI错误速率
       spi_error_rate: readonly float32
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 模式
           mode: Mode
+          # 使用索引
           use_index: 
             type: bool
             c_setter: set_use_index
             doc: Set this to `True` when using an encoder with an index pin to allow pre-calibration of the encoder and encoder index search.
+          # 索引偏移
           index_offset:
             type: float32
             doc: When the index is found, the linear position of the axis will be set to this value if `use_index_offset` is set to `True`.
+          # 使用索引偏移
           use_index_offset: 
             type: bool
             doc: Set this to `True` to have the axis set the linear position of the axis to `index_offset` when the index is found during encoder index search
+          # 查找索引处理开环锁定仅
           find_idx_on_lockin_only: 
             type: bool
             c_setter: set_find_idx_on_lockin_only
+          # 绝对值SPI片选GPIO引脚
           abs_spi_cs_gpio_pin: 
             type: uint16
             c_setter: set_abs_spi_cs_gpio_pin
             doc: Make sure that the GPIO is in `GPIO_MODE_DIGITAL`.
+          # 每转计数
           cpr: 
             type: int32
             doc: Counts per Revolution of the encoder.  This is 4x the Pulses per Revolution.
+          # 定子与转子电角度的偏移
           phase_offset: int32
+          # 相位偏移浮点数
           phase_offset_float: float32
+          # 方向
           direction: int32
+          # 预先已校准
           pre_calibrated: {type: bool, c_setter: set_pre_calibrated}
+          # 启用相位插值
           enable_phase_interpolation: bool
+          # 带宽
           bandwidth: 
             type: float32
             c_setter: set_bandwidth
             unit: rad/s
+          # 校准范围
           calib_range: 
             type: float32
             unit: turn
             doc: The error threshold for encoder offset calibration, in turns.  If the
+          # 校准扫描距离
           calib_scan_distance: 
             type: float32
             unit: rad (electrical)
@@ -1339,6 +1774,7 @@ interfaces:
               The distance the motor is turned during encoder offset calibration.
               This is in the electrical frame, so if you want a 7pp motor to turn 1 mechanical revolution, you would put `(7 * 2*pi)`
             default: 16pi rad
+          # 校准扫描角速度
           calib_scan_omega: 
             type: float32
             unit: rad/s (electrical)
@@ -1346,20 +1782,27 @@ interfaces:
               The speed the motor turns during encoder offset calibration.
               This is in the electrical frame, so a 7pp motor rotating 1 mechanical revolution in 2 sec would be set to `(7 * 2*pi) / 2`
             default: 4pi rad/s
+          # 忽略非法霍尔状态
           ignore_illegal_hall_state: 
             type: bool
             doc: Ignore the error "Illegal Hall State"
+          # 霍尔极性
           hall_polarity: uint8
+          # 霍尔极性已校准
           hall_polarity_calibrated: bool
+          # 正余弦GPIO引脚正弦
           sincos_gpio_pin_sin:
             type: uint16
             doc: Analog sine signal of a sin/cos encoder. The corresponding GPIO must be in `GPIO_MODE_ANALOG_IN`.
+          # 正余弦GPIO引脚余弦
           sincos_gpio_pin_cos:
             type: uint16
             doc: Analog cosine signal of a sin/cos encoder. The corresponding GPIO must be in `GPIO_MODE_ANALOG_IN`.
     functions:
+      # 设置线性计数
       set_linear_count:
         in:
+          # 计数
           count: 
             type: int32
             unit: counts
@@ -1369,60 +1812,87 @@ interfaces:
   ODrive.SensorlessEstimator:
     c_is_class: True
     attributes:
+      # 错误
       error:
         nullflag: NONE
         flags:
+          # 不稳定增益
           UNSTABLE_GAIN:
+          # 未知电流测量值
           UNKNOWN_CURRENT_MEASUREMENT:
+      # 相位
       phase: {type: readonly float32, unit: rad, c_getter: phase_.any().value_or(0.0f)}
+      # 锁相环位置
       pll_pos: {type: readonly float32, unit: rad}
+      # 估算或给定的电角速度
       phase_vel: {type: readonly float32, unit: rad/s, c_getter: phase_vel_.any().value_or(0.0f)}
+      # 估算速度
       vel_estimate: {type: readonly float32, unit: turn/s, c_getter: vel_estimate_.any().value_or(0.0f)}
       # pll_kp: float32
       # pll_ki: float32
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 观测器增益
           observer_gain: float32
+          # 锁相环带宽
           pll_bandwidth: float32
+          # 模数范围磁链磁链
           pm_flux_linkage: float32
 
 
   ODrive.TrapezoidalTrajectory:
     c_is_class: True
     attributes:
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # 速度上限
           vel_limit: {type: float32, unit: turn/s}
+          # 加速度限值
           accel_limit: {type: float32, unit: turn/s^2}
+          # 减速度限值
           decel_limit: {type: float32, unit: turn/s^2}
 
   ODrive.Endstop:
     c_is_class: True
     attributes:
+      # 限位开关状态
       endstop_state: readonly bool
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # GPIO编号
           gpio_num: {type: uint16, c_setter: set_gpio_num, doc: Make sure the corresponding GPIO is in `GPIO_MODE_DIGITAL`.}
+          # 已启用
           enabled: {type: bool, c_setter: set_enabled}
+          # 偏移
           offset: {type: float32, unit: turns}
+          # 是否生效高
           is_active_high: bool
+          # 消抖毫秒
           debounce_ms: {type: uint32, c_setter: set_debounce_ms}
 
   ODrive.MechanicalBrake:
     c_is_class: True
     attributes:
+      # 配置
       config:
         c_is_class: False
         attributes:
+          # GPIO编号
           gpio_num: {type: uint16, c_setter: set_gpio_num}
+          # 是否生效低
           is_active_low: bool
     functions:
+      # 启用
       engage:
         doc: |
           This function engages the mechanical brake if one is present and enabled.
+      # 释放
       release:
         doc: |
           This function releases the mecahncal brake if one is present and enabled.
@@ -1430,108 +1900,161 @@ interfaces:
   ODrive.TaskTimer:
     c_is_class: True
     attributes:
+      # 启动时间
       start_time: readonly uint32
+      # 结束时间
       end_time: readonly uint32
+      # 长度
       length: readonly uint32
+      # 最大长度
       max_length: uint32
 
   ODrive3:
     c_is_class: True
     implements: ODrive
     attributes:
+      # 配置
       config:
         c_is_class: False
         implements: ODrive.Config
         attributes:
           # TODO: add support for arrays
+          # GPIO1模式
           gpio1_mode: {type: ODrive.GpioMode, doc: Mode of GPIO1 (changes take effect after reboot), c_name: 'gpio_modes[1]'}
+          # GPIO2模式
           gpio2_mode: {type: ODrive.GpioMode, doc: Mode of GPIO2 (changes take effect after reboot), c_name: 'gpio_modes[2]'}
+          # GPIO3模式
           gpio3_mode: {type: ODrive.GpioMode, doc: Mode of GPIO3 (changes take effect after reboot), c_name: 'gpio_modes[3]'}
+          # GPIO4模式
           gpio4_mode: {type: ODrive.GpioMode, doc: Mode of GPIO4 (changes take effect after reboot), c_name: 'gpio_modes[4]'}
+          # GPIO5模式
           gpio5_mode: {type: ODrive.GpioMode, doc: Mode of GPIO5 (changes take effect after reboot), c_name: 'gpio_modes[5]'}
+          # GPIO6模式
           gpio6_mode: {type: ODrive.GpioMode, doc: Mode of GPIO6 (changes take effect after reboot), c_name: 'gpio_modes[6]'}
+          # GPIO7模式
           gpio7_mode: {type: ODrive.GpioMode, doc: Mode of GPIO7 (changes take effect after reboot), c_name: 'gpio_modes[7]'}
+          # GPIO8模式
           gpio8_mode: {type: ODrive.GpioMode, doc: Mode of GPIO8 (changes take effect after reboot), c_name: 'gpio_modes[8]'}
+          # GPIO9模式
           gpio9_mode: {type: ODrive.GpioMode, doc: Mode of GPIO9 (changes take effect after reboot), c_name: 'gpio_modes[9]'}
+          # GPIO10模式
           gpio10_mode: {type: ODrive.GpioMode, doc: Mode of GPIO10 (changes take effect after reboot), c_name: 'gpio_modes[10]'}
+          # GPIO11模式
           gpio11_mode: {type: ODrive.GpioMode, doc: Mode of GPIO11 (changes take effect after reboot), c_name: 'gpio_modes[11]'}
+          # GPIO12模式
           gpio12_mode: {type: ODrive.GpioMode, doc: Mode of GPIO12 (changes take effect after reboot), c_name: 'gpio_modes[12]'}
+          # GPIO13模式
           gpio13_mode: {type: ODrive.GpioMode, doc: Mode of GPIO13 (changes take effect after reboot), c_name: 'gpio_modes[13]'}
+          # GPIO14模式
           gpio14_mode: {type: ODrive.GpioMode, doc: Mode of GPIO14 (changes take effect after reboot), c_name: 'gpio_modes[14]'}
+          # GPIO15模式
           gpio15_mode: {type: ODrive.GpioMode, doc: Mode of GPIO15 (changes take effect after reboot), c_name: 'gpio_modes[15]'}
+          # GPIO16模式
           gpio16_mode: {type: ODrive.GpioMode, doc: Mode of GPIO16 (changes take effect after reboot), c_name: 'gpio_modes[16]'}
 
+          # GPIO1PWM映射
           gpio1_pwm_mapping: {type: ODrive.Endpoint, c_name: 'pwm_mappings[0]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_PWM`.}
+          # GPIO2PWM映射
           gpio2_pwm_mapping: {type: ODrive.Endpoint, c_name: 'pwm_mappings[1]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_PWM`.}
+          # GPIO3PWM映射
           gpio3_pwm_mapping: {type: ODrive.Endpoint, c_name: 'pwm_mappings[2]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_PWM`.}
+          # GPIO4PWM映射
           gpio4_pwm_mapping: {type: ODrive.Endpoint, c_name: 'pwm_mappings[3]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_PWM`.}
+      # 轴0
       axis0: {type: ODrive.Axis, c_name: get_axis(0)}
+      # 轴1
       axis1: {type: ODrive.Axis, c_name: get_axis(1)}
 
 valuetypes:
   ODrive.GpioMode:
     values:
+      # 数字量
       DIGITAL:
         doc: |
           The pin can be used for one or more of these functions:
           Step, dir, enable, encoder index, hall effect encoder, SPI encoder nCS (this one is exclusive).
+      # 数字量上下拉上升
       DIGITAL_PULL_UP:
         doc: Same as `DIGITAL` but with the internal pull-up resistor enabled.
+      # 数字量上下拉下降
       DIGITAL_PULL_DOWN:
         doc: Same as `DIGITAL` but with the internal pull-down resistor enabled.
+      # 模拟量IN
       ANALOG_IN:
         doc: |
           The pin can be used for one or more of these functions:
           Sin/cos encoders, analog input, `get_adc_voltage()`.
+      # UARTA参数
       UART_A: {doc: See `config.enable_uart_a`.}
+      # UARTB参数
       UART_B: {doc: This mode is not supported on ODrive v3.x.}
+      # UARTC参数
       UART_C: {doc: This mode is not supported on ODrive v3.x.}
+      # CANA参数
       CAN_A: {doc: See `config.enable_can_a`.}
+      # i2cA参数
       I2C_A: {doc: See `config.enable_i2c_a`.}
+      # SPIA参数
       SPI_A: {doc: Note that the SPI pins on ODrive v3.x are hardwired so they
         cannot be configured through software. Consequently, even though SPI_A
         is exposed, this mode is of no use on ODrive v3.x.}
+      # PWM参数
       PWM: {doc: See `config.gpio1_pwm_mapping`.}
+      # 编码器0
       ENC0: {doc: The pin is used by quadrature encoder 0.}
+      # 编码器1
       ENC1: {doc: The pin is used by quadrature encoder 1.}
+      # 编码器2
       ENC2: {doc: This mode is not supported on ODrive v3.x.}
+      # 机械制动
       MECH_BRAKE: {doc: This is to support external mechanical brakes.}
+      # 状态
       STATUS: {doc: The pin is used for status output (see `config.error_gpio_pin`)}
 
   ODrive.StreamProtocolType:
     values:
+      # Fibre参数
       Fibre:
         doc: |
           Machine-to-machine protocol which gives access to all features of the
           ODrive. This protocol is used by the official odrivetool and GUI.
           Developers who wish to interact with this protocol are advised to do
           so through libfibre.
+      # ASCII参数
       Ascii:
         doc: |
           Human readable protocol designed for easy implementation for cases
           where the use of libfibre is not desired or feasible.
           Refer to [this page](ascii-protocol.md) for details.
+      # 标准输出
       Stdout: {doc: Output of printf(). Only intended for developers who modify
           ODrive firmware.}
+      # ASCII与标准输出
       AsciiAndStdout: {doc: Combination of `Ascii` and `Stdout`.}
 
   ODrive.Can.Protocol:
     flags: 
+      # 简单
       SIMPLE:
         doc: CANSimple, an ODrive-specific protocol for basic functionality
 
   ODrive.Axis.AxisState: # TODO: remove redundant "Axis" in name
     values:
+      # 未定义
       UNDEFINED:
         doc: will fall through to idle
+      # 空闲
       IDLE:
         brief: Disable motor PWM and do nothing.
+      # 启动序列
       STARTUP_SEQUENCE:
         brief: Run the startup procedure.
         doc: the actual sequence is defined by the `config`.startup... flags
+      # 全部校准序列
       FULL_CALIBRATION_SEQUENCE:
         doc: Run motor calibration and then encoder offset calibration (or encoder
           index search if `<axis>.encoder.config.use_index` is `True`).
+      # 电机校准
       MOTOR_CALIBRATION:
         brief: Measure phase resistance and phase inductance of the motor.
         doc: |
@@ -1540,40 +2063,48 @@ valuetypes:
            don't have to run the motor calibration on the next start up.
            * This modifies the variables `motor.config.phase_resistance` and
            `motor.config.phase_inductance`.
+      # 编码器索引搜索
       ENCODER_INDEX_SEARCH:
         brief: Turn the motor in one direction until the encoder index is traversed.
         doc: This state can only be entered if `encoder.config.use_index` is `True`.
         value: 6
+      # 编码器偏移校准
       ENCODER_OFFSET_CALIBRATION:
         brief: Turn the motor in one direction for a few seconds and then back to measure the offset between the encoder position and the electrical phase.
         doc: |
            * Can only be entered if the motor is calibrated (`motor.is_calibrated`).
            * A successful encoder calibration will make the `encoder.is_ready`
            go to true.
+      # 已关闭循环控制
       CLOSED_LOOP_CONTROL:
         brief: Run closed loop control.
         doc: |
            * The action depends on the `controller.config.control_mode`.
            * Can only be entered if the motor is calibrated
            (`motor.is_calibrated`) and the encoder is ready (`encoder.is_ready`).
+      # 开环锁定旋转
       LOCKIN_SPIN:
         brief: Run lockin spin.
         doc: |
           Can only be entered if the motor is calibrated (`motor.is_calibrated`)
           or the motor direction is unspecified (`encoder.config.direction` == 1)
+      # 编码器方向查找
       ENCODER_DIR_FIND:
         brief: Run encoder direction search.
         doc: |
           Can only be entered if the motor is calibrated (`motor.is_calibrated`).
+      # 回零
       HOMING:
         brief: Run axis homing function.
         doc:
           Endstops must be enabled to use this feature.
+      # 编码器霍尔极性校准
       ENCODER_HALL_POLARITY_CALIBRATION:
         brief: Rotate the motor in lockin and calibrate hall polarity
         doc:
           ODrive assumes 120 degree electrical hall spacing. This routine determines if that
           is the case and sets the polarity if the halls are on 60 degree electrical spacing
+      # 编码器霍尔相位校准
       ENCODER_HALL_PHASE_CALIBRATION:
         brief: Rotate the motor for 30s to calibrate hall sensor edge offsets
         doc:
@@ -1581,21 +2112,29 @@ valuetypes:
 
   ODrive.Encoder.Mode:
     values:
+      # 增量
       INCREMENTAL:
+      # 霍尔
       HALL:
+      # 正余弦
       SINCOS:
+      # SPI绝对值CUI
       SPI_ABS_CUI:
         value: 0x100
         doc: Compatible with CUI AMT23xx
+      # SPI绝对值AMS
       SPI_ABS_AMS:
         value: 0x101
         doc: Compatible with AMS AS5047P, AS5048A/AS5048B (no daisy chain support)
+      # SPI绝对值AEAT
       SPI_ABS_AEAT:
         value: 0x102
         doc: Supports AEAT-8800
+      # SPI绝对值RLS
       SPI_ABS_RLS:
         value: 0x103
         doc: Supports RLS Orbis Encoders
+      # SPI绝对值MA732
       SPI_ABS_MA732:
         value: 0x104
         doc: MagAlpha MA732 magnetic encoder
@@ -1604,19 +2143,23 @@ valuetypes:
     values:
       # Note: these should be sorted from lowest level of control to
       # highest level of control, to allow "<" style comparisons.
+      # 电压控制
       VOLTAGE_CONTROL:
         doc: |
           Note: This mode is not used internally.  For voltage-only FOC, use `MotorType.GIMBAL`
+      # 转矩控制
       TORQUE_CONTROL:
         doc: |
           Uses only the inner torque control loop.
           Use `input_torque` to command desired torque.
           Note the setting `motor.config.torque_constant`.
           Note the setting `enable_torque_mode_vel_limit`.
+      # 速度控制
       VELOCITY_CONTROL:
         doc: |
           Uses both the inner torque control loop and the velocity control loop.
           Use `input_vel` to command desired velocity, and `input_torque`.
+      # 位置控制
       POSITION_CONTROL:
         doc: |
           Uses the inner torque loop, the velocity control loop, and the outer position control loop.
@@ -1624,8 +2167,10 @@ valuetypes:
 
   ODrive.Controller.InputMode:
     values:
+      # 未启用
       INACTIVE:
         brief: Disable inputs. Setpoints retain their last value.
+      # 直通
       PASSTHROUGH:
         brief: Pass `input_xxx` through to `xxx_setpoint` directly.
         doc: |
@@ -1639,6 +2184,7 @@ valuetypes:
           * `CONTROL_MODE_TORQUE_CONTROL`
           * `CONTROL_MODE_VELOCITY_CONTROL`
           * `CONTROL_MODE_POSITION_CONTROL`
+      # 速度斜坡
       VEL_RAMP:
         brief: Ramps a velocity command from the current value to the target value.
         doc: |
@@ -1651,6 +2197,7 @@ valuetypes:
 
           ### Valid Control Modes:
           * `CONTROL_MODE_VELOCITY_CONTROL`
+      # 位置滤波
       POS_FILTER:
         brief: Implements a 2nd order position tracking filter.
         doc: |
@@ -1669,8 +2216,10 @@ valuetypes:
 
           ### Valid Control modes:
           * `CONTROL_MODE_POSITION_CONTROL`
+      # 混合通道
       MIX_CHANNELS:
         brief: Not Implemented.
+      # 梯形轨迹轨迹
       TRAP_TRAJ:
         brief: Implementes an online trapezoidal trajectory planner.
         doc: |
@@ -1687,6 +2236,7 @@ valuetypes:
 
           ### Valid Control Modes:
           * `CONTROL_MODE_POSITION_CONTROL`
+      # 转矩斜坡
       TORQUE_RAMP:
         brief: Ramp a torque command from the current value to the target value.
         doc: |
@@ -1698,6 +2248,7 @@ valuetypes:
 
           ### Valid Control Modes:
           * `CONTROL_MODE_TORQUE_CONTROL`
+      # 镜像
       MIRROR:
         brief: Implements "electronic mirroring".
         doc: |
@@ -1717,6 +2268,7 @@ valuetypes:
           * `CONTROL_MODE_POSITION_CONTROL`
           * `CONTROL_MODE_VELOCITY_CONTROL`
           * `CONTROL_MODE_TORQUE_CONTROL`
+      # 调谐
       TUNING:
         brief: Implements a tuning mode
         doc: |
@@ -1726,16 +2278,19 @@ valuetypes:
 
   ODrive.Motor.MotorType:
     values:
+      # 高电流
       HIGH_CURRENT:
         doc: |
           Used for all standard "hobby-style" motors Permanant Magnet AC (PMAC) or Brushless DC (BLDC) motors.  This is the default.
           Note: Assumes sinusoidal back-EMF, "wye" connected motors.  Trapezoidal bEMF may have reduced controllability.
       #LowCurrent: # not implemented
+      # 云台
       GIMBAL:
         value: 2
         doc: |
           Enables voltage-only FOC where V=IR can be assumed to be correct.
           Used for high-phase-resistance motors (> 1 ohm), which are typically sold as "Gimbal" motors.
+      # 感应电机
       ACIM:
         doc: |
           Used for FOC control of AC Induction Motors (ACIM), aka Asynchronous motors, 

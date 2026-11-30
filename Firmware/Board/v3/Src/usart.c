@@ -57,15 +57,15 @@
 
 /* USER CODE END 0 */
 
-UART_HandleTypeDef huart4;
-UART_HandleTypeDef huart2;
-DMA_HandleTypeDef hdma_uart4_rx;
-DMA_HandleTypeDef hdma_uart4_tx;
-DMA_HandleTypeDef hdma_usart2_rx;
-DMA_HandleTypeDef hdma_usart2_tx;
+UART_HandleTypeDef huart4;  // UART4外设句柄
+UART_HandleTypeDef huart2;  // UART2外设句柄
+DMA_HandleTypeDef hdma_uart4_rx;  // DMA句柄UART4接收
+DMA_HandleTypeDef hdma_uart4_tx;  // DMA句柄UART4发送
+DMA_HandleTypeDef hdma_usart2_rx;  // DMA句柄USART2接收
+DMA_HandleTypeDef hdma_usart2_tx;  // DMA句柄USART2发送
 
 /* UART4 init function */
-void MX_UART4_Init(void)
+void MX_UART4_Init(void)  // 初始化UART4外设配置
 {
 
   huart4.Instance = UART4;
@@ -84,7 +84,7 @@ void MX_UART4_Init(void)
 }
 /* USART2 init function */
 
-void MX_USART2_UART_Init(void)
+void MX_USART2_UART_Init(void)  // 初始化USART2 UART外设配置
 {
 
   huart2.Instance = USART2;
@@ -102,7 +102,7 @@ void MX_USART2_UART_Init(void)
 
 }
 
-void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
+void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)  // 配置UART外设所需的底层硬件资源，uartHandle 为UART句柄
 {
 
   if(uartHandle->Instance==UART4)
@@ -211,7 +211,7 @@ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
   }
 }
 
-void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
+void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)  // 释放UART外设所需的底层硬件资源，uartHandle 为UART句柄
 {
 
   if(uartHandle->Instance==UART4)

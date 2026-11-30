@@ -16,21 +16,29 @@ import { getVal } from "../../../lib/odrive_utils.js"
 export default {
   name: "wizardInputFiltered",
   props: {
+    // 数据
     data: Object,
+    // 允许
     allowed: Boolean,
   },
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 带宽
       bandwidth: undefined,
     };
   },
+  // 创建
   created() {
+    // 对象或文件的访问路径
     let path = "odrive0." + this.data.axis + ".controller.config.input_filter_bandwidth";
     this.bandwidth = parseFloat(getVal(path));
   },
   methods: {
+    // 发送配置
     sendConfig() {
       console.log("emitting choice event from limits page");
+      // 配置桩函数
       let configStub = undefined;
       if (this.data.axis == "axis0") {
         configStub = {
@@ -61,6 +69,7 @@ export default {
         hooks: [],
       });
     },
+    // 设置带宽，e 表示回调收到的事件或响应
     setBandwidth(e) {
       this.bandwidth = parseFloat(e.target.value);
       this.sendConfig();

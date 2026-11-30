@@ -29,61 +29,86 @@ import { getVal } from "../../../lib/odrive_utils.js"
 export default {
   name: "wizardMotor",
   props: {
+    // 数据
     data: Object,
+    // 轴
     axis: String,
+    // 允许
     allowed: Boolean,
   },
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 转速常数设置
       kv_set: false,
+      // pp设置
       pp_set: false,
+      // r设置
       r_set: false,
+      // l设置
       l_set: false,
+      // 电机极对数
       pole_pairs: undefined,
+      // 电机相电阻
       phase_resistance: undefined,
+      // 电机相电感
       phase_inductance: undefined,
+      // 电机转矩常数
       torque_constant: undefined,
     };
   },
   computed: {
+    // 电阻
     resistance: function () {
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".motor.config.phase_resistance";
       return parseFloat(getVal(path)).toExponential(3);
     },
+    // 电感
     inductance: function () {
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".motor.config.phase_inductance";
       return parseFloat(getVal(path)).toExponential(3);
     },
   },
   watch: {
+    // 电阻，newVal 表示更新后的值
     resistance: function (newVal) {
       console.log("from resistance watcher: " + newVal);
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".motor.config.phase_resistance";
       this.phase_resistance = parseFloat(getVal(path));
     },
+    // 电感，newVal 表示更新后的值
     inductance: function (newVal) {
       console.log("from inductance watcher: " + newVal);
+      // 对象或文件的访问路径
       let path = "odrive0." + this.data.axis + ".motor.config.phase_inductance";
       this.phase_inductance = parseFloat(getVal(path));
     },
+    // pp设置
     pp_set: function () {
       console.log("pp_set: " + this.pp_set);
       this.sendConfig();
     },
+    // 转速常数设置
     kv_set: function () {
       console.log("kv_set: " + this.kv_set);
       this.sendConfig();
     },
+    // r设置
     r_set: function () {
       console.log("r_set: " + this.r_set);
       this.sendConfig();
     },
+    // l设置
     l_set: function () {
       console.log("l_set: " + this.l_set);
       this.sendConfig();
     },
   },
   methods: {
+    // 发送配置
     sendConfig() {
       // if all of the set flags are true, emit an event
       if (this.phase_resistance != 0) {
@@ -103,6 +128,7 @@ export default {
         this.kv_set == true
       ) {
         console.log("emitting choice event from other motor");
+        // 配置桩函数
         let configStub = undefined;
         if (this.axis == "axis0") {
           configStub = {
@@ -140,11 +166,13 @@ export default {
         });
       }
     },
+    // 设置转速常数，e 表示回调收到的事件或响应
     setKV(e) {
       this.torque_constant = 8.27 / parseFloat(e.target.value);
       this.kv_set = true;
       console.log(this.torque_constant);
     },
+    // 设置PP，e 表示回调收到的事件或响应
     setPP(e) {
       this.pole_pairs = parseFloat(e.target.value);
       this.pp_set = true;

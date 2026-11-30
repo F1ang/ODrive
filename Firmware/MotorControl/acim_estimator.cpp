@@ -2,19 +2,20 @@
 #include "acim_estimator.hpp"
 #include <board.h>
 
+// 根据转子相位和dq轴电流估算定子相位及转差
 void AcimEstimator::update(uint32_t timestamp)  {
-    std::optional<float> rotor_phase = rotor_phase_src_.present();
-    std::optional<float> rotor_phase_vel = rotor_phase_vel_src_.present();
-    std::optional<float2D> idq = idq_src_.present();
+    std::optional<float> rotor_phase = rotor_phase_src_.present(); // 转子相位
+    std::optional<float> rotor_phase_vel = rotor_phase_vel_src_.present(); // 转子相位速度
+    std::optional<float2D> idq = idq_src_.present(); // dq轴电流
 
     if (!rotor_phase.has_value() || !rotor_phase_vel.has_value() || !idq.has_value()) {
         active_ = false;
         return;
     }
 
-    auto [id, iq] = *idq;
+    auto [id, iq] = *idq; // id 为d轴励磁电流，iq 为q轴转矩电流
 
-    float dt = (float)(timestamp - last_timestamp_) / (float)TIM_1_8_CLOCK_HZ;
+    float dt = (float)(timestamp - last_timestamp_) / (float)TIM_1_8_CLOCK_HZ; // 时间步长
     last_timestamp_ = timestamp;
 
     if (!active_) {
@@ -30,9 +31,9 @@ void AcimEstimator::update(uint32_t timestamp)  {
     // So we elect to write it as if the effect is immediate, to have cleaner code
 
     // acim_rotor_flux is normalized to units of [A] tracking Id; rotor inductance is unspecified
-    float dflux_by_dt = config_.slip_velocity * (id - rotor_flux_);
+    float dflux_by_dt = config_.slip_velocity * (id - rotor_flux_); // 转子磁链的变化率
     rotor_flux_ += dflux_by_dt * dt;
-    float slip_velocity = config_.slip_velocity * (iq / rotor_flux_);
+    float slip_velocity = config_.slip_velocity * (iq / rotor_flux_); // 转差速度
     // Check for issues with small denominator.
     if (is_nan(slip_velocity) || (std::abs(slip_velocity) > 0.1f / dt)) {
         slip_velocity = 0.0f;

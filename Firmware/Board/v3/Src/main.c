@@ -70,8 +70,8 @@
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
-void SystemClock_Config(void);
-void MX_FREERTOS_Init(void);
+void SystemClock_Config(void);  // 配置系统时钟源、倍频与总线分频
+void MX_FREERTOS_Init(void);  // 初始化FREERTOS外设配置
 
 /* USER CODE BEGIN PFP */
 /* Private function prototypes -----------------------------------------------*/
@@ -157,11 +157,11 @@ void MX_FREERTOS_Init(void);
   * @brief System Clock Configuration
   * @retval None
   */
-void SystemClock_Config(void)
+void SystemClock_Config(void)  // 配置系统时钟源、倍频与总线分频
 {
 
-  RCC_OscInitTypeDef RCC_OscInitStruct;
-  RCC_ClkInitTypeDef RCC_ClkInitStruct;
+  RCC_OscInitTypeDef RCC_OscInitStruct;  // 时钟控制器Osc初始化Struct
+  RCC_ClkInitTypeDef RCC_ClkInitStruct;  // 时钟控制器时钟初始化Struct
 
     /**Configure the main internal regulator output voltage 
     */
@@ -223,7 +223,7 @@ void SystemClock_Config(void)
   * @param  htim : TIM handle
   * @retval None
   */
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)  // HAL定时器周期已用回调函数，htim 表示定时器外设句柄
 {
   /* USER CODE BEGIN Callback 0 */
 
@@ -242,7 +242,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
   * @param  line: The line in file as a number.
   * @retval None
   */
-void _Error_Handler(char *file, int line)
+void _Error_Handler(char *file, int line)  // 处理初始化或运行错误，file 表示文件，line 表示行
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
@@ -260,7 +260,7 @@ void _Error_Handler(char *file, int line)
   * @param  line: assert_param error line source number
   * @retval None
   */
-void assert_failed(uint8_t* file, uint32_t line)
+void assert_failed(uint8_t* file, uint32_t line)  // 断言失败，file 表示文件，line 表示行
 { 
   /* USER CODE BEGIN 6 */
   /* User can add his own implementation to report the file name and line number,

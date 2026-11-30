@@ -3,6 +3,7 @@ from odrive.enums import *
 from odrive.utils import *
 
 print("finding an odrive...")
+# 取自 odrive.find_any()
 odrv0 = odrive.find_any()
 print('Odrive found')
 

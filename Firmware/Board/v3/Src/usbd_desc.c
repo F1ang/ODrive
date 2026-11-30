@@ -91,18 +91,18 @@
   * @{
   */
 
-#define USBD_VID     0x1209
-#define USBD_LANGID_STRING     1033
-#define USBD_MANUFACTURER_STRING     "ODrive Robotics"
-#define USBD_PID_FS     0x0D32
-#define USBD_PRODUCT_XSTR(s) USBD_PRODUCT_STR(s)
-#define USBD_PRODUCT_STR(s) #s
-#define USBD_PRODUCT_STRING_FS ODrive HW_VERSION_MAJOR.HW_VERSION_MINOR CDC Interface
-#define NATIVE_STRING ODrive HW_VERSION_MAJOR.HW_VERSION_MINOR Native Interface
-#define USBD_CONFIGURATION_STRING_FS     "CDC Config"
-#define USBD_INTERFACE_STRING_FS     "CDC Interface"
+#define USBD_VID     0x1209  // USB设备VID
+#define USBD_LANGID_STRING     1033  // USB设备LANGID字符串
+#define USBD_MANUFACTURER_STRING     "ODrive Robotics"  // USB设备制造商字符串
+#define USBD_PID_FS     0x0D32  // USB设备PIDFS
+#define USBD_PRODUCT_XSTR(s) USBD_PRODUCT_STR(s)  // USB设备产品XSTR
+#define USBD_PRODUCT_STR(s) #s  // USB设备产品字符串
+#define USBD_PRODUCT_STRING_FS ODrive HW_VERSION_MAJOR.HW_VERSION_MINOR CDC Interface  // USB设备产品字符串FS
+#define NATIVE_STRING ODrive HW_VERSION_MAJOR.HW_VERSION_MINOR Native Interface  // 原生字符串
+#define USBD_CONFIGURATION_STRING_FS     "CDC Config"  // USB设备配置字符串FS
+#define USBD_INTERFACE_STRING_FS     "CDC Interface"  // USB设备接口字符串FS
 
-#define USB_SIZ_BOS_DESC            0x0C
+#define USB_SIZ_BOS_DESC            0x0C  // USB大小BOS描述符
 
 /* USER CODE BEGIN PRIVATE_DEFINES */
 
@@ -119,6 +119,7 @@
 // Windows will only query for OS descriptors once!
 // Delete the information about already queried devices in registry by deleting:
 // HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\usbflags\VVVVPPPPRRRR
+// USB设备毫秒OS字符串描述符
 __ALIGN_BEGIN uint8_t USBD_MS_OS_StringDescriptor[]  __ALIGN_END =
 {
   0x12,           //  bLength           1 0x12  Length of the descriptor
@@ -136,7 +137,7 @@ __ALIGN_BEGIN uint8_t USBD_MS_OS_StringDescriptor[]  __ALIGN_END =
 };
 
 // redefined further down
-__ALIGN_BEGIN uint8_t USBD_StrDesc[USBD_MAX_STR_DESC_SIZ] __ALIGN_END;
+__ALIGN_BEGIN uint8_t USBD_StrDesc[USBD_MAX_STR_DESC_SIZ] __ALIGN_END; // USB设备字符串描述符
 /**
 * @brief  UsrStrDescriptor
 *         return non standard string descriptor
@@ -145,6 +146,7 @@ __ALIGN_BEGIN uint8_t USBD_StrDesc[USBD_MAX_STR_DESC_SIZ] __ALIGN_END;
 * @param  length : pointer data length
 * @retval pointer to descriptor buffer
 */
+// USB设备用户字符串描述符，pdev 表示设备句柄，index 表示索引，length 表示长度
 uint8_t * USBD_UsrStrDescriptor(struct _USBD_HandleTypeDef *pdev, uint8_t index,  uint16_t *length)
 {
   *length = 0;
@@ -178,20 +180,20 @@ uint8_t * USBD_UsrStrDescriptor(struct _USBD_HandleTypeDef *pdev, uint8_t index,
   * @{
   */
 
-uint8_t * USBD_FS_DeviceDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
-uint8_t * USBD_FS_LangIDStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
-uint8_t * USBD_FS_ManufacturerStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
-uint8_t * USBD_FS_ProductStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
-uint8_t * USBD_FS_SerialStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
-uint8_t * USBD_FS_ConfigStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
-uint8_t * USBD_FS_InterfaceStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
+uint8_t * USBD_FS_DeviceDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS设备描述符，speed 表示速度，length 表示长度
+uint8_t * USBD_FS_LangIDStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS语言标识符字符串描述符，speed 表示速度，length 表示长度
+uint8_t * USBD_FS_ManufacturerStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS制造商字符串描述符，speed 表示速度，length 表示长度
+uint8_t * USBD_FS_ProductStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS产品字符串描述符，speed 表示速度，length 表示长度
+uint8_t * USBD_FS_SerialStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS串口字符串描述符，speed 表示速度，length 表示长度
+uint8_t * USBD_FS_ConfigStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS配置字符串描述符，speed 表示速度，length 表示长度
+uint8_t * USBD_FS_InterfaceStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS接口字符串描述符，speed 表示速度，length 表示长度
 
 #ifdef USB_SUPPORT_USER_STRING_DESC
-uint8_t * USBD_FS_USRStringDesc(USBD_SpeedTypeDef speed, uint8_t idx, uint16_t *length);
+uint8_t * USBD_FS_USRStringDesc(USBD_SpeedTypeDef speed, uint8_t idx, uint16_t *length); // USB设备FS用户字符串描述符，speed 表示速度，idx 表示索引，length 表示长度
 #endif /* USB_SUPPORT_USER_STRING_DESC */
 
 #if (USBD_LPM_ENABLED == 1)
-uint8_t * USBD_FS_USR_BOSDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
+uint8_t * USBD_FS_USR_BOSDescriptor(USBD_SpeedTypeDef speed, uint16_t *length); // USB设备FS用户BOS描述符，speed 表示速度，length 表示长度
 #endif /* (USBD_LPM_ENABLED == 1) */
 
 /**
@@ -203,6 +205,7 @@ uint8_t * USBD_FS_USR_BOSDescriptor(USBD_SpeedTypeDef speed, uint16_t *length);
   * @{
   */
 
+// FS描述符
 USBD_DescriptorsTypeDef FS_Desc =
 {
   USBD_FS_DeviceDescriptor
@@ -221,6 +224,7 @@ USBD_DescriptorsTypeDef FS_Desc =
   #pragma data_alignment=4
 #endif /* defined ( __ICCARM__ ) */
 /** USB standard device descriptor. */
+// USB设备FS设备描述符
 __ALIGN_BEGIN uint8_t USBD_FS_DeviceDesc[USB_LEN_DEV_DESC] __ALIGN_END =
 {
   0x12,                       /*bLength */
@@ -256,6 +260,7 @@ __ALIGN_BEGIN uint8_t USBD_FS_DeviceDesc[USB_LEN_DEV_DESC] __ALIGN_END =
 #if defined ( __ICCARM__ ) /* IAR Compiler */
   #pragma data_alignment=4
 #endif /* defined ( __ICCARM__ ) */
+// USB设备FSBOS描述符
 __ALIGN_BEGIN uint8_t USBD_FS_BOSDesc[USB_SIZ_BOS_DESC] __ALIGN_END =
 {
   0x5,
@@ -288,6 +293,7 @@ __ALIGN_BEGIN uint8_t USBD_FS_BOSDesc[USB_SIZ_BOS_DESC] __ALIGN_END =
 #endif /* defined ( __ICCARM__ ) */
 
 /** USB lang indentifier descriptor. */
+// USB设备语言标识符描述符
 __ALIGN_BEGIN uint8_t USBD_LangIDDesc[USB_LEN_LANGID_STR_DESC] __ALIGN_END =
 {
      USB_LEN_LANGID_STR_DESC,
@@ -300,7 +306,7 @@ __ALIGN_BEGIN uint8_t USBD_LangIDDesc[USB_LEN_LANGID_STR_DESC] __ALIGN_END =
   #pragma data_alignment=4
 #endif /* defined ( __ICCARM__ ) */
 /* Internal string descriptor. */
-__ALIGN_BEGIN uint8_t USBD_StrDesc[USBD_MAX_STR_DESC_SIZ] __ALIGN_END;
+__ALIGN_BEGIN uint8_t USBD_StrDesc[USBD_MAX_STR_DESC_SIZ] __ALIGN_END; // USB设备字符串描述符
 
 /**
   * @}
@@ -317,6 +323,7 @@ __ALIGN_BEGIN uint8_t USBD_StrDesc[USBD_MAX_STR_DESC_SIZ] __ALIGN_END;
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS设备描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_DeviceDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   *length = sizeof(USBD_FS_DeviceDesc);
@@ -329,6 +336,7 @@ uint8_t * USBD_FS_DeviceDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS语言标识符字符串描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_LangIDStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   *length = sizeof(USBD_LangIDDesc);
@@ -341,6 +349,7 @@ uint8_t * USBD_FS_LangIDStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS产品字符串描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_ProductStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   if(speed == 0)
@@ -360,6 +369,7 @@ uint8_t * USBD_FS_ProductStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS制造商字符串描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_ManufacturerStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   USBD_GetString((uint8_t *)USBD_MANUFACTURER_STRING, USBD_StrDesc, length);
@@ -372,6 +382,7 @@ uint8_t * USBD_FS_ManufacturerStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *l
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS串口字符串描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_SerialStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   USBD_GetString ((uint8_t *)serial_number_str, USBD_StrDesc, length);
@@ -384,6 +395,7 @@ uint8_t * USBD_FS_SerialStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS配置字符串描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_ConfigStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   if(speed == USBD_SPEED_HIGH)
@@ -403,6 +415,7 @@ uint8_t * USBD_FS_ConfigStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS接口字符串描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_InterfaceStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   if(speed == 0)
@@ -423,6 +436,7 @@ uint8_t * USBD_FS_InterfaceStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *leng
   * @param  length : Pointer to data length variable
   * @retval Pointer to descriptor buffer
   */
+// USB设备FS用户BOS描述符，speed 表示速度，length 表示长度
 uint8_t * USBD_FS_USR_BOSDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
   *length = sizeof(USBD_FS_BOSDesc);

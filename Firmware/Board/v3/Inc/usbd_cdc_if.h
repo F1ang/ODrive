@@ -78,10 +78,10 @@
 /* USER CODE BEGIN EXPORTED_DEFINES */
 /* Define size for the receive and transmit buffer over CDC */
 /* It's up to user to redefine and/or remove those define */
-#define USB_RX_DATA_SIZE  64
-#define USB_TX_DATA_SIZE  64
-#define APP_RX_DATA_SIZE  USB_RX_DATA_SIZE
-#define APP_TX_DATA_SIZE  USB_TX_DATA_SIZE
+#define USB_RX_DATA_SIZE  64  // USB接收数据大小
+#define USB_TX_DATA_SIZE  64  // USB发送数据大小
+#define APP_RX_DATA_SIZE  USB_RX_DATA_SIZE  // 应用接收数据大小
+#define APP_TX_DATA_SIZE  USB_TX_DATA_SIZE  // 应用发送数据大小
 /* USER CODE END EXPORTED_DEFINES */
 
 /**
@@ -118,7 +118,7 @@
   */
 
 /** CDC Interface callback. */
-extern USBD_CDC_ItfTypeDef USBD_Interface_fops_FS;
+extern USBD_CDC_ItfTypeDef USBD_Interface_fops_FS; // 全速USB CDC接口的操作函数表
 
 /* USER CODE BEGIN EXPORTED_VARIABLES */
 /* USER CODE END EXPORTED_VARIABLES */
@@ -132,7 +132,7 @@ extern USBD_CDC_ItfTypeDef USBD_Interface_fops_FS;
   * @{
   */
 
-uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len, uint8_t endpoint_pair);
+uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len, uint8_t endpoint_pair); // CDC发送FS，Buf 表示缓冲区，Len 表示长度，endpoint_pair 表示端点对
 
 /* USER CODE BEGIN EXPORTED_FUNCTIONS */
 /* USER CODE END EXPORTED_FUNCTIONS */

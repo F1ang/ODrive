@@ -127,7 +127,7 @@
   * @{
   */
 
-extern USBD_HandleTypeDef hUsbDeviceFS;
+extern USBD_HandleTypeDef hUsbDeviceFS; // 全速USB设备句柄
 
 /* USER CODE BEGIN EXPORTED_VARIABLES */
 /* USER CODE END EXPORTED_VARIABLES */
@@ -141,10 +141,10 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
   * @{
   */
 
-static int8_t CDC_Init_FS(void);
-static int8_t CDC_DeInit_FS(void);
-static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length);
-static int8_t CDC_Receive_FS(uint8_t* pbuf, uint32_t *Len, uint8_t endpoint_pair);
+static int8_t CDC_Init_FS(void); // CDC初始化FS
+static int8_t CDC_DeInit_FS(void); // CDCDe初始化FS
+static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length); // CDC控制FS，cmd 表示命令，pbuf 表示数据缓冲区指针，length 表示长度
+static int8_t CDC_Receive_FS(uint8_t* pbuf, uint32_t *Len, uint8_t endpoint_pair); // CDC接收FS，pbuf 表示数据缓冲区指针，Len 表示长度，endpoint_pair 表示端点对
 
 /* USER CODE BEGIN PRIVATE_FUNCTIONS_DECLARATION */
 /* USER CODE END PRIVATE_FUNCTIONS_DECLARATION */
@@ -153,6 +153,7 @@ static int8_t CDC_Receive_FS(uint8_t* pbuf, uint32_t *Len, uint8_t endpoint_pair
   * @}
   */
 
+// 全速USB CDC接口的操作函数表
 USBD_CDC_ItfTypeDef USBD_Interface_fops_FS =
 {
   CDC_Init_FS,
@@ -166,6 +167,7 @@ USBD_CDC_ItfTypeDef USBD_Interface_fops_FS =
   * @brief  Initializes the CDC media low layer over the FS USB IP
   * @retval USBD_OK if all operations are OK else USBD_FAIL
   */
+// CDC初始化FS
 static int8_t CDC_Init_FS(void)
 {
   /* USER CODE BEGIN 3 */
@@ -179,6 +181,7 @@ static int8_t CDC_Init_FS(void)
   * @brief  DeInitializes the CDC media low layer
   * @retval USBD_OK if all operations are OK else USBD_FAIL
   */
+// CDCDe初始化FS
 static int8_t CDC_DeInit_FS(void)
 {
   /* USER CODE BEGIN 4 */
@@ -194,6 +197,7 @@ static int8_t CDC_DeInit_FS(void)
   * @param  length: Number of data to be sent (in bytes)
   * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
   */
+// CDC控制FS，cmd 表示命令，pbuf 表示数据缓冲区指针，length 表示长度
 static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 {
   /* USER CODE BEGIN 5 */
@@ -280,6 +284,7 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
   * @param  Len: Number of data received (in bytes)
   * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL
   */
+// CDC接收FS，Buf 表示缓冲区，Len 表示长度，endpoint_pair 表示端点对
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len, uint8_t endpoint_pair)
 {
   /* USER CODE BEGIN 6 */
@@ -300,18 +305,19 @@ static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len, uint8_t endpoint_pair)
   * @param  Len: Number of data to be sent (in bytes)
   * @retval USBD_OK if all operations are OK else USBD_FAIL or USBD_BUSY
   */
+// CDC发送FS，Buf 表示缓冲区，Len 表示长度，endpoint_pair 表示端点对
 uint8_t CDC_Transmit_FS(uint8_t* Buf, uint16_t Len, uint8_t endpoint_pair)
 {
-  uint8_t result = USBD_OK;
+  uint8_t result = USBD_OK; // 操作结果
   /* USER CODE BEGIN 7 */
   //Check length
   if (Len > USB_TX_DATA_SIZE)
     return USBD_FAIL;
 
-  USBD_CDC_HandleTypeDef* hcdc = (USBD_CDC_HandleTypeDef*) hUsbDeviceFS.pClassData;
+  USBD_CDC_HandleTypeDef* hcdc = (USBD_CDC_HandleTypeDef*) hUsbDeviceFS.pClassData; // USB CDC类驱动状态句柄
 
   // Select EP
-  USBD_CDC_EP_HandleTypeDef* hEP_Tx;
+  USBD_CDC_EP_HandleTypeDef* hEP_Tx; // h端点发送
   if (endpoint_pair == CDC_IN_EP) {
     hEP_Tx = &hcdc->CDC_Tx;
   } else if (endpoint_pair == ODRIVE_IN_EP) {

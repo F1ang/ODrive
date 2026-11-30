@@ -18,50 +18,68 @@ export default {
   name: "CtrlNumeric",
   //type checking here for properties
   props: {
+    // 对象或文件的访问路径
     path: String,
+    // 可访问的ODrive设备集合
     odrives: Object,
+    // 仪表盘标识符
     dashID: String
   },
   computed: {
+    // 值
     value: function () {
+      // 键列表
       let keys = this.path.split('.');
       keys.shift();
+      // 数值
       let val = getVal(keys.join('.'));
       return numberDisplay(val);
     },
+    // 名称
     name: function () {
+      // 键列表
       let keys = this.path.split(".");
       keys.shift();
       return keys.join(".");
     },
+    // 写入访问
     writeAccess: function () {
+      // 键列表
       let keys = this.path.split(".");
       keys.shift(); // don't need first key here
       return getReadonly(keys.join('.')) === false;
     },
+    // 单位
     unit() {
+      // 键列表
       let keys = this.path.split(".");
       keys.shift();
       return getUnit(this.$store.state.odrives.odrive0,keys.join('.'));
     },
   },
   methods: {
+    // 向设备写入控件指定的值，e 表示回调收到的事件或响应
     putVal: function (e) {
+      // 键列表
       let keys = this.path.split('.');
       keys.shift();
       console.log("input recieved: " + e.target.value);
+      // 数值
       let val = parseMath(e.target.value);
       if (val !== false) {
         putVal(keys.join('.'), val);
       }
     },
+    // 删除控制
     deleteCtrl: function() {
       // commit a mutation in the store with the relevant information
       this.$store.commit("removeCtrlFromDash", {dashID: this.dashID, path: this.path});
     }
   },
+  // 创建
   created() {
     // update parameter value on component creation
+    // 键列表
     let keys = this.path.split('.');
     keys.shift();
     fetchParam(keys.join('.'));

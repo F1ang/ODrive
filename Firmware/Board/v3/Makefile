@@ -6,6 +6,7 @@
 ######################################
 # source
 ######################################
+# C源文件
 C_SOURCES = \
 Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cortex.c \
 Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_ioreq.c \
@@ -63,14 +64,17 @@ Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c.c \
 Src/i2c.c \
 Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c_ex.c
 
+# ASM源文件
 ASM_SOURCES = \
   startup_stm32f405xx.s
 
 #######################################
 # Includes
 #######################################
+# AS包含目录
 AS_INCLUDES =
 
+# C包含目录
 C_INCLUDES = \
 -IMiddlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
 -IMiddlewares/Third_Party/FreeRTOS/Source/include \

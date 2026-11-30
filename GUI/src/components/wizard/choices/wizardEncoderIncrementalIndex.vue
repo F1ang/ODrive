@@ -15,20 +15,28 @@ import { parseMath } from "../../../lib/odrive_utils.js";
 export default {
   name: "wizardEncoderIncremental",
   props: {
+    // 数据
     data: Object,
+    // 允许
     allowed: Boolean,
   },
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 每转计数设置
       cpr_set: false,
+      // 每转计数
       cpr: undefined,
     };
   },
   methods: {
+    // 设置每转计数，e 表示回调收到的事件或响应
     setCPR(e) {
+      // 数值
       let val = parseMath(e.target.value);
       if (val !== false) {
         this.cpr = val;
+        // 配置桩函数
         let configStub = undefined;
         if (this.data.axis == "axis0") {
           configStub = {

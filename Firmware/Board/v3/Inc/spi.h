@@ -61,15 +61,15 @@
 
 /* USER CODE END Includes */
 
-extern SPI_HandleTypeDef hspi3;
+extern SPI_HandleTypeDef hspi3; // SPI3外设句柄
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 
-void MX_SPI3_Init(void);
+void MX_SPI3_Init(void); // 初始化SPI3外设配置
 
 /* USER CODE BEGIN Prototypes */
 

@@ -2,7 +2,7 @@
 #define COMMANDS_H
 
 // TODO: resolve assert
-#define assert(expr)
+#define assert(expr)  // 断言
 
 #ifdef __cplusplus
 
@@ -14,7 +14,7 @@ extern "C" {
 
 #include <cmsis_os.h>
 
-void init_communication(void);
+void init_communication(void); // 初始化通信
 
 #ifdef __cplusplus
 }

@@ -42,24 +42,24 @@
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
-extern PCD_HandleTypeDef hpcd_USB_OTG_FS;
-extern ADC_HandleTypeDef hadc1;
-extern ADC_HandleTypeDef hadc2;
-extern ADC_HandleTypeDef hadc3;
-extern CAN_HandleTypeDef hcan1;
-extern DMA_HandleTypeDef hdma_spi3_tx;
-extern DMA_HandleTypeDef hdma_spi3_rx;
-extern SPI_HandleTypeDef hspi3;
-extern TIM_HandleTypeDef htim5;
-extern TIM_HandleTypeDef htim8;
-extern DMA_HandleTypeDef hdma_uart4_rx;
-extern DMA_HandleTypeDef hdma_uart4_tx;
-extern DMA_HandleTypeDef hdma_usart2_rx;
-extern DMA_HandleTypeDef hdma_usart2_tx;
-extern UART_HandleTypeDef huart4;
-extern UART_HandleTypeDef huart2;
+extern PCD_HandleTypeDef hpcd_USB_OTG_FS; // 全速USB外设控制器句柄
+extern ADC_HandleTypeDef hadc1; // ADC1外设句柄
+extern ADC_HandleTypeDef hadc2; // ADC2外设句柄
+extern ADC_HandleTypeDef hadc3; // ADC3外设句柄
+extern CAN_HandleTypeDef hcan1; // CAN1外设句柄
+extern DMA_HandleTypeDef hdma_spi3_tx; // DMA句柄SPI3发送
+extern DMA_HandleTypeDef hdma_spi3_rx; // DMA句柄SPI3接收
+extern SPI_HandleTypeDef hspi3; // SPI3外设句柄
+extern TIM_HandleTypeDef htim5; // TIM5外设句柄
+extern TIM_HandleTypeDef htim8; // TIM8外设句柄
+extern DMA_HandleTypeDef hdma_uart4_rx; // DMA句柄UART4接收
+extern DMA_HandleTypeDef hdma_uart4_tx; // DMA句柄UART4发送
+extern DMA_HandleTypeDef hdma_usart2_rx; // DMA句柄USART2接收
+extern DMA_HandleTypeDef hdma_usart2_tx; // DMA句柄USART2发送
+extern UART_HandleTypeDef huart4; // UART4外设句柄
+extern UART_HandleTypeDef huart2; // UART2外设句柄
 
-extern TIM_HandleTypeDef htim14;
+extern TIM_HandleTypeDef htim14; // TIM14外设句柄
 
 /******************************************************************************/
 /*            Cortex-M4 Processor Interruption and Exception Handlers         */ 
@@ -68,6 +68,7 @@ extern TIM_HandleTypeDef htim14;
 /**
 * @brief This function handles Non maskable interrupt.
 */
+// 不可屏蔽中断处理函数
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
@@ -79,28 +80,33 @@ void NMI_Handler(void)
 }
 
 __attribute__((used)) 
+// 关闭PWM输出并保留故障现场的寄存器快照，stack_ptr 表示栈指针
 void get_regs(void** stack_ptr) {
   TIM1->BDTR &= ~(TIM_BDTR_AOE_Msk | TIM_BDTR_MOE_Msk); // disable M0 PWM
   TIM8->BDTR &= ~(TIM_BDTR_AOE_Msk | TIM_BDTR_MOE_Msk); // disable M1 PWM
 
-  void* volatile r0 __attribute__((unused)) = stack_ptr[0];
-  void* volatile r1 __attribute__((unused)) = stack_ptr[1];
-  void* volatile r2 __attribute__((unused)) = stack_ptr[2];
-  void* volatile r3 __attribute__((unused)) = stack_ptr[3];
+  void* volatile r0 __attribute__((unused)) = stack_ptr[0]; // 异常入栈时的R0寄存器值
+  void* volatile r1 __attribute__((unused)) = stack_ptr[1]; // 异常入栈时的R1寄存器值
+  void* volatile r2 __attribute__((unused)) = stack_ptr[2]; // 异常入栈时的R2寄存器值
+  void* volatile r3 __attribute__((unused)) = stack_ptr[3]; // 异常入栈时的R3寄存器值
 
-  void* volatile r12 __attribute__((unused)) = stack_ptr[4];
+  void* volatile r12 __attribute__((unused)) = stack_ptr[4]; // 异常入栈时的R12寄存器值
+  // 异常现场保存的链接寄存器值
   void* volatile lr __attribute__((unused)) = stack_ptr[5];  // Link register
+  // 程序计数器
   void* volatile pc __attribute__((unused)) = stack_ptr[6];  // Program counter
+  // 异常现场保存的程序状态寄存器值
   void* volatile psr __attribute__((unused)) = stack_ptr[7];  // Program status register
 
+  // 可配置故障状态寄存器的快照
   void* volatile cfsr __attribute__((unused)) = (void*)SCB->CFSR; // Configurable fault status register
-  void* volatile cpacr __attribute__((unused)) = (void*)SCB->CPACR;
+  void* volatile cpacr __attribute__((unused)) = (void*)SCB->CPACR; // 协处理器访问控制寄存器的快照
   void* volatile fpccr __attribute__((unused)) = (void*)FPU->FPCCR;
 
   volatile bool preciserr __attribute__((unused)) = (uint32_t)cfsr & 0x200;
   volatile bool ibuserr __attribute__((unused)) = (uint32_t)cfsr & 0x100;
 
-  volatile int stay_looping = 1;
+  volatile int stay_looping = 1; // 控制故障处理函数是否停留在调试循环中
   while(stay_looping);
 }
 
@@ -108,6 +114,7 @@ void get_regs(void** stack_ptr) {
 * @brief This function handles Hard fault interrupt.
 */
 __attribute__((naked))
+// 硬件故障处理函数
 void HardFault_Handler(void)
 {
   __asm(
@@ -122,6 +129,7 @@ void HardFault_Handler(void)
 /**
 * @brief This function handles Memory management fault.
 */
+// 内存管理处理函数
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
@@ -142,6 +150,7 @@ void MemManage_Handler(void)
 /**
 * @brief This function handles Pre-fetch fault, memory access fault.
 */
+// 总线故障处理函数
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
@@ -162,6 +171,7 @@ void BusFault_Handler(void)
 /**
 * @brief This function handles Undefined instruction or illegal state.
 */
+// 用量故障处理函数
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
@@ -182,6 +192,7 @@ void UsageFault_Handler(void)
 /**
 * @brief This function handles Debug monitor.
 */
+// 调试Mon处理函数
 void DebugMon_Handler(void)
 {
   /* USER CODE BEGIN DebugMonitor_IRQn 0 */
@@ -195,6 +206,7 @@ void DebugMon_Handler(void)
 /**
 * @brief This function handles System tick timer.
 */
+// 系统节拍处理函数
 void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
@@ -216,6 +228,7 @@ void SysTick_Handler(void)
 /**
 * @brief This function handles DMA1 stream0 global interrupt.
 */
+// 处理DMA1_Stream0中断
 void DMA1_Stream0_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream0_IRQn 0 */
@@ -230,6 +243,7 @@ void DMA1_Stream0_IRQHandler(void)
 /**
 * @brief This function handles DMA1 stream2 global interrupt.
 */
+// 处理DMA1_Stream2中断
 void DMA1_Stream2_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream2_IRQn 0 */
@@ -244,6 +258,7 @@ void DMA1_Stream2_IRQHandler(void)
 /**
 * @brief This function handles DMA1 stream4 global interrupt.
 */
+// 处理DMA1_Stream4中断
 void DMA1_Stream4_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream4_IRQn 0 */
@@ -258,6 +273,7 @@ void DMA1_Stream4_IRQHandler(void)
 /**
 * @brief This function handles DMA1 stream5 global interrupt.
 */
+// 处理DMA1_Stream5中断
 void DMA1_Stream5_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream5_IRQn 0 */
@@ -272,6 +288,7 @@ void DMA1_Stream5_IRQHandler(void)
 /**
 * @brief This function handles DMA1 stream6 global interrupt.
 */
+// 处理DMA1_Stream6中断
 void DMA1_Stream6_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream6_IRQn 0 */
@@ -286,6 +303,7 @@ void DMA1_Stream6_IRQHandler(void)
 /**
 * @brief This function handles DMA1 stream7 global interrupt.
 */
+// 处理DMA1_Stream7中断
 void DMA1_Stream7_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Stream7_IRQn 0 */
@@ -300,6 +318,7 @@ void DMA1_Stream7_IRQHandler(void)
 /**
 * @brief This function handles CAN1 TX interrupts.
 */
+// 处理CAN1_TX中断
 void CAN1_TX_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN1_TX_IRQn 0 */
@@ -314,6 +333,7 @@ void CAN1_TX_IRQHandler(void)
 /**
 * @brief This function handles CAN1 RX0 interrupts.
 */
+// 处理CAN1_RX0中断
 void CAN1_RX0_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN1_RX0_IRQn 0 */
@@ -328,6 +348,7 @@ void CAN1_RX0_IRQHandler(void)
 /**
 * @brief This function handles CAN1 RX1 interrupt.
 */
+// 处理CAN1_RX1中断
 void CAN1_RX1_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN1_RX1_IRQn 0 */
@@ -342,6 +363,7 @@ void CAN1_RX1_IRQHandler(void)
 /**
 * @brief This function handles CAN1 SCE interrupt.
 */
+// 处理CAN1_SCE中断
 void CAN1_SCE_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN1_SCE_IRQn 0 */
@@ -356,6 +378,7 @@ void CAN1_SCE_IRQHandler(void)
 /**
   * @brief This function handles USART2 global interrupt.
   */
+// 处理USART2中断
 void USART2_IRQHandler(void)
 {
   /* USER CODE BEGIN USART2_IRQn 0 */
@@ -370,6 +393,7 @@ void USART2_IRQHandler(void)
 /**
 * @brief This function handles TIM8 trigger and commutation interrupts and TIM14 global interrupt.
 */
+// 处理TIM8_TRG_COM_TIM14中断
 void TIM8_TRG_COM_TIM14_IRQHandler(void)
 {
   /* USER CODE BEGIN TIM8_TRG_COM_TIM14_IRQn 0 */
@@ -385,6 +409,7 @@ void TIM8_TRG_COM_TIM14_IRQHandler(void)
 /**
 * @brief This function handles SPI3 global interrupt.
 */
+// 处理SPI3中断
 void SPI3_IRQHandler(void)
 {
   /* USER CODE BEGIN SPI3_IRQn 0 */
@@ -399,6 +424,7 @@ void SPI3_IRQHandler(void)
 /**
 * @brief This function handles UART4 global interrupt.
 */
+// 处理UART4中断
 void UART4_IRQHandler(void)
 {
   /* USER CODE BEGIN UART4_IRQn 0 */

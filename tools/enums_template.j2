@@ -1,4 +1,6 @@
-
+[#
+enum 是当前接口枚举，k 和 value 分别是成员名称和定义。位标志按十六进制输出，普通枚举保留数值。
+#]
 # TODO: This file is dangerous because the enums could potentially change between API versions. Should transmit as part of the JSON.
 # To regenerate this file, nagivate to the top level of the ODrive repository and run:
 #   python Firmware/interface_generator_stub.py --definitions Firmware/odrive-interface.yaml --template tools/enums_template.j2 --output tools/odrive/enums.py

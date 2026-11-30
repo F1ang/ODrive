@@ -13,14 +13,18 @@ from odrive.enums import *
 from test_runner import *
 
 
+# 追加校验和，command 表示命令
 def append_checksum(command):
     return command + b'*' + str(functools.reduce(operator.xor, command)).encode('ascii')
 
+# 去除校验和，command 表示命令
 def strip_checksum(command):
+    # command 表示命令，checksum 表示校验和
     command, _, checksum = command.partition(b'*')
     test_assert_eq(int(checksum.strip()), functools.reduce(operator.xor, command))
     return command
 
+# 复位状态，ser 表示串口
 def reset_state(ser):
     """Resets the state of the ASCII protocol by flushing all buffers"""
     ser.flushOutput() # ensure that all previous bytes are sent
@@ -35,13 +39,17 @@ class UartTest():
     Base class for UART tests
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # 目标ODrive设备
         for odrive in testrig.get_components(ODriveComponent):
             if odrive.yaml['board-version'].startswith('v3.'):
+                # 端口
                 ports = testrig.get_connected_components({
                     'rx': (odrive.gpio1, True),
                     'tx': (odrive.gpio2, False)
                 }, SerialPortComponent)
+                # port 表示端口，tf 表示夹具
                 yield AnyTestCase(*[(odrive, 0, 1, 2, port, tf) for port, tf in ports])
 
                 # Enable the line below to manually test UART_B. For this you need
@@ -57,6 +65,8 @@ class UartTest():
             else:
                 raise TestFailed("unknown board version")
 
+    # 准备，odrive 表示目标ODrive设备，uart_num 为UART编号，tx_gpio 表示发送GPIO
+    # rx_gpio 表示接收GPIO，logger 表示日志记录器
     def prepare(self, odrive: ODriveComponent, uart_num: int, tx_gpio: list, rx_gpio: list, logger: Logger):
         logger.debug('Enabling UART {}...'.format(chr(ord('A') + uart_num)))
         
@@ -72,6 +82,7 @@ class UartTest():
 
         if uart_num == 0:
             odrive.handle.config.enable_uart_a = True
+            # 模式
             mode = GPIO_MODE_UART_A
         elif uart_num == 1:
             odrive.handle.config.enable_uart_b = True
@@ -91,15 +102,19 @@ class TestUartAscii(UartTest):
     Tests the most important functions of the ASCII protocol.
     """
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，uart_num 为UART编号，tx_gpio 表示发送GPIO
+    # rx_gpio 表示接收GPIO，port 表示端口，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, uart_num: int, tx_gpio: list, rx_gpio: list, port: SerialPortComponent, logger: Logger):
         self.prepare(odrive, uart_num, tx_gpio, rx_gpio, logger)
 
+        # 串口
         with port.open(115200) as ser:
             # reset port to known state
             reset_state(ser)
 
             # Read a top-level attribute
             ser.write(b'r vbus_voltage\n')
+            # 响应
             response = float(ser.readline().strip())
             test_assert_eq(response, odrive.handle.vbus_voltage, accuracy=0.1)
 
@@ -109,6 +124,7 @@ class TestUartAscii(UartTest):
             test_assert_eq(response, b'invalid property')
 
             # Send command with delays in between
+            # 字节
             for byte in b'r vbus_voltage\n':
                 ser.write([byte])
                 time.sleep(0.1)
@@ -118,6 +134,7 @@ class TestUartAscii(UartTest):
             # Test GCode checksum and comments
             ser.write(b'r vbus_voltage *12\n') # invalid checksum
             test_assert_eq(ser.readline(), b'')
+            # 命令
             cmd = append_checksum(b'r vbus_voltage ') + b' ; this is a comment\n'
             # cmd evalutates to "r vbus_voltage *93 ; this is a comment"
             logger.debug(f'sending command with checksum: "{cmd}"')
@@ -140,6 +157,7 @@ class TestUartAscii(UartTest):
             odrive.handle.axis0.motor.config.phase_resistance = 1
             odrive.handle.axis0.motor.config.phase_inductance = 1
             odrive.handle.axis0.motor.config.current_control_bandwidth = 1000
+            # 原有增益
             old_gain = odrive.handle.axis0.motor.current_control.p_gain
             test_assert_eq(old_gain, 1000, accuracy=0.0001) # must be non-zero for subsequent check to work
             ser.write('w axis0.motor.config.current_control_bandwidth {}\n'.format(odrive.handle.axis0.motor.config.current_control_bandwidth / 2).encode('ascii'))
@@ -199,6 +217,8 @@ class TestUartBaudrate(UartTest):
     Tests if the UART baudrate setting works as intended.
     """
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，uart_num 为UART编号，tx_gpio 表示发送GPIO
+    # rx_gpio 表示接收GPIO，port 表示端口，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, uart_num: int, tx_gpio: list, rx_gpio: list, port: SerialPortComponent, logger: Logger):
         self.prepare(odrive, uart_num, tx_gpio, rx_gpio, logger)
 
@@ -206,6 +226,7 @@ class TestUartBaudrate(UartTest):
         odrive.save_config_and_reboot()
 
         # Control test: talk to the ODrive with the wrong baudrate
+        # 串口
         with port.open(115200) as ser:
             # reset port to known state
             reset_state(ser)
@@ -219,6 +240,7 @@ class TestUartBaudrate(UartTest):
 
             # Check if protocol works
             ser.write(b'r vbus_voltage\n')
+            # 响应
             response = float(ser.readline().strip())
             test_assert_eq(response, odrive.handle.vbus_voltage, accuracy=0.1)
 
@@ -231,11 +253,16 @@ class TestUartBurnIn(UartTest):
     Tests if the ASCII protocol can handle 64kB of random data being thrown at it.
     """
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，uart_num 为UART编号，tx_gpio 表示发送GPIO
+    # rx_gpio 表示接收GPIO，port 表示端口，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, uart_num: int, tx_gpio: list, rx_gpio: list, port: SerialPortComponent, logger: Logger):
         self.prepare(odrive, uart_num, tx_gpio, rx_gpio, logger)
 
+        # 串口
         with port.open(115200) as ser:
+            # 随机数
             with open('/dev/random', 'rb') as rand:
+                # 缓冲区
                 buf = rand.read(65536)
             ser.write(buf)
 
@@ -244,6 +271,7 @@ class TestUartBurnIn(UartTest):
 
             # Check if protocol still works
             ser.write(b'r vbus_voltage\n')
+            # 响应
             response = float(ser.readline().strip())
             test_assert_eq(response, odrive.handle.vbus_voltage, accuracy=0.1)
 
@@ -253,21 +281,28 @@ class TestUartNoise(UartTest):
     Tests if the UART can handle invalid signals.
     """
     
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # 目标ODrive设备
         for odrive in testrig.get_components(ODriveComponent):
             if odrive.yaml['board-version'].startswith('v3.'):
+                # uart_num 为UART编号，tx_gpio 表示发送GPIO，rx_gpio 表示接收GPIO
                 uart_num, tx_gpio, rx_gpio = (0, 1, 2)
             elif odrive.yaml['board-version'].startswith('v4.'):
                 uart_num, tx_gpio, rx_gpio = (0, 15, 14)
 
+            # 备选项
             alternatives = []
 
             # Find a Teensy that sits between a linux serial port and the ODrive
             # with an additional wire that runs to the linux PC and will be used
             # as noise-enable line
 
+            # 测试台上的Teensy辅助控制板
             for teensy in testrig.get_components(TeensyComponent):
+                # 端口
                 for port in testrig.get_components(SerialPortComponent):
+                    # GPIO连接
                     gpio_conns = [
                         testrig.net_by_component.get(getattr(odrive, f'gpio{tx_gpio}'), set()).intersection(set(teensy.gpios)),
                         testrig.net_by_component.get(getattr(odrive, f'gpio{rx_gpio}'), set()).intersection(set(teensy.gpios)),
@@ -276,15 +311,22 @@ class TestUartNoise(UartTest):
                         teensy.gpios
                     ]
 
+                    # gpio1 为GPIO1参数，gpio2 为GPIO2参数，gpio3 为GPIO3参数，gpio4 为GPIO4参数
+                    # gpio5 为GPIO5参数
                     for gpio1, gpio2, gpio3, gpio4, gpio5 in itertools.product(*gpio_conns):
+                        # noise_ctrl_gpio 表示噪声控制GPIO，tf3 表示夹具3
                         for noise_ctrl_gpio, tf3 in testrig.get_connected_components(gpio5, LinuxGpioComponent):
+                            # 夹具1
                             tf1 = TeensyForwardingFixture(teensy, gpio3, gpio2)
+                            # 夹具2
                             tf2 = TeensyForwardingFixture(teensy, gpio1, gpio4)
                             tf1.noise_enable = gpio5
                             alternatives.append((odrive, uart_num, tx_gpio, rx_gpio, port, noise_ctrl_gpio, TestFixture.all_of(tf1, tf2, tf3)))
 
             yield AnyTestCase(*alternatives)
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，uart_num 为UART编号，tx_gpio 表示发送GPIO
+    # rx_gpio 表示接收GPIO，port 表示端口，noise_enable 表示噪声启用，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, uart_num: int, tx_gpio: list, rx_gpio: list, port: SerialPortComponent, noise_enable: LinuxGpioComponent, logger: Logger):
         noise_enable.config(output=True)
         noise_enable.write(False)
@@ -292,12 +334,14 @@ class TestUartNoise(UartTest):
 
         self.prepare(odrive, uart_num, tx_gpio, rx_gpio, logger)
 
+        # 串口
         with port.open(115200) as ser:
             # reset port to known state
             reset_state(ser)
 
             # First try
             ser.write(b'r vbus_voltage\n')
+            # 响应
             response = float(ser.readline().strip())
             test_assert_eq(response, odrive.handle.vbus_voltage, accuracy=0.1)
 
@@ -327,6 +371,7 @@ class TestUartNoise(UartTest):
             response = float(ser.readline().strip())
             test_assert_eq(response, odrive.handle.vbus_voltage, accuracy=0.1)
 
+# 测试
 tests = [
     TestUartAscii(),
     TestUartBaudrate(),

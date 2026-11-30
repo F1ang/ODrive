@@ -15,11 +15,11 @@
 //int _fstat(int file, struct stat *st) {}
 //int _isatty(int file) {}
 
-extern char _end; // provided by the linker script: it's end of statically allocated section, which is where the heap starts.
-extern char _heap_end_max; // provided by the linker script
-void* _end_ptr = &_end;
-void* _heap_end_max_ptr = &_heap_end_max;
-void* heap_end_ptr = 0;
+extern char _end; // 结束 | provided by the linker script: it's end of statically allocated section, which is where the heap starts.
+extern char _heap_end_max; // 堆结束最大 | provided by the linker script
+void* _end_ptr = &_end; // 结束指针
+void* _heap_end_max_ptr = &_heap_end_max; // 堆结束最大指针
+void* heap_end_ptr = 0; // 堆结束指针
 
 /* @brief Increments the program break (aka heap end)
 *
@@ -36,10 +36,11 @@ void* heap_end_ptr = 0;
 * @return A pointer to the newly allocated block on success
 *         or -1 otherwise.
 */
+// 执行sbrk，size 表示大小
 intptr_t _sbrk(size_t size) {
-    intptr_t ptr;
+    intptr_t ptr; // 指针
 	{
-        uint32_t mask = cpu_enter_critical();
+        uint32_t mask = cpu_enter_critical(); // 位掩码或筛选掩码
         if (!heap_end_ptr)
             heap_end_ptr = _end_ptr;
         if (heap_end_ptr + size > _heap_end_max_ptr) {

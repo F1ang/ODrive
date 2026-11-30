@@ -80,6 +80,7 @@ import ActionEnum from "../components/actions/ActionEnum.vue"
 import { JSONView } from "vue-json-component";
 import { v4 as uuidv4 } from "uuid";
 
+// 绘制颜色
 let plotColors = [
   "#1f77b4", // blue
   "#ff7f0e", // orange
@@ -93,6 +94,7 @@ let plotColors = [
   "#17becf", // cyan
 ];
 
+// ODrive枚举
 let odriveEnums = {
   // axis requested state
   requested_state: [
@@ -330,33 +332,44 @@ export default {
     "json-view": JSONView,
   },
   props: ["dash", "odrives"],
+  // 返回组件实例的初始状态
   data() {
     return {
+      // 参数Visible
       paramsVisible: false,
+      // 添加组件类型
       addCompType: undefined,
+      // 电流绘制
       currentPlot: undefined,
+      // 树参数
       treeParams: undefined,
     };
   },
   methods: {
+    // 删除动作，e 表示回调收到的事件或响应
     deleteAction(e) {
       this.$emit("delete-action", e);
       console.log(e);
     },
+    // 删除绘制，e 表示回调收到的事件或响应
     deletePlot(e) {
       this.$emit("delete-plot", e);
     },
+    // 添加变量，e 表示回调收到的事件或响应
     addVar(e) {
       this.$emit("add-var", e);
     },
+    // 显示树
     showTree() {
       //show the parameter tree
       this.paramsVisible = true;
     },
+    // 隐藏树
     hideTree() {
       this.paramsVisible = false;
       this.addCompType = undefined;
     },
+    // 添加组件，componentType 表示组件类型
     addComponent(componentType) {
       this.addCompType = componentType;
       switch (this.addCompType) {
@@ -381,6 +394,7 @@ export default {
       }
       this.paramsVisible = true;
     },
+    // 添加变量到元素，e 表示回调收到的事件或响应
     addVarToElement(e) {
       //when the parameter tree is open and a parameter is clicked,
       //add the clicked parameter to the list of controls for the
@@ -433,6 +447,7 @@ export default {
           // add the selected element to the sampling var list
           // find the plot, append path to plot.vars
           console.log(e);
+          // 绘制
           for (const plot of this.dash.plots) {
             if (plot.name == this.currentPlot) {
               plot.vars.push({
@@ -448,6 +463,7 @@ export default {
         case "action":
           {
             // add an action to the current dash
+            // 标识符
             let id = uuidv4();
             console.log("action, key = " + e.key);
             if (Object.keys(odriveEnums).includes(e.key)){
@@ -482,7 +498,9 @@ export default {
           }
       }
     },
+    // 添加绘制
     addPlot() {
+      // 绘制标识符
       let plotId = uuidv4();
       this.dash.plots.push({
         name: plotId,

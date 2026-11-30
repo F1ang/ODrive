@@ -38,6 +38,7 @@ import sys
 
 # Change this if you already uploaded the current
 # version but need to release a hotfix
+# 补丁
 hotfix = 0
 
 #creating_package = "sdist" in sys.argv

@@ -3,17 +3,23 @@
 import { app, protocol, BrowserWindow, ipcMain } from 'electron'
 import { createProtocol } from 'vue-cli-plugin-electron-builder/lib'
 import installExtension, { VUEJS_DEVTOOLS } from 'electron-devtools-installer'
+// 是否开发环境
 const isDevelopment = process.env.NODE_ENV !== 'production'
 
+// spawnSync 表示启动同步，execSync 表示执行同步
 const { spawnSync, execSync } = require('child_process');
+// 启动
 const spawn = require('child_process').spawn;
+// 对象或文件的访问路径
 const path = require('path');
 
 // Keep a global reference of the window object, if you don't, the window will
 // be closed automatically when the JavaScript object is garbage collected.
+// 窗口
 let win;
 
 // var for python server
+// 服务端
 let server;
 
 // Scheme must be registered before the app is ready
@@ -22,11 +28,16 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 // function to get determine correct command for python
+// 获取Python命令
 function getPyCmd() {
   // call both 'python' and 'python3' to figure out the correct command
+  // 启动返回值
   let spawnRet = spawnSync('python', ['-V']);
+  // 操作是否成功
   let success = spawnRet.status != null;
+  // 输出字符串
   let outputString;
+  // 命令
   let cmd = '';
   if (success) {
     if (spawnRet.stdout.toString().length > 1) {
@@ -57,6 +68,7 @@ function getPyCmd() {
   return cmd;
 }
 
+// 创建窗口
 function createWindow() {
 
   // Create the browser window.
@@ -119,22 +131,28 @@ app.on('ready', async () => {
     // Install Vue Devtools
     try {
       await installExtension(VUEJS_DEVTOOLS)
+    // 捕获的异常
     } catch (e) {
       console.error('Vue Devtools failed to install:', e.toString())
     }
   }
   createWindow()
   // Figure out correct path and arguments to launch python server
+  // 脚本文件名
   let scriptFilename = path.join(app.getAppPath(), '../server', 'odrive_server.py');
+  // 参数
   const args = process.argv;
+  // 有效命令
   let effectiveCommand = [];
   effectiveCommand.push(scriptFilename);
   if (app.isPackaged === true) {
+    // 参数
     for (const arg of args.slice(1)) {
       effectiveCommand.push(arg);
     }
   }
   else {
+    // 参数
     for (const arg of args.slice(2)) {
       effectiveCommand.push(arg);
     }
@@ -142,22 +160,27 @@ app.on('ready', async () => {
   // launch python server on event from renderer process (gui) and pipe stdout/stderr to it
   ipcMain.on('start-server', () => {
     server = spawn(getPyCmd(), effectiveCommand);
+    // 数据
     server.stdout.on('data', function (data) {
       try {
         console.log(data.toString('utf8'));
+      // 错误
       } catch (error) {
         console.log(error);
       }
       try {
         win.webContents.send('server-stdout', String(data.toString('utf8')));
+      // 错误
       } catch (error) {
         console.log(error);
       }
     });
+    // 数据
     server.stderr.on('data', function (data) {
       console.log(data.toString('utf8'));
       try {
         win.webContents.send('server-stderr', String(data.toString('utf8')));
+      // 错误
       } catch (error) {
         console.log(error);
       }
@@ -171,6 +194,7 @@ app.on('ready', async () => {
 // Exit cleanly on request from parent process in development mode.
 if (isDevelopment) {
   if (process.platform === 'win32') {
+    // 数据
     process.on('message', (data) => {
       if (data === 'graceful-exit') {
         server.kill('SIGINT');

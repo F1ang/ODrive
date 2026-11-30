@@ -9,6 +9,7 @@ from odrive.enums import *
 from test_runner import *
 
 
+# Teensy代码模板
 teensy_code_template = """
 float position = 0; // between 0 and 1
 float velocity = 1; // [position per second]
@@ -47,10 +48,13 @@ class TestPwmInput():
     Note: this test is currently only written for ODrive 3.6 (or similar GPIO layout).
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # 目标ODrive设备
         for odrive in testrig.get_components(ODriveComponent):
             if odrive.yaml['board-version'].startswith('v3.'):
                 # Run a separate test for each PWM-capable GPIO. Use different min/max settings for each test.
+                # 测试用例
                 test_cases = [(1, -50, 200, odrive.gpio1),
                               (2, 20, 400, odrive.gpio2),
                               (3, -1000, 0, odrive.gpio3),
@@ -64,11 +68,18 @@ class TestPwmInput():
             else:
                 raise Exception(f"unknown board version {odrive.yaml['board-version']}")
 
+            # 测试用例
             for test_case in test_cases:
+                # teensy_gpio 为TeensyGPIO参数，tf 表示夹具
                 yield AnyTestCase(*[(odrive,) + tuple(test_case[:-1]) + (teensy_gpio,tf,) for teensy_gpio, tf in testrig.get_connected_components(test_case[-1], TeensyGpio)])
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，odrive_gpio_num 为ODriveGPIO编号
+    # min_val 表示最小数值，max_val 表示最大数值，teensy_gpio 为TeensyGPIO参数
+    # logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, odrive_gpio_num: int, min_val: float, max_val: float, teensy_gpio: Component, logger: Logger):
+        # 测试台上的Teensy辅助控制板
         teensy = teensy_gpio.parent
+        # 代码
         code = teensy_code_template.replace("{pwm_gpio}", str(teensy_gpio.num))
         teensy.compile_and_program(code)
 
@@ -76,6 +87,7 @@ class TestPwmInput():
         odrive.disable_mappings()
 
         setattr(odrive.handle.config, f'gpio{odrive_gpio_num}_mode', GPIO_MODE_PWM)
+        # PWM映射
         pwm_mapping = getattr(odrive.handle.config, f'gpio{odrive_gpio_num}_pwm_mapping')
         pwm_mapping.endpoint = odrive.handle.axis0.controller._input_pos_property
         pwm_mapping.min = min_val
@@ -83,13 +95,17 @@ class TestPwmInput():
         
         odrive.save_config_and_reboot()
         
+        # 数据
         data = record_log(lambda: [odrive.handle.axis0.controller.input_pos], duration=5.0)
         
+        # 全部比例
         full_scale = max_val - min_val
+        # slope 表示斜率，offset 表示偏移，fitted_curve 表示拟合曲线
         slope, offset, fitted_curve = fit_sawtooth(data, min_val, max_val)
         test_assert_eq(slope, full_scale / 1.0, accuracy=0.001)
         test_curve_fit(data, fitted_curve, max_mean_err = full_scale * 0.05, inlier_range = full_scale * 0.05, max_outliers = len(data[:,0]) * 0.01)
 
+# 测试
 tests = [TestPwmInput()]
 
 if __name__ == '__main__':

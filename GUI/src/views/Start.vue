@@ -22,23 +22,30 @@ export default {
   name: 'Home',
   components: {
   },
+  // 返回组件实例的初始状态
   data() {
     return {
+      // 显示服务端消息列表
       showServerMessages: false,
     }
   },
   computed: {
+    // 已连接
     connected() {
       return this.$store.state.serverConnected == true;
     },
+    // 未已连接
     notConnected() {
       return this.$store.state.serverConnected != true;
     },
+    // 服务端地址
     serverAddress() {
       return this.$store.state.odriveServerAddress;
     },
+    // 服务端消息列表
     serverMessages() {
       if (this.$store.state.serverOutput.length >= 10) {
+        // 长度
         let len = this.$store.state.serverOutput.length;
         return this.$store.state.serverOutput.slice(len-10,len);
       }
@@ -48,6 +55,7 @@ export default {
     }
   },
   methods: {
+    // 设置URL，e 表示回调收到的事件或响应
     setUrl(e) {
       console.log(e.target.value);
       this.$store.dispatch("setServerAddress", e.target.value);

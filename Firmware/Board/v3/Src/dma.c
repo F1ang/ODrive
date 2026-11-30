@@ -64,6 +64,7 @@
 /** 
   * Enable DMA controller clock
   */
+// 初始化DMA外设配置
 void MX_DMA_Init(void) 
 {
   /* DMA controller clock enable */

@@ -61,19 +61,19 @@
 
 /* USER CODE END Includes */
 
-extern ADC_HandleTypeDef hadc1;
-extern ADC_HandleTypeDef hadc2;
-extern ADC_HandleTypeDef hadc3;
+extern ADC_HandleTypeDef hadc1; // ADC1外设句柄
+extern ADC_HandleTypeDef hadc2; // ADC2外设句柄
+extern ADC_HandleTypeDef hadc3; // ADC3外设句柄
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 
-void MX_ADC1_Init(void);
-void MX_ADC2_Init(void);
-void MX_ADC3_Init(void);
+void MX_ADC1_Init(void); // 初始化ADC1外设配置
+void MX_ADC2_Init(void); // 初始化ADC2外设配置
+void MX_ADC3_Init(void); // 初始化ADC3外设配置
 
 /* USER CODE BEGIN Prototypes */
 

@@ -13,11 +13,15 @@
 export default {
   name: "wizardCalStatus",
   props: {
+    // 数据
     data: Object,
+    // 校准状态
     calStatus: Boolean,
   },
   computed: {
+    // 消息
     message() {
+      // 返回给界面的消息
       let retmsg = "";
       if (this.calStatus == true) {
         retmsg = this.data.success;

@@ -51,14 +51,19 @@
 
 /* start address for the initialization values of the .data section. 
 defined in linker script */
+@ 已初始化数据在闪存中的加载地址
 .word  _sidata
 /* start address for the .data section. defined in linker script */  
+@ 已初始化数据在RAM中的起始地址
 .word  _sdata
 /* end address for the .data section. defined in linker script */
+@ 已初始化数据在RAM中的结束地址
 .word  _edata
 /* start address for the .bss section. defined in linker script */
+@ 零初始化数据段的起始地址
 .word  _sbss
 /* end address for the .bss section. defined in linker script */
+@ 零初始化数据段的结束地址
 .word  _ebss
 /* stack used for SystemInit_ExtMemCtl; always internal RAM used */
 
@@ -73,6 +78,7 @@ defined in linker script */
 
     .section  .text.Reset_Handler
   .weak  Reset_Handler
+  @ 初始化栈与静态数据后转入运行时启动流程
   .type  Reset_Handler, %function
 Reset_Handler:  
   ldr   sp, =_estack     /* set stack pointer */
@@ -81,6 +87,7 @@ Reset_Handler:
   movs  r1, #0
   b  LoopCopyDataInit
 
+@ 将一个数据字从闪存复制到RAM中的已初始化数据段
 CopyDataInit:
   ldr  r3, =_sidata
   ldr  r3, [r3, r1]
@@ -96,6 +103,7 @@ LoopCopyDataInit:
   ldr  r2, =_sbss
   b  LoopFillZerobss
 /* Zero fill the bss segment. */  
+@ 将零写入BSS段的一个数据字
 FillZerobss:
   movs  r3, #0
   str  r3, [r2], #4
@@ -124,6 +132,7 @@ LoopFillZerobss:
  * @retval None       
 */
     .section  .text.Default_Handler,"ax",%progbits
+@ 保留异常现场并停在原地，供调试器检查
 Default_Handler:
 Infinite_Loop:
   b  Infinite_Loop
@@ -141,6 +150,7 @@ Infinite_Loop:
     
 
 	
+@ Cortex-M4中断向量表，首项是初始栈顶，随后是复位和各中断入口
 g_pfnVectors:
   .word  _estack
   .word  Reset_Handler

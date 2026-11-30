@@ -57,12 +57,12 @@
 
 /* USER CODE END 0 */
 
-SPI_HandleTypeDef hspi3;
-DMA_HandleTypeDef hdma_spi3_tx;
-DMA_HandleTypeDef hdma_spi3_rx;
+SPI_HandleTypeDef hspi3;  // SPI3外设句柄
+DMA_HandleTypeDef hdma_spi3_tx;  // DMA句柄SPI3发送
+DMA_HandleTypeDef hdma_spi3_rx;  // DMA句柄SPI3接收
 
 /* SPI3 init function */
-void MX_SPI3_Init(void)
+void MX_SPI3_Init(void)  // 初始化SPI3外设配置
 {
 
   hspi3.Instance = SPI3;
@@ -84,10 +84,10 @@ void MX_SPI3_Init(void)
 
 }
 
-void HAL_SPI_MspInit(SPI_HandleTypeDef* spiHandle)
+void HAL_SPI_MspInit(SPI_HandleTypeDef* spiHandle)  // 配置SPI外设所需的底层硬件资源，spiHandle 为SPI句柄
 {
 
-  GPIO_InitTypeDef GPIO_InitStruct;
+  GPIO_InitTypeDef GPIO_InitStruct;  // GPIO的引脚、模式及上下拉配置
   if(spiHandle->Instance==SPI3)
   {
   /* USER CODE BEGIN SPI3_MspInit 0 */
@@ -171,7 +171,7 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef* spiHandle)
   }
 }
 
-void HAL_SPI_MspDeInit(SPI_HandleTypeDef* spiHandle)
+void HAL_SPI_MspDeInit(SPI_HandleTypeDef* spiHandle)  // 释放SPI外设所需的底层硬件资源，spiHandle 为SPI句柄
 {
 
   if(spiHandle->Instance==SPI3)

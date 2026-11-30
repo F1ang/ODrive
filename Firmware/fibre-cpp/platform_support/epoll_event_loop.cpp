@@ -14,6 +14,7 @@ DEFINE_LOG_TOPIC(EVENT_LOOP);
 USE_LOG_TOPIC(EVENT_LOOP);
 
 
+// 启动epoll事件循环，on_started 表示已启动时的回调
 bool EpollEventLoop::start(Callback<void> on_started) {
     if (epoll_fd_ >= 0) {
         FIBRE_LOG(E) << "already started";
@@ -26,10 +27,11 @@ bool EpollEventLoop::start(Callback<void> on_started) {
         return false;
     }
 
-    bool ok = true;
+    bool ok = true; // 成功
 
     post_fd_ = eventfd(0, 0);
 
+    // post文件描述符成功
     bool post_fd_ok = (post_fd_ >= 0)
             && register_event(post_fd_, EPOLLIN, MEMBER_CB(this, run_callbacks))
             && post(on_started);
@@ -60,8 +62,9 @@ bool EpollEventLoop::start(Callback<void> on_started) {
         }
 
         // Handle events
+        // 当前迭代的索引
         for (int i = 0; i < n_triggered_events_; ++i) {
-            EventContext* ctx = (EventContext*)triggered_events_[i].data.ptr;
+            EventContext* ctx = (EventContext*)triggered_events_[i].data.ptr; // 调用方传递的上下文
             if (ctx) {
                 try { // TODO: not sure if using "try" without throwing exceptions will do unwanted things with the stack
                     ctx->callback.invoke(triggered_events_[i].events);
@@ -94,6 +97,7 @@ bool EpollEventLoop::start(Callback<void> on_started) {
     return ok;
 }
 
+// 将回调投递到事件循环的函数，callback 表示回调函数
 bool EpollEventLoop::post(Callback<void> callback) {
     if (epoll_fd_ < 0) {
         FIBRE_LOG(E) << "not started";
@@ -101,11 +105,11 @@ bool EpollEventLoop::post(Callback<void> callback) {
     }
 
     {
-        std::unique_lock<std::mutex> lock(pending_callbacks_mutex_);
+        std::unique_lock<std::mutex> lock(pending_callbacks_mutex_); // 锁
         pending_callbacks_.push_back(callback);
     }
 
-    const uint64_t val = 1;
+    const uint64_t val = 1; // 数值
     if (write(post_fd_, &val, sizeof(val)) != sizeof(val)) {
         FIBRE_LOG(E) << "write() failed" << sys_err();
         return false;
@@ -113,6 +117,7 @@ bool EpollEventLoop::post(Callback<void> callback) {
     return true;
 }
 
+// 注册事件，event_fd 表示事件文件描述符，events 表示事件，callback 表示回调函数
 bool EpollEventLoop::register_event(int event_fd, uint32_t events, Callback<void, uint32_t> callback) {
     if (epoll_fd_ < 0) {
         FIBRE_LOG(E) << "not initialized";
@@ -124,7 +129,8 @@ bool EpollEventLoop::register_event(int event_fd, uint32_t events, Callback<void
         return false;
     }
 
-    EventContext* ctx = new EventContext{callback};
+    EventContext* ctx = new EventContext{callback}; // 调用方传递的上下文
+    // 提交给epoll的事件描述
     struct epoll_event ev = {
         .events = events,
         .data = { .ptr = ctx }
@@ -142,27 +148,29 @@ bool EpollEventLoop::register_event(int event_fd, uint32_t events, Callback<void
     return true;
 }
 
+// 注销事件，event_fd 表示事件文件描述符
 bool EpollEventLoop::deregister_event(int event_fd) {
     if (epoll_fd_ < 0) {
         FIBRE_LOG(E) << "not running";
         return false;
     }
 
-    int result = true;
+    int result = true; // 操作结果
 
     if (epoll_ctl(epoll_fd_, EPOLL_CTL_DEL, event_fd, nullptr) != 0) {
         FIBRE_LOG(E) << "epoll_ctl() failed: " << sys_err();
         result = false;
     }
 
-    EventContext* callback = context_map_[event_fd];
+    EventContext* callback = context_map_[event_fd]; // 回调函数
 
-    auto it = context_map_.find(event_fd);
+    auto it = context_map_.find(event_fd); // 迭代器
     if (it == context_map_.end()) {
         FIBRE_LOG(E) << "event context not found";
         return false;
     }
 
+    // 当前迭代的索引
     for (int i = 0; i < n_triggered_events_; ++i) {
         if ((EventContext*)(triggered_events_[i].data.ptr) == it->second) {
             triggered_events_[i].data.ptr = nullptr;
@@ -174,30 +182,34 @@ bool EpollEventLoop::deregister_event(int event_fd) {
     return result;
 }
 
+// 调用延后，delay 表示延时，callback 表示回调函数
 struct EventLoopTimer* EpollEventLoop::call_later(float delay, Callback<void> callback) {
     FIBRE_LOG(E) << "not implemented"; // TODO: implement
     return nullptr;
 }
 
+// 取消定时器，timer 表示定时器
 bool EpollEventLoop::cancel_timer(EventLoopTimer* timer) {
     FIBRE_LOG(E) << "not implemented"; // TODO: implement
     return false;
 }
 
+// 运行回调列表
 void EpollEventLoop::run_callbacks(uint32_t) {
     // TODO: warn if read fails
-    uint64_t val;
+    uint64_t val; // 数值
     if (read(post_fd_, &val, sizeof(val)) != sizeof(val)) {
         FIBRE_LOG(E) << "failed to read from post file descriptor";
     }
 
-    std::vector<Callback<void>> pending_callbacks;
+    std::vector<Callback<void>> pending_callbacks; // 待处理回调列表
 
     {
-        std::unique_lock<std::mutex> lock(pending_callbacks_mutex_);
+        std::unique_lock<std::mutex> lock(pending_callbacks_mutex_); // 锁
         std::swap(pending_callbacks, pending_callbacks_);
     }
 
+    // 回调
     for (auto& cb: pending_callbacks) {
         cb.invoke();
     }

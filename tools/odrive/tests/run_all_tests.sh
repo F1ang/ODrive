@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# 测试
 declare -a tests=('analog_input_test.py'
                   'calibration_test.py'
                   'can_test.py'
@@ -14,13 +15,17 @@ declare -a tests=('analog_input_test.py'
                   'step_dir_test.py'
                   'uart_ascii_test.py'
                   )
+# 摘要
 summary=""
 
+# 测试
 for test in "${tests[@]}"; do
     (ipython3 "$test" || true) | tee /tmp/odrivetest.log
     if grep "All tests passed!" /tmp/odrivetest.log; then
+        # 摘要
         summary="$summary - $test: passed"$'\n'
     else
+        # 摘要
         summary="$summary - $test: failed"$'\n'
     fi
 

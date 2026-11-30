@@ -1,10 +1,14 @@
 
 -- Utility functions -----------------------------------------------------------
 
+-- 执行命令并返回退出状态与输出，command 表示命令
 function run_now(command)
+    -- 句柄
     local handle
     handle = io.popen(command)
+    -- 输出
     local output = handle:read("*a")
+    -- 返回码
     local rc = {handle:close()}
     return rc[1], output
 end
@@ -13,7 +17,9 @@ end
 -- to open the Microsoft Store which will not work and hang tup instead. The
 -- command "python --version" does not open the Microsoft Store.
 -- On some systems this may return a python2 command if Python3 is not installed.
+-- 查找python3
 function find_python3()
+    -- success 表示操作是否成功，python_version 为python版本
     success, python_version = run_now("python --version 2>&1")
     if success and string.match(python_version, "Python 3") then return "python -B" end
     success, python_version = run_now("python3 --version 2>&1")
@@ -21,25 +27,31 @@ function find_python3()
     error("Python 3 not found.")
 end
 
+-- 添加包，pkg 表示包
 function add_pkg(pkg)
     if pkg.is_included == true then
         return
     end
     pkg.is_included = true
+    -- 文件
     for _, file in pairs(pkg.code_files or {}) do
         code_files += (pkg.root or '.')..'/'..file
     end
+    -- 方向
     for _, dir in pairs(pkg.include_dirs or {}) do
         CFLAGS += '-I'..(pkg.root or '.')..'/'..dir
     end
     tup.append_table(CFLAGS, pkg.cflags or {})
     tup.append_table(LDFLAGS, pkg.ldflags or {})
+    -- 包
     for _, pkg in pairs(pkg.include or {}) do
         add_pkg(pkg)
     end
 end
 
+-- 编译，src_file 表示来源文件，obj_file 表示对象文件
 function compile(src_file, obj_file)
+    -- 本次构建选用的编译器
     compiler = (tup.ext(src_file) == 'c') and CC or CXX
     tup.frule{
         inputs={src_file},
@@ -52,14 +64,20 @@ end
 -- Packages --------------------------------------------------------------------
 
 tup.include('fibre-cpp/package.lua')
+-- Fibre包
 fibre_pkg = get_fibre_package({
+    -- 启用服务端
     enable_server=true,
+    -- 启用客户端
     enable_client=false,
+    -- allow堆
     allow_heap=false,
     max_log_verbosity=0,
+    -- 软件包配置
     pkgconf=false,
 })
 
+-- ODrive固件包
 odrive_firmware_pkg = {
     root = '.',
     include_dirs = {
@@ -104,6 +122,7 @@ odrive_firmware_pkg = {
     }
 }
 
+-- STM32f4xxHAL包
 stm32f4xx_hal_pkg = {
     root = 'ThirdParty/STM32F4xx_HAL_Driver',
     include_dirs = {
@@ -138,6 +157,7 @@ stm32f4xx_hal_pkg = {
     cflags = {'-DARM_MATH_CM4', '-mcpu=cortex-m4', '-mfpu=fpv4-sp-d16', '-DFPU_FPV4'}
 }
 
+-- STM32f7xxHAL包
 stm32f7xx_hal_pkg = {
     root = 'Private/ThirdParty/STM32F7xx_HAL_Driver',
     include_dirs = {
@@ -175,6 +195,7 @@ stm32f7xx_hal_pkg = {
     cflags = {'-DARM_MATH_CM7', '-mcpu=cortex-m7', '-mfpu=fpv5-sp-d16'}
 }
 
+-- FreeRTOS包
 freertos_pkg = {
     root = 'ThirdParty/FreeRTOS',
     include_dirs = {
@@ -194,6 +215,7 @@ freertos_pkg = {
     }
 }
 
+-- cmsis包
 cmsis_pkg = {
     root = 'ThirdParty/CMSIS',
     include_dirs = {
@@ -204,6 +226,7 @@ cmsis_pkg = {
     ldflags = {'-LThirdParty/CMSIS/Lib/GCC'},
 }
 
+-- STM32USB设备库包
 stm32_usb_device_library_pkg = {
     root = 'ThirdParty/STM32_USB_Device_Library',
     include_dirs = {
@@ -218,6 +241,7 @@ stm32_usb_device_library_pkg = {
     }
 }
 
+-- crypto包
 crypto_pkg = {
     root = 'Private',
     include_dirs = {
@@ -230,6 +254,7 @@ crypto_pkg = {
     }
 }
 
+-- 电路板v3
 board_v3 = {
     root = 'Board/v3',
     root_interface = 'ODrive3',
@@ -269,6 +294,7 @@ board_v3 = {
     }
 }
 
+-- 电路板v4
 board_v4 = {
     root = 'Private/v4',
     root_interface = 'ODrive4',
@@ -311,6 +337,7 @@ board_v4 = {
     }
 }
 
+-- 板型
 boards = {
     ["v3.1"] = {include={board_v3}, cflags={"-DHW_VERSION_MINOR=1 -DHW_VERSION_VOLTAGE=24"}},
     ["v3.2"] = {include={board_v3}, cflags={"-DHW_VERSION_MINOR=2 -DHW_VERSION_VOLTAGE=24"}},
@@ -328,6 +355,7 @@ boards = {
 
 -- Toolchain setup -------------------------------------------------------------
 
+-- 取自 tup.getconfig('ARM_COMPILER_PATH')
 CCPATH = tup.getconfig('ARM_COMPILER_PATH')
 if CCPATH == "" then
     CCPATH=''
@@ -335,8 +363,11 @@ else
     CCPATH = CCPATH..'/'
 end
 
+-- C编译器命令
 CC=CCPATH..'arm-none-eabi-gcc -std=c99'
+-- C++编译器命令
 CXX=CCPATH..'arm-none-eabi-g++ -std=c++17 -Wno-register'
+-- 链接器
 LINKER=CCPATH..'arm-none-eabi-g++'
 
 -- C-specific flags
@@ -362,12 +393,14 @@ LDFLAGS += '-Wl,--undefined=uxTopUsedPriority'
 -- Handle Configuration Options ------------------------------------------------
 
 -- Switch between board versions
+-- 构建所针对的板卡版本
 boardversion = tup.getconfig("BOARD_VERSION")
 if boardversion == "" then
     error("board version not specified - take a look at tup.config.default")
 elseif boards[boardversion] == nil then
     error("unknown board version "..boardversion)
 end
+-- 电路板
 board = boards[boardversion]
 
 -- --not 
@@ -404,6 +437,7 @@ end
 
 -- Generate Tup Rules ----------------------------------------------------------
 
+-- python命令
 python_command = find_python3()
 print('Using python command "'..python_command..'"')
 
@@ -419,6 +453,7 @@ print('Using python command "'..python_command..'"')
 -- }
 
 -- Autogen files from YAML interface definitions
+-- 根接口
 root_interface = board.include[1].root_interface
 tup.frule{inputs={'fibre-cpp/interfaces_template.j2', extra_inputs='odrive-interface.yaml'}, command=python_command..' interface_generator_stub.py --definitions odrive-interface.yaml --template %f --output %o', outputs='autogen/interfaces.hpp'}
 tup.frule{inputs={'fibre-cpp/function_stubs_template.j2', extra_inputs='odrive-interface.yaml'}, command=python_command..' interface_generator_stub.py --definitions odrive-interface.yaml --template %f --output %o', outputs='autogen/function_stubs.hpp'}
@@ -434,6 +469,7 @@ add_pkg(fibre_pkg)
 add_pkg(odrive_firmware_pkg)
 
 
+-- 来源文件
 for _, src_file in pairs(code_files) do
     obj_file = "build/obj/"..src_file:gsub("/","_"):gsub("%.","")..".o"
     object_files += obj_file

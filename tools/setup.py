@@ -35,14 +35,19 @@ to publish packages with the name odrive.
 """
 
 # Set to true to make the current release
+# 是否释放
 is_release = True
 
 # Set to true to make an official post-release, rather than dev of new version
+# 是否post释放
 is_post_release = False
+# post相对编号
 post_rel_num = 0
 
 # To test higher numbered releases, bump to the next rev
+# 设备编号
 devnum = 0
+# 增加反向
 bump_rev = not is_post_release and not is_release
 
 # TODO: add additional y/n prompt to prevent from erroneous upload
@@ -53,12 +58,15 @@ import sys
 
 if sys.version_info < (3, 3):
   import exceptions
+  # 权限错误
   PermissionError = exceptions.OSError
 
+# 创建中软件包
 creating_package = "sdist" in sys.argv
 
 # Load version from Git tag
 import odrive.version
+# 版本
 version = odrive.version.get_version_str(
     git_only=creating_package,
     is_post_release=is_post_release,
@@ -73,7 +81,9 @@ if creating_package:
   elif (devnum > 0):
     version += str(devnum)
 
+  # 版本文件路径
   version_file_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'odrive', 'version.txt')
+  # 版本文件
   with open(version_file_path, mode='w') as version_file:
     version_file.write(version)
 

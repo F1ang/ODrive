@@ -41,12 +41,12 @@
 
 // refer to page 75 of datasheet:
 // http://www.st.com/content/ccc/resource/technical/document/reference_manual/3d/6d/5a/66/b4/99/40/d4/DM00031020.pdf/files/DM00031020.pdf/jcr:content/translations/en.DM00031020.pdf
-#define FLASH_SECTOR_A FLASH_SECTOR_10
-#define FLASH_SECTOR_A_BASE (const volatile uint8_t*)0x80C0000UL
-#define FLASH_SECTOR_A_SIZE 0x20000UL
-#define FLASH_SECTOR_B FLASH_SECTOR_11
-#define FLASH_SECTOR_B_BASE (const volatile uint8_t*)0x80E0000UL
-#define FLASH_SECTOR_B_SIZE 0x20000UL
+#define FLASH_SECTOR_A FLASH_SECTOR_10  // 闪存扇区A
+#define FLASH_SECTOR_A_BASE (const volatile uint8_t*)0x80C0000UL  // 闪存扇区A基准
+#define FLASH_SECTOR_A_SIZE 0x20000UL  // 闪存扇区A大小
+#define FLASH_SECTOR_B FLASH_SECTOR_11  // 闪存扇区B
+#define FLASH_SECTOR_B_BASE (const volatile uint8_t*)0x80E0000UL  // 闪存扇区B基准
+#define FLASH_SECTOR_B_SIZE 0x20000UL  // 闪存扇区B大小
 
 #elif defined(STM32F722xx)
 
@@ -55,32 +55,37 @@
 
 // refer to page 68 of datasheet:
 // https://www.st.com/resource/en/reference_manual/dm00305990-stm32f72xxx-and-stm32f73xxx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf
-#define FLASH_SECTOR_A FLASH_SECTOR_1
-#define FLASH_SECTOR_A_BASE (const volatile uint8_t*)0x8004000UL
-#define FLASH_SECTOR_A_SIZE 0x4000UL
-#define FLASH_SECTOR_B FLASH_SECTOR_2
-#define FLASH_SECTOR_B_BASE (const volatile uint8_t*)0x8008000UL
-#define FLASH_SECTOR_B_SIZE 0x4000UL
+#define FLASH_SECTOR_A FLASH_SECTOR_1  // 闪存扇区A
+#define FLASH_SECTOR_A_BASE (const volatile uint8_t*)0x8004000UL  // 闪存扇区A基准
+#define FLASH_SECTOR_A_SIZE 0x4000UL  // 闪存扇区A大小
+#define FLASH_SECTOR_B FLASH_SECTOR_2  // 闪存扇区B
+#define FLASH_SECTOR_B_BASE (const volatile uint8_t*)0x8008000UL  // 闪存扇区B基准
+#define FLASH_SECTOR_B_SIZE 0x4000UL  // 闪存扇区B大小
 
 #else
 #error "unknown flash sector size"
 #endif
 
 typedef enum {
-    VALID = 0,
-    INVALID = 1,
-    ERASED = 3
+    VALID = 0, // 有效
+    INVALID = 1, // 无效
+    ERASED = 3 // 已擦除
 } field_state_t;
 
 typedef struct {
+    // 索引
     size_t index;               //!< next field to be written to (can be equal to n_data)
+    // 扇区标识符
     const uint32_t sector_id;   //!< HAL ID of this sector
+    // n数据
     const size_t n_data;        //!< number of 64-bit fields in this sector
+    // n保留
     const size_t n_reserved;    //!< number of 64-bit fields in this sector that are reserved for the allocation table
-    const volatile uint8_t* const alloc_table;
-    const volatile uint64_t* const data;
+    const volatile uint8_t* const alloc_table; // 分配表
+    const volatile uint64_t* const data; // 数据
 } sector_t;
 
+// 扇区列表
 sector_t sectors[] = { {
     .sector_id = FLASH_SECTOR_A,
     .n_data = FLASH_SECTOR_A_SIZE >> 3,
@@ -95,10 +100,11 @@ sector_t sectors[] = { {
     .data = (uint64_t *)FLASH_SECTOR_B_BASE
 }};
 
-uint8_t read_sector_; // 0 or 1 to indicate which sector to read from and which to write to
-size_t n_staging_area_; // number of 64-bit values that were reserved using NVM_start_write
-size_t n_valid_; // number of 64-bit fields that can be read
+uint8_t read_sector_; // 读取指定的闪存扇区 | 0 or 1 to indicate which sector to read from and which to write to
+size_t n_staging_area_; // n暂存区域 | number of 64-bit values that were reserved using NVM_start_write
+size_t n_valid_; // n有效 | number of 64-bit fields that can be read
 
+// 编程或擦除操作需要检查的闪存错误标志
 static const uint32_t FLASH_ERR_FLAGS =
 #if defined(FLASH_FLAG_EOP)
         FLASH_FLAG_EOP |
@@ -120,6 +126,7 @@ static const uint32_t FLASH_ERR_FLAGS =
 #endif
         0;
 
+// HAL闪存清除错误
 static void HAL_FLASH_ClearError() {
     __HAL_FLASH_CLEAR_FLAG(FLASH_ERR_FLAGS);
 }
@@ -128,7 +135,9 @@ static void HAL_FLASH_ClearError() {
 // @brief Erases a flash sector. This sets all bits in the sector to 1.
 // The sector's current index is reset to the minimum value (n_reserved).
 // @returns 0 on success or a non-zero error code otherwise
+// 擦除，sector 表示扇区
 int erase(sector_t *sector) {
+    // 擦除struct
     FLASH_EraseInitTypeDef erase_struct = {
         .TypeErase = FLASH_TYPEERASE_SECTORS,
 #if defined(FLASH_OPTCR_nDBANK)
@@ -140,7 +149,7 @@ int erase(sector_t *sector) {
     };
     HAL_FLASH_Unlock();
     HAL_FLASH_ClearError();
-    uint32_t sector_error;
+    uint32_t sector_error; // 扇区错误
     if (HAL_FLASHEx_Erase(&erase_struct, &sector_error) != HAL_OK)
         goto fail;
     sector->index = sector->n_reserved;
@@ -158,6 +167,7 @@ fail:
 // The write operation goes in the direction of increasing indices.
 // @param state: 11: erased, 10: writing, 00: valid data
 // @returns 0 on success or a non-zero error code otherwise
+// 设置分配状态，sector 表示扇区，index 表示索引，count 表示计数，state 表示状态
 int set_allocation_state(sector_t *sector, size_t index, size_t count, field_state_t state) {
     if (index < sector->n_reserved)
         return -1;
@@ -165,10 +175,10 @@ int set_allocation_state(sector_t *sector, size_t index, size_t count, field_sta
         return -1;
 
     // expand state to state for 4 values
-    const uint8_t states = (state << 0) | (state << 2) | (state << 4) | (state << 6);
+    const uint8_t states = (state << 0) | (state << 2) | (state << 4) | (state << 6); // 各状态
     
     // handle unaligned start
-    uint8_t mask = ~(0xff << ((index & 0x3) << 1));
+    uint8_t mask = ~(0xff << ((index & 0x3) << 1)); // 位掩码或筛选掩码
     count += index & 0x3;
     index -= index & 0x3;
 
@@ -205,11 +215,12 @@ fail:
 //               Set to ref_state if all encountered states are equal to ref_state.
 // @returns The smallest index that points to a field with ref_state.
 //          This value is at least sector->n_reserved and at most max_index.
+// 扫描分配表，sector 表示扇区，max_index 表示最大索引，ref_state 表示参考状态，state 表示状态
 size_t scan_allocation_table(sector_t *sector, size_t max_index, field_state_t ref_state, field_state_t *state) {
-    const uint8_t ref_states = (ref_state << 0) | (ref_state << 2) | (ref_state << 4) | (ref_state << 6);
-    size_t index = (((max_index + 3) >> 2) << 2); // start at the max index but round up to a multiple of 4
-    size_t ignore = index - max_index;
-    uint8_t states = ref_states;
+    const uint8_t ref_states = (ref_state << 0) | (ref_state << 2) | (ref_state << 4) | (ref_state << 6); // 参考各状态
+    size_t index = (((max_index + 3) >> 2) << 2); // 索引 | start at the max index but round up to a multiple of 4
+    size_t ignore = index - max_index; // 忽略
+    uint8_t states = ref_states; // 各状态
 
     //printf("scan from %08x to %08x for %02x\r\n", index, sector->n_reserved, ref_states); osDelay(5);
 
@@ -217,7 +228,7 @@ size_t scan_allocation_table(sector_t *sector, size_t max_index, field_state_t r
     for (; index >= (sector->n_reserved + 4); index -= 4) {
         states = sector->alloc_table[(index - 1) >> 2];
         if (ignore) { // ignore the upper 1, 2 or 3 states if max_index was unaligned
-            uint8_t ignore_mask = ~(0xff >> (ignore << 1));
+            uint8_t ignore_mask = ~(0xff >> (ignore << 1)); // 忽略掩码
             states = (states & ~ignore_mask) | (ref_states & ignore_mask);
             ignore = 0;
         }
@@ -239,8 +250,9 @@ size_t scan_allocation_table(sector_t *sector, size_t max_index, field_state_t r
 // If this function fails subsequent calls to NVM functions (other than NVM_init or NVM_erase)
 // cause undefined behavior.
 // @returns 0 on success or a non-zero error code otherwise
+// 非易失存储初始化
 int NVM_init(void) {
-    field_state_t sector0_state, sector1_state;
+    field_state_t sector0_state, sector1_state; // sector0_state 表示扇区0状态，sector1_state 表示扇区1状态
     sectors[0].index = scan_allocation_table(&sectors[0], sectors[0].n_data,
                 ERASED, &sector0_state);
     sectors[1].index = scan_allocation_table(&sectors[1], sectors[1].n_data,
@@ -255,15 +267,16 @@ int NVM_init(void) {
         read_sector_ = 1;
     
     // count the number of valid fields
-    sector_t *read_sector = &sectors[read_sector_];
-    uint8_t first_nonvalid_state;
+    sector_t *read_sector = &sectors[read_sector_]; // 读取指定的闪存扇区
+    uint8_t first_nonvalid_state; // 首个nonvalid状态
+    // 最小有效索引
     size_t min_valid_index = scan_allocation_table(read_sector, read_sector->index,
         VALID, &first_nonvalid_state);
     n_valid_ = read_sector->index - min_valid_index;
     
     n_staging_area_ = 0;
 
-    int status = 0;
+    int status = 0; // 状态
     /*// bring non-valid sectors into a known state
     this is not absolutely required
     if (sector0_state != VALID)
@@ -281,12 +294,13 @@ int NVM_init(void) {
 // Caution: this function may take a long time (like 1 second)
 //
 // @returns 0 on success or a non-zero error code otherwise
+// 非易失存储擦除
 int NVM_erase(void) {
     read_sector_ = 0;
     sectors[0].index = sectors[0].n_reserved;
     sectors[1].index = sectors[1].n_reserved;
 
-    int state = 0;
+    int state = 0; // 状态
     state |= erase(&sectors[0]);
     state |= erase(&sectors[1]);
     return state;
@@ -294,14 +308,16 @@ int NVM_erase(void) {
 
 // @brief Returns the maximum number of bytes that can be read using NVM_read.
 // This holds until NVM_commit is called.
+// 非易失存储获取最大读取长度
 size_t NVM_get_max_read_length(void) {
     return n_valid_ << 3;
 }
 
 // @brief Returns the maximum length (in bytes) that can passed to NVM_start_write.
 // This holds until NVM_commit is called.
+// 非易失存储获取最大写入长度
 size_t NVM_get_max_write_length(void) {
-    sector_t *target = &sectors[1 - read_sector_];
+    sector_t *target = &sectors[1 - read_sector_]; // 目标
     return (target->n_data - target->n_reserved) << 3;
 }
 
@@ -311,11 +327,12 @@ size_t NVM_get_max_write_length(void) {
 // @param data: buffer to write to
 // @param length: length in bytes (if (offset + length) is out of range, the function fails)
 // @returns 0 on success or a non-zero error code otherwise
+// 非易失存储读取，offset 表示偏移，data 表示数据，length 表示长度
 int NVM_read(size_t offset, uint8_t *data, size_t length) {
     if (offset + length > (n_valid_ << 3))
         return -1;
-    sector_t *read_sector = &sectors[read_sector_];
-    const uint8_t *src_ptr = ((const uint8_t *)&read_sector->data[read_sector->index - n_valid_]) + offset;
+    sector_t *read_sector = &sectors[read_sector_]; // 读取指定的闪存扇区
+    const uint8_t *src_ptr = ((const uint8_t *)&read_sector->data[read_sector->index - n_valid_]) + offset; // 来源指针
     memcpy(data, src_ptr, length);
     return 0;
 }
@@ -326,9 +343,10 @@ int NVM_read(size_t offset, uint8_t *data, size_t length) {
 // The length must be at most equal to the size indicated by NVM_get_max_write_length().
 //
 // @param length: Length of the staging block that should be created
+// 非易失存储启动写入，length 表示长度
 int NVM_start_write(size_t length) {
-    int status = 0;
-    sector_t *target = &sectors[1 - read_sector_];
+    int status = 0; // 状态
+    sector_t *target = &sectors[1 - read_sector_]; // 目标
 
     length = (length + 7) >> 3; // round to multiple of 64 bit
     if (length > target->n_data - target->n_reserved)
@@ -358,10 +376,11 @@ int NVM_start_write(size_t length) {
 // @param offset: The offset in bytes, 0 being the beginning of the staging block.
 // @param data: Pointer to the data that should be written
 // @param length: Data length in bytes
+// 非易失存储写入，offset 表示偏移，data 表示数据，length 表示长度
 int NVM_write(size_t offset, uint8_t *data, size_t length) {
     if (offset + length > (n_staging_area_ << 3))
         return -1;
-    sector_t *target = &sectors[1 - read_sector_];
+    sector_t *target = &sectors[1 - read_sector_]; // 目标
 
     HAL_FLASH_Unlock();
     HAL_FLASH_ClearError();
@@ -392,12 +411,13 @@ fail:
 }
 
 // @brief Commits the new data to NVM atomically.
+// 非易失存储提交
 int NVM_commit(void) {
-    sector_t *read_sector = &sectors[read_sector_];
-    sector_t *write_sector = &sectors[1 - read_sector_];
+    sector_t *read_sector = &sectors[read_sector_]; // 读取指定的闪存扇区
+    sector_t *write_sector = &sectors[1 - read_sector_]; // 写入扇区
 
     // mark the newly-written fields as valid
-    int status = set_allocation_state(write_sector, write_sector->index, n_staging_area_, VALID);
+    int status = set_allocation_state(write_sector, write_sector->index, n_staging_area_, VALID); // 状态
     if (status)
         return status;
 
@@ -448,11 +468,12 @@ int NVM_commit(void) {
     write 0xcb, ..., 0xf0 to NVM
     new data committed to NVM
 */
+// 非易失存储示例
 void NVM_demo(void) {
-    const size_t len = 38;
-    uint8_t data[len];
-    int progress = 0;
-    uint8_t seed = 0;
+    const size_t len = 38; // 长度
+    uint8_t data[len]; // 数据
+    int progress = 0; // 进度
+    uint8_t seed = 0; // 初值
 
     osDelay(100);
     printf("=== NVM TEST ===\r\n"); osDelay(5);
@@ -461,12 +482,13 @@ void NVM_demo(void) {
         goto fail;
     
     // load bytes from NVM and print them
-    size_t available = NVM_get_max_read_length();
+    size_t available = NVM_get_max_read_length(); // 可用
     if (available) {
         printf("NVM contains %d valid bytes:\r\n", available); osDelay(5);
-        uint8_t buf[available];
+        uint8_t buf[available]; // 缓冲区
         if (progress++, NVM_read(0, buf, available) != 0)
             goto fail;
+        // 位置
         for (size_t pos = 0; pos < available; ++pos) {
             seed += buf[pos];
             printf(" %02x", buf[pos]);
@@ -480,6 +502,7 @@ void NVM_demo(void) {
 
     // store new bytes in NVM (data based on seed)
     printf("write 0x%02x, ..., 0x%02x to NVM\r\n", seed, seed + len - 1); osDelay(5);
+    // 当前迭代的索引
     for (size_t i = 0; i < len; i++)
         data[i] = seed++;
     if (progress++, NVM_start_write(len) != 0)

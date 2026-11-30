@@ -1,14 +1,14 @@
 
-ADC_HandleTypeDef hadc1;
-ADC_HandleTypeDef hadc2;
-ADC_HandleTypeDef hadc3;
-DMA_HandleTypeDef hdma_adc1;
+ADC_HandleTypeDef hadc1;  // ADC1外设句柄
+ADC_HandleTypeDef hadc2;  // ADC2外设句柄
+ADC_HandleTypeDef hadc3;  // ADC3外设句柄
+DMA_HandleTypeDef hdma_adc1;  // DMA句柄ADC1
 
 /* ADC1 init function */
-void MX_ADC1_Init(void)
+void MX_ADC1_Init(void)  // 初始化ADC1外设配置
 {
-  ADC_ChannelConfTypeDef sConfig;
-  ADC_InjectionConfTypeDef sConfigInjected;
+  ADC_ChannelConfTypeDef sConfig;  // s配置
+  ADC_InjectionConfTypeDef sConfigInjected;  // ADC注入通道配置
 
     /**Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion) 
     */
@@ -57,10 +57,10 @@ void MX_ADC1_Init(void)
 
 }
 /* ADC2 init function */
-void MX_ADC2_Init(void)
+void MX_ADC2_Init(void)  // 初始化ADC2外设配置
 {
-  ADC_ChannelConfTypeDef sConfig;
-  ADC_InjectionConfTypeDef sConfigInjected;
+  ADC_ChannelConfTypeDef sConfig;  // s配置
+  ADC_InjectionConfTypeDef sConfigInjected;  // ADC注入通道配置
 
     /**Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion) 
     */
@@ -109,10 +109,10 @@ void MX_ADC2_Init(void)
 
 }
 /* ADC3 init function */
-void MX_ADC3_Init(void)
+void MX_ADC3_Init(void)  // 初始化ADC3外设配置
 {
-  ADC_ChannelConfTypeDef sConfig;
-  ADC_InjectionConfTypeDef sConfigInjected;
+  ADC_ChannelConfTypeDef sConfig;  // s配置
+  ADC_InjectionConfTypeDef sConfigInjected;  // ADC注入通道配置
 
     /**Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion) 
     */
@@ -161,10 +161,10 @@ void MX_ADC3_Init(void)
 
 }
 
-void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)
+void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)  // 配置ADC外设所需的底层硬件资源，adcHandle 为ADC句柄
 {
 
-  GPIO_InitTypeDef GPIO_InitStruct;
+  GPIO_InitTypeDef GPIO_InitStruct;  // GPIO的引脚、模式及上下拉配置
   if(adcHandle->Instance==ADC1)
   {
   /* USER CODE BEGIN ADC1_MspInit 0 */
@@ -279,7 +279,7 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)
   }
 }
 
-void HAL_ADC_MspDeInit(ADC_HandleTypeDef* adcHandle)
+void HAL_ADC_MspDeInit(ADC_HandleTypeDef* adcHandle)  // 释放ADC外设所需的底层硬件资源，adcHandle 为ADC句柄
 {
 
   if(adcHandle->Instance==ADC1)

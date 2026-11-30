@@ -23,19 +23,19 @@
 /* Private macros ------------------------------------------------------------*/
 /* Private typedef -----------------------------------------------------------*/
 /* Global constant data ------------------------------------------------------*/
-constexpr float adc_full_scale = static_cast<float>(1UL << 12UL);
-constexpr float adc_ref_voltage = 3.3f;
-const uint32_t stack_size_analog_thread = 1024;  // Bytes
+constexpr float adc_full_scale = static_cast<float>(1UL << 12UL); // ADC全部比例
+constexpr float adc_ref_voltage = 3.3f; // ADC参考电压
+const uint32_t stack_size_analog_thread = 1024; // 栈大小模拟量线程 | Bytes
 /* Global variables ----------------------------------------------------------*/
 
 // This value is updated by the DC-bus reading ADC.
 // Arbitrary non-zero inital value to avoid division by zero if ADC reading is late
-float vbus_voltage = 12.0f;
-float ibus_ = 0.0f; // exposed for monitoring only
-bool brake_resistor_armed = false;
-bool brake_resistor_saturated = false;
-float brake_resistor_current = 0.0f;
-osThreadId analog_thread = 0;
+float vbus_voltage = 12.0f; // 直流母线电压
+float ibus_ = 0.0f; // 母线电流 | exposed for monitoring only
+bool brake_resistor_armed = false; // 制动电阻器已使能
+bool brake_resistor_saturated = false; // 制动电阻器已饱和
+float brake_resistor_current = 0.0f; // 制动电阻器电流
+osThreadId analog_thread = 0; // 模拟量线程
 /* Private constant data -----------------------------------------------------*/
 /* CPU critical section helpers ----------------------------------------------*/
 
@@ -77,8 +77,10 @@ osThreadId analog_thread = 0;
 
 
 // @brief Arms the brake resistor
+// 在临界区内启用制动电阻输出
 void safety_critical_arm_brake_resistor() {
     CRITICAL_SECTION() {
+        // 当前迭代的索引
         for (size_t i = 0; i < AXIS_COUNT; ++i) {
             axes[i].motor_.I_bus_ = 0.0f;
         }
@@ -94,8 +96,9 @@ void safety_critical_arm_brake_resistor() {
 // all motor PWM outputs.
 // After calling this, the brake resistor can only be armed again
 // by calling safety_critical_arm_brake_resistor().
+// 安全关闭制动电阻输出
 void safety_critical_disarm_brake_resistor() {
-    bool brake_resistor_was_armed = brake_resistor_armed;
+    bool brake_resistor_was_armed = brake_resistor_armed; // 制动电阻器was已使能
 
     CRITICAL_SECTION() {
         brake_resistor_armed = false;
@@ -107,6 +110,7 @@ void safety_critical_disarm_brake_resistor() {
 
     // Check necessary to prevent infinite recursion
     if (brake_resistor_was_armed) {
+        // 轴
         for (auto& axis: axes) {
             axis.motor_.disarm();
         }
@@ -115,6 +119,7 @@ void safety_critical_disarm_brake_resistor() {
 
 // @brief Updates the brake resistor PWM timings unless
 // the brake resistor is disarmed.
+// 将制动电阻的开关时刻写入定时器，low_off 表示低关闭，high_on 表示高处理
 void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t high_on) {
     if (high_on - low_off < TIM_APB1_DEADTIME_CLOCKS) {
         odrv.disarm_with_error(ODrive::ERROR_BRAKE_DEADTIME_VIOLATION);
@@ -137,15 +142,17 @@ void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t hig
 
 /* Function implementations --------------------------------------------------*/
 
+// 启动ADCPWM
 void start_adc_pwm() {
     // Disarm motors
     for (auto& axis: axes) {
         axis.motor_.disarm();
     }
 
+    // 初始化三相 PWM 占空比
     for (Motor& motor: motors) {
         // Init PWM
-        int half_load = TIM_1_8_PERIOD_CLOCKS / 2;
+        int half_load = TIM_1_8_PERIOD_CLOCKS / 2; // 半周期加载
         motor.timer_->Instance->CCR1 = half_load;
         motor.timer_->Instance->CCR2 = half_load;
         motor.timer_->Instance->CCR3 = half_load;
@@ -166,9 +173,7 @@ void start_adc_pwm() {
     // Warp field stabilize.
     osDelay(2);
 
-
     start_timers();
-
 
     // Start brake resistor PWM in floating output configuration
 #if HW_VERSION_MAJOR == 3
@@ -184,7 +189,7 @@ void start_adc_pwm() {
 }
 
 // @brief ADC1 measurements are written to this buffer by DMA
-uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = { 0 };
+uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = { 0 }; // ADC测量结果
 
 // @brief Starts the general purpose ADC on the ADC1 peripheral.
 // The measured ADC voltages can be read with get_adc_voltage().
@@ -195,8 +200,9 @@ uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = { 0 };
 //
 // The injected (high priority) channel of ADC1 is used to sample vbus_voltage.
 // This conversion is triggered by TIM1 at the frequency of the motor control loop.
+// 启动通用用途ADC
 void start_general_purpose_adc() {
-    ADC_ChannelConfTypeDef sConfig;
+    ADC_ChannelConfTypeDef sConfig; // s配置
 
     // Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
     hadc1.Instance = ADC1;
@@ -218,6 +224,7 @@ void start_general_purpose_adc() {
 
     // Set up sampling sequence (channel 0 ... channel 15)
     sConfig.SamplingTime = ADC_SAMPLETIME_15CYCLES;
+    // 通道
     for (uint32_t channel = 0; channel < ADC_CHANNEL_COUNT; ++channel) {
         sConfig.Channel = channel << ADC_CR1_AWDCH_Pos;
         sConfig.Rank = channel + 1; // rank numbering starts at 1
@@ -247,19 +254,22 @@ void start_general_purpose_adc() {
 //  21000kHz / (15+26) / 16 = 32kHz
 // The true frequency is slightly lower because of the injected vbus
 // measurements
+// 将ADC采样值换算为引脚电压，gpio 表示本次操作使用的GPIO引脚
 float get_adc_voltage(Stm32Gpio gpio) {
     return get_adc_relative_voltage(gpio) * adc_ref_voltage;
 }
 
+// 读取相对于ADC满量程的电压比例，gpio 表示本次操作使用的GPIO引脚
 float get_adc_relative_voltage(Stm32Gpio gpio) {
-    const uint16_t channel = channel_from_gpio(gpio);
+    const uint16_t channel = channel_from_gpio(gpio); // 通道
     return get_adc_relative_voltage_ch(channel);
 }
 
 // @brief Given a GPIO_port and pin return the associated adc_channel.
 // returns UINT16_MAX if there is no adc_channel;
+// 查找引脚对应的ADC通道，gpio 表示本次操作使用的GPIO引脚
 uint16_t channel_from_gpio(Stm32Gpio gpio) {
-    uint32_t channel = UINT32_MAX;
+    uint32_t channel = UINT32_MAX; // 通道
     if (gpio.port_ == GPIOA) {
         if (gpio.pin_mask_ == GPIO_PIN_0)
             channel = 0;
@@ -301,6 +311,7 @@ uint16_t channel_from_gpio(Stm32Gpio gpio) {
 
 // @brief Given an adc channel return the voltage as a ratio of adc_ref_voltage
 // returns -1.0f if the channel is not valid.
+// 获取ADC相对电压通道，channel 表示通道
 float get_adc_relative_voltage_ch(uint16_t channel) {
     if (channel < ADC_CHANNEL_COUNT)
         return (float)adc_measurements_[channel] / adc_full_scale;
@@ -311,35 +322,38 @@ float get_adc_relative_voltage_ch(uint16_t channel) {
 //--------------------------------
 // IRQ Callbacks
 //--------------------------------
-
+// 母线检测ADC
 void vbus_sense_adc_cb(uint32_t adc_value) {
-    constexpr float voltage_scale = adc_ref_voltage * VBUS_S_DIVIDER_RATIO / adc_full_scale;
+    constexpr float voltage_scale = adc_ref_voltage * VBUS_S_DIVIDER_RATIO / adc_full_scale; // 电压比例
     vbus_voltage = adc_value * voltage_scale;
 }
 
 // @brief Sums up the Ibus contribution of each motor and updates the
 // brake resistor PWM accordingly.
+// 再生制动：制动 MOSFET 不断导通和关断，通过占空比控制电阻消耗的平均功率
 void update_brake_current() {
-    float Ibus_sum = 0.0f;
+    float Ibus_sum = 0.0f; // 母线电流总和
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         if (axes[i].motor_.is_armed_) {
             Ibus_sum += axes[i].motor_.I_bus_;
         }
     }
 
-    float brake_duty = 0.0f;
-    float brake_current = 0.0f;
-    if (odrv.config_.enable_brake_resistor) {
+    float brake_duty = 0.0f; // 制动占空比
+    float brake_current = 0.0f; // 制动电流
+    if (odrv.config_.enable_brake_resistor) { // 制动电阻使能
         if (!(odrv.config_.brake_resistance > 0.0f)) {
             odrv.disarm_with_error(ODrive::ERROR_INVALID_BRAKE_RESISTANCE);
             return;
         }
     
         // Don't start braking until -Ibus > regen_current_allowed
-        brake_current = -Ibus_sum - odrv.config_.max_regen_current;
+        brake_current = -Ibus_sum - odrv.config_.max_regen_current; // 电阻需要消耗的回馈电流
         brake_duty = brake_current * odrv.config_.brake_resistance / vbus_voltage;
         
+        // 过压斜坡补偿(根据实际母线电压增加额外的制动量)
         if (odrv.config_.enable_dc_bus_overvoltage_ramp && (odrv.config_.brake_resistance > 0.0f) && (odrv.config_.dc_bus_overvoltage_ramp_start < odrv.config_.dc_bus_overvoltage_ramp_end)) {
+            // Dbrake = Dff + Dov
             brake_duty += std::max((vbus_voltage - odrv.config_.dc_bus_overvoltage_ramp_start) / (odrv.config_.dc_bus_overvoltage_ramp_end - odrv.config_.dc_bus_overvoltage_ramp_start), 0.0f);
         }
 
@@ -354,19 +368,23 @@ void update_brake_current() {
         }
 
         // Duty limit at 95% to allow bootstrap caps to charge
+        // 给高侧 MOSFET 驱动器的自举电容（Bootstrap Capacitor）保留充电时间
         brake_duty = std::clamp(brake_duty, 0.0f, 0.95f);
 
         // This cannot result in NaN (safe for race conditions) because we check
         // brake_resistance != 0 further up.
+        // 重新计算制动后的母线电流
         brake_current = brake_duty * vbus_voltage / odrv.config_.brake_resistance;
         Ibus_sum += brake_duty * vbus_voltage / odrv.config_.brake_resistance;
     } else {
         brake_duty = 0;
     }
 
+    // 母线电流低通滤波
     brake_resistor_current = brake_current;
     ibus_ += odrv.ibus_report_filter_k_ * (Ibus_sum - ibus_);
 
+    // 母线电流安全保护
     if (Ibus_sum > odrv.config_.dc_max_positive_current) {
         odrv.disarm_with_error(ODrive::ERROR_DC_BUS_OVER_CURRENT);
         return;
@@ -376,27 +394,30 @@ void update_brake_current() {
         return;
     }
     
-    int high_on = (int)(TIM_APB1_PERIOD_CLOCKS * (1.0f - brake_duty));
-    int low_off = high_on - TIM_APB1_DEADTIME_CLOCKS;
+    // 计算两个 PWM 开关比较时刻
+    int high_on = (int)(TIM_APB1_PERIOD_CLOCKS * (1.0f - brake_duty)); // 高处理
+    int low_off = high_on - TIM_APB1_DEADTIME_CLOCKS; // 低关闭
     if (low_off < 0) low_off = 0;
     safety_critical_apply_brake_resistor_timings(low_off, high_on);
 }
 
 
 /* Analog speed control input */
-
+// 更新模拟量端点，map 表示映射，gpio 表示本次操作使用的GPIO引脚
 static void update_analog_endpoint(const struct PWMMapping_t *map, int gpio)
 {
-    float fraction = get_adc_voltage(get_gpio(gpio)) / 3.3f;
-    float value = map->min + (fraction * (map->max - map->min));
+    float fraction = get_adc_voltage(get_gpio(gpio)) / 3.3f; // 比例
+    float value = map->min + (fraction * (map->max - map->min)); // 值
     fibre::set_endpoint_from_float(map->endpoint, value);
 }
 
+// 模拟量轮询线程
 static void analog_polling_thread(void *)
 {
     while (true) {
+        // 当前迭代的索引
         for (int i = 0; i < GPIO_COUNT; i++) {
-            struct PWMMapping_t *map = &odrv.config_.analog_mappings[i];
+            struct PWMMapping_t *map = &odrv.config_.analog_mappings[i]; // 映射
 
             if (fibre::is_endpoint_ref_valid(map->endpoint))
                 update_analog_endpoint(map, i);
@@ -405,6 +426,7 @@ static void analog_polling_thread(void *)
     }
 }
 
+// 启动模拟量线程
 void start_analog_thread() {
     osThreadDef(analog_thread_def, analog_polling_thread, osPriorityLow, 0, stack_size_analog_thread / sizeof(StackType_t));
     analog_thread = osThreadCreate(osThread(analog_thread_def), NULL);

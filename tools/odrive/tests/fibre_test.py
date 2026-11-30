@@ -12,9 +12,12 @@ class FibreFunctionalTest():
     Tests basic protocol functionality.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # ODrive设备对象
         return [(odrv, None) for odrv in testrig.get_components(ODriveComponent)]
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, logger: Logger):
         # Test property read/write
         odrive.handle.test_property = 42
@@ -23,6 +26,7 @@ class FibreFunctionalTest():
         test_assert_eq(odrive.handle.test_property, 0xffffffff)
 
         # Test function call
+        # 数值
         val = odrive.handle.get_adc_voltage(2) # ADC pin on both ODrive 3 and 4
         test_assert_within(val, 0.01, 3.29)
 
@@ -30,6 +34,7 @@ class FibreFunctionalTest():
         odrive.handle.axis0.motor.config.phase_resistance = 1
         odrive.handle.axis0.motor.config.phase_inductance = 1
         odrive.handle.axis0.motor.config.current_control_bandwidth = 1000
+        # 原有增益
         old_gain = odrive.handle.axis0.motor.current_control.p_gain
         test_assert_eq(old_gain, 1000, accuracy=0.0001) # must be non-zero for subsequent check to work
         odrive.handle.axis0.motor.config.current_control_bandwidth /= 2
@@ -40,14 +45,20 @@ class FibreBurnInTest():
     Tests continuous usage of the protocol.
     """
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # ODrive设备对象
         return [(odrv, None) for odrv in testrig.get_components(ODriveComponent)]
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, logger: Logger):
+        # 数据
         data = record_log(lambda: [odrive.handle.vbus_voltage], duration=10.0)
+        # 预期数据
         expected_data = np.mean(data[:,1]) * np.ones(data[:,1].size)
         test_curve_fit(data, expected_data, max_mean_err = 0.1, inlier_range = 0.5, max_outliers = 0)
 
+# 测试
 tests = [
     FibreFunctionalTest(),
     FibreBurnInTest(),

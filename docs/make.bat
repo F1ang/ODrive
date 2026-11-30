@@ -5,9 +5,12 @@ pushd %~dp0
 REM Command file for Sphinx documentation
 
 if "%SPHINXBUILD%" == "" (
+	rem 运行Sphinx的命令
 	set SPHINXBUILD=sphinx-build
 )
+rem 文档源文件目录
 set SOURCEDIR=.
+rem 文档构建输出目录
 set BUILDDIR=_build
 
 if "%1" == "" goto help

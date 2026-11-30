@@ -17,6 +17,7 @@ from odrive.tests import *
 from odrive.utils import Logger, Event
 
 
+# 对应全部并行，objects 表示对象列表，get_name 表示获取名称，callback 表示回调函数
 def for_all_parallel(objects, get_name, callback):
     """
     Executes the specified callback for every object in the objects
@@ -24,8 +25,10 @@ def for_all_parallel(objects, get_name, callback):
     finish and throws an exception if any of the callbacks throw
     an exception.
     """
+    # 调用栈
     tracebacks = []
 
+    # 运行回调函数，element 表示元素
     def run_callback(element):
         try:
             callback(element)
@@ -33,7 +36,9 @@ def for_all_parallel(objects, get_name, callback):
             tracebacks.append((get_name(element), ex))
 
     # Start a thread for each element in the list
+    # 全部线程
     all_threads = []
+    # 元素
     for element in objects:
         thread = threading.Thread(target=run_callback, args=(element,))
         thread.daemon = True
@@ -41,10 +46,12 @@ def for_all_parallel(objects, get_name, callback):
         all_threads.append(thread)
     
     # Wait for all threads to complete
+    # 线程
     for thread in all_threads:
         thread.join()
 
     if len(tracebacks) == 1:
+        # 报文
         msg = "task {} failed.".format(tracebacks[0][0])
         raise Exception(msg) from tracebacks[0][1]
     elif len(tracebacks) > 1:
@@ -55,8 +62,10 @@ def for_all_parallel(objects, get_name, callback):
         raise Exception(msg) from tracebacks[0][1]
 
 
+# 脚本路径
 script_path=os.path.dirname(os.path.realpath(__file__))
 
+# 解析器
 parser = argparse.ArgumentParser(description='ODrive automated test tool\n')
 parser.add_argument("--skip-boring-tests", action="store_true",
                     help="Skip the boring tests and go right to the high power tests")
@@ -66,12 +75,15 @@ parser.add_argument("--test-rig-yaml", type=argparse.FileType('r'),
                     help="test rig YAML file")
 # parser.set_defaults(test_rig_yaml=script_path + '/test-rig-parallel.yaml')
 parser.set_defaults(ignore=[])
+# 参数
 args = parser.parse_args()
+# 测试测试台YAML
 test_rig_yaml = yaml.load(args.test_rig_yaml)
 
 # TODO: add --only option
 
 
+# 全部测试
 all_tests = []
 if not args.skip_boring_tests:
     all_tests.append(TestFlashAndErase())
@@ -108,40 +120,54 @@ elif test_rig_yaml['type'] == 'loopback':
 
 
 print(str(args.ignore))
+# 日志记录器
 logger = Logger()
 
 os.chdir(script_path + '/../Firmware')
 
 # Build a dictionary of odrive test contexts by name
+# ODrivesby名称
 odrives_by_name = {}
+# odrv_idx 为ODrive索引，odrv_yaml 为ODriveYAML参数
 for odrv_idx, odrv_yaml in enumerate(test_rig_yaml['odrives']):
+    # 名称
     name = odrv_yaml['name'] if 'name' in odrv_yaml else 'odrive{}'.format(odrv_idx)
     if not name in args.ignore:
         odrives_by_name[name] = ODriveTestContext(name, odrv_yaml)
 
 # Build a dictionary of axis test contexts by name (e.g. odrive0.axis0)
+# 各轴by名称
 axes_by_name = {}
+# 被测设备的访问上下文
 for odrv_ctx in odrives_by_name.values():
+    # axis_idx 表示轴索引，axis_ctx 表示被测轴的访问上下文
     for axis_idx, axis_ctx in enumerate(odrv_ctx.axes):
         if not axis_ctx.name in args.ignore:
             axes_by_name[axis_ctx.name] = axis_ctx
 
 # Ensure mechanical couplings are valid
+# 耦合关系
 couplings = []
 if test_rig_yaml['couplings'] is None:
     test_rig_yaml['couplings'] = {}
 else:
+    # 耦合
     for coupling in test_rig_yaml['couplings']:
+        # c 表示一组机械耦合的轴，axis_name 表示轴名称
         c = [axes_by_name[axis_name] for axis_name in coupling if (axis_name in axes_by_name)]
         if len(c) > 1:
             couplings.append(c)
 
+# 应用关闭令牌
 app_shutdown_token = Event()
 
 try:
+    # 测试
     for test in all_tests:
         if isinstance(test, ODriveTest):
+            # ODrive测试线程，odrv_name 为ODrive名称
             def odrv_test_thread(odrv_name):
+                # 被测设备的访问上下文
                 odrv_ctx = odrives_by_name[odrv_name]
                 logger.notify('* running {} on {}...'.format(type(test).__name__, odrv_name))
                 try:
@@ -153,20 +179,27 @@ try:
                               logger.indent('  {}: '.format(odrv_name)))
 
             if test._exclusive:
+                # ODrive设备对象
                 for odrv in odrives_by_name:
                     odrv_test_thread(odrv)
             else:
+                # 分配给本次并行测试的目标
                 for_all_parallel(odrives_by_name, lambda x: type(test).__name__ + " on " + x, odrv_test_thread)
 
         elif isinstance(test, AxisTest):
+            # 轴测试线程，axis_name 表示轴名称
             def axis_test_thread(axis_name):
                 # Get all axes that are mechanically coupled with the axis specified by axis_name
+                # conflicting_axes 表示冲突各轴，c 表示一组机械耦合的轴，a 表示当前耦合组合中的轴
                 conflicting_axes = sum([c for c in couplings if (axis_name in [a.name for a in c])], [])
                 # Remove duplicates
                 conflicting_axes = list(set(conflicting_axes))
                 # Acquire lock for all conflicting axes
+                # 分配给本次并行测试的目标
                 conflicting_axes.sort(key=lambda x: x.name) # prevent deadlocks
+                # 被测轴的访问上下文
                 axis_ctx = axes_by_name[axis_name]
+                # 冲突轴
                 for conflicting_axis in conflicting_axes:
                     conflicting_axis.lock.acquire()
                 try:
@@ -190,15 +223,21 @@ try:
                     for conflicting_axis in conflicting_axes:
                         conflicting_axis.lock.release()
 
+            # 分配给本次并行测试的目标
             for_all_parallel(axes_by_name, lambda x: type(test).__name__ + " on " + x, axis_test_thread)
 
         elif isinstance(test, DualAxisTest):
+            # 双轴轴测试线程，coupling 表示耦合
             def dual_axis_test_thread(coupling):
+                # coupling_name 表示耦合名称，a 表示当前耦合组合中的轴
                 coupling_name = "...".join([a.name for a in coupling])
                 # Remove duplicates
+                # 耦合各轴
                 coupled_axes = list(set(coupling))
                 # Acquire lock for all conflicting axes
+                # 分配给本次并行测试的目标
                 coupled_axes.sort(key=lambda x: x.name) # prevent deadlocks
+                # 被测轴的访问上下文
                 for axis_ctx in coupled_axes:
                     axis_ctx.lock.acquire()
                 try:
@@ -222,6 +261,7 @@ try:
                     for axis_ctx in coupled_axes:
                         axis_ctx.lock.release()
 
+            # x 表示分配给本次并行测试的目标，a 表示当前耦合组合中的轴
             for_all_parallel(couplings, lambda x: type(test).__name__ + " on " + "..".join([a.name for a in x]), dual_axis_test_thread)
 
         else:
@@ -231,9 +271,12 @@ except:
     logger.error(traceback.format_exc())
     logger.debug('=> Test failed. Please wait while I secure the test rig...')
     try:
+        # dont安全之后失败
         dont_secure_after_failure = False # TODO: disable
         if not dont_secure_after_failure:
+            # ODrive复位线程，odrv_name 为ODrive名称
             def odrv_reset_thread(odrv_name):
+                # 被测设备的访问上下文
                 odrv_ctx = odrives_by_name[odrv_name]
                 #run("make erase PROGRAMMER='" + odrv_ctx.yaml['programmer'] + "'", logger, timeout=30)
                 odrv_ctx.handle.axis0.requested_state = AXIS_STATE_IDLE
@@ -241,6 +284,7 @@ except:
                 dump_errors(odrv_ctx.axes[0], logger)
                 dump_errors(odrv_ctx.axes[1], logger)
 
+            # 分配给本次并行测试的目标
             for_all_parallel(odrives_by_name, lambda x: x['name'], odrv_reset_thread)
     except:
         logger.error('///////////////////////////////////////////')

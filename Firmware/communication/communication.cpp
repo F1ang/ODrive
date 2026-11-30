@@ -27,14 +27,15 @@
 /* Global constant data ------------------------------------------------------*/
 /* Global variables ----------------------------------------------------------*/
 
-uint64_t serial_number;
-char serial_number_str[13]; // 12 digits + null termination
+uint64_t serial_number; // 设备序列号
+char serial_number_str[13]; // 串口编号字符串 | 12 digits + null termination
 
 /* Private constant data -----------------------------------------------------*/
 /* Private variables ---------------------------------------------------------*/
 /* Private function prototypes -----------------------------------------------*/
 /* Function implementations --------------------------------------------------*/
 
+// 初始化通信
 void init_communication(void) {
     //printf("hi!\r\n");
 
@@ -64,12 +65,13 @@ void init_communication(void) {
 
 
 extern "C" {
-int _write(int file, const char* data, int len) __attribute__((used));
+int _write(int file, const char* data, int len) __attribute__((used)); // 写入，file 表示文件，data 表示数据，len 表示长度
 }
 
 // @brief This is what printf calls internally
+// 写入，file 表示文件，data 表示数据，len 表示长度
 int _write(int file, const char* data, int len) {
-    fibre::cbufptr_t buf{(const uint8_t*)data, (const uint8_t*)data + len};
+    fibre::cbufptr_t buf{(const uint8_t*)data, (const uint8_t*)data + len}; // 缓冲区
 
     if (odrv.config_.uart0_protocol == ODrive::STREAM_PROTOCOL_TYPE_STDOUT ||
         odrv.config_.uart0_protocol == ODrive::STREAM_PROTOCOL_TYPE_ASCII_AND_STDOUT) {
@@ -95,5 +97,5 @@ int _write(int file, const char* data, int len) {
 
 #include "../autogen/function_stubs.hpp"
 
-ODrive& ep_root = odrv;
+ODrive& ep_root = odrv; // 端点根
 #include "../autogen/endpoints.hpp"

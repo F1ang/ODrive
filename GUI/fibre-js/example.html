@@ -9,12 +9,16 @@
         <button id="connectBtn" disabled>Connect...</button>
         <script type="module">
             import { fibreOpen } from './fibre.js';
+            // 与底层Fibre通信库交互的接口
             fibreOpen().then((libfibre) => {
+               // 过滤条件
                const filter = 'usb:idVendor=0x1209,idProduct=0x0D32,bInterfaceClass=0,bInterfaceSubClass=1,bInterfaceProtocol=0';
+               // 处理已发现对象，obj 表示对象
                const onFoundObject = async (obj) => {
                   console.log("found an object!", obj);
                   while (true) {
                      document.getElementById("statusText").innerHTML = "vbus_voltage: " + (await obj.vbus_voltage.read());
+                     // 解析请求或完成异步操作
                      await new Promise((resolve) => setTimeout(resolve, 100));
                   }
                }

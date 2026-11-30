@@ -15,6 +15,7 @@ from test_runner import *
 
 # Each argument is described as tuple (name, format, scale).
 # Struct format codes: https://docs.python.org/2/library/struct.html
+# 命令设置
 command_set = {
     'heartbeat': (0x001, [('error', 'I', 1), ('current_state', 'I', 1)]), # tested
     'estop': (0x002, []), # tested
@@ -42,40 +43,58 @@ command_set = {
     'clear_errors': (0x018, []), # partially tested
 }
 
+# 命令，bus 表示总线，node_id_ 为CAN节点编号，extended_id 表示扩展标识符，cmd_name 表示命令名称
+# kwargs 表示关键字参数
 def command(bus, node_id_, extended_id, cmd_name, **kwargs):
+    # 命令描述
     cmd_spec = command_set[cmd_name]
+    # 命令标识符
     cmd_id = cmd_spec[0]
+    # 格式
     fmt = '<' + ''.join([f for (n, f, s) in cmd_spec[1]]) # all little endian
 
     if (sorted([n for (n, f, s) in cmd_spec[1]]) != sorted(kwargs.keys())):
         raise Exception("expected arguments: " + str([n for (n, f, s) in cmd_spec[1]]))
 
+    # fields 表示字段，n 表示报文字段名称，f 表示报文字段的打包格式字符，s 表示报文字段的缩放因子
     fields = [((kwargs[n] / s) if f == 'f' else int(kwargs[n] / s)) for (n, f, s) in cmd_spec[1]]
+    # 数据
     data = struct.pack(fmt, *fields)
+    # 报文
     msg = can.Message(arbitration_id=((node_id_ << 5) | cmd_id), extended_id=extended_id, data=data)
     bus.send(msg)
 
+# 记录消息列表，bus 表示总线，node_id 为CAN节点编号，extended_id 表示扩展标识符，cmd_name 表示命令名称
+# timeout 表示超时
 async def record_messages(bus, node_id, extended_id, cmd_name, timeout = 5.0):
     """
     Returns an async generator that yields a dictionary for each CAN message that
     is received, provided that the CAN ID matches the expected value.
     """
 
+    # 命令描述
     cmd_spec = command_set[cmd_name]
+    # 命令标识符
     cmd_id = cmd_spec[0]
+    # fmt 表示格式，n 表示报文字段名称，f 表示报文字段的打包格式字符，s 表示报文字段的缩放因子
     fmt = '<' + ''.join([f for (n, f, s) in cmd_spec[1]]) # all little endian
 
+    # 读取器
     reader = can.AsyncBufferedReader()
+    # 通知器
     notifier = can.Notifier(bus, [reader], timeout = timeout, loop = asyncio.get_event_loop())
 
     try:
         # The timeout in can.Notifier only triggers if no new messages are received at all,
         # so we need a second monitoring method.
+        # 启动
         start = time.monotonic()
         while True:
             msg = await reader.get_message()
             if ((msg.arbitration_id == ((node_id << 5) | cmd_id)) and (msg.is_extended_id == extended_id) and not msg.is_remote_frame):
+                # 字段
                 fields = struct.unpack(fmt, msg.data[:(struct.calcsize(fmt))]) 
+                # res 表示结果，i 表示当前迭代的索引
                 res = {n: (fields[i] * s) for (i, (n, f, s)) in enumerate(cmd_spec[1])}
                 res['t'] = time.monotonic()
                 yield res
@@ -84,12 +103,16 @@ async def record_messages(bus, node_id, extended_id, cmd_name, timeout = 5.0):
     finally:
         notifier.stop()
 
+# 请求，bus 表示总线，node_id 为CAN节点编号，extended_id 表示扩展标识符，cmd_name 表示命令名称
+# timeout 表示超时
 async def request(bus, node_id, extended_id, cmd_name, timeout = 1.0):
     cmd_spec = command_set[cmd_name]
     cmd_id = cmd_spec[0]
 
+    # 报文生成器
     msg_generator = record_messages(bus, node_id, extended_id, cmd_name, timeout)
 
+    # 报文
     msg = can.Message(arbitration_id=((node_id << 5) | cmd_id), extended_id=extended_id, data=[], is_remote_frame=True)
     bus.send(msg)
 
@@ -98,10 +121,15 @@ async def request(bus, node_id, extended_id, cmd_name, timeout = 1.0):
 
     raise TimeoutError()
 
+# 获取全部，async_iterator 表示异步迭代器
 async def get_all(async_iterator):
+    # 异步迭代器产生的当前项
     return [x async for x in async_iterator]
 
 class TestSimpleCANClosedLoop():
+    # 准备，odrive 表示目标ODrive设备，canbus 为CAN总线，axis_ctx 表示被测轴的访问上下文
+    # motor_ctx 表示被测电机的访问上下文，enc_ctx 表示被测编码器的访问上下文，node_id 为CAN节点编号
+    # extended_id 表示扩展标识符，logger 表示日志记录器
     def prepare(self, odrive: ODriveComponent, canbus: CanInterfaceComponent, axis_ctx: ODriveAxisComponent, motor_ctx: MotorComponent, enc_ctx: EncoderComponent, node_id: int, extended_id: bool, logger: Logger):
         # Make sure there are no funny configurations active
         logger.debug('Setting up clean configuration...')
@@ -118,8 +146,10 @@ class TestSimpleCANClosedLoop():
 
         # Return a context that can be used in a with-statement.
         class safe_terminator():
+            # 进入上下文并获取资源
             def __enter__(self):
                 pass
+            # 退出上下文并清理资源，exc_type 表示异常类型，exc_val 表示异常数值，exc_tb 表示异常tb
             def __exit__(self, exc_type, exc_val, exc_tb):
                 logger.debug('clearing config...')
                 axis_ctx.handle.requested_state = AXIS_STATE_IDLE
@@ -128,21 +158,31 @@ class TestSimpleCANClosedLoop():
         return safe_terminator()
 
 
+    # 枚举适用的测试组合，testrig 表示测试台
     def get_test_cases(self, testrig: TestRig):
+        # axis 表示轴，motor 表示电机，encoder 表示编码器，tf1 表示夹具1
         for axis, motor, encoder, tf1 in testrig.get_closed_loop_combos(init=False):
             yield AnyTestCase(*[
                 (axis.parent, canbus, axis, motor, encoder, 0, False, TestFixture.all_of(tf1, tf2))
+                # canbus 为CAN总线，tf2 表示夹具2
                 for canbus, tf2 in testrig.get_connected_components(axis.parent.can, CanInterfaceComponent)
             ])
 
+    # 执行当前测试用例，odrive 表示目标ODrive设备，canbus 为CAN总线，axis_ctx 表示被测轴的访问上下文
+    # motor_ctx 表示被测电机的访问上下文，enc_ctx 表示被测编码器的访问上下文，node_id 为CAN节点编号
+    # extended_id 表示扩展标识符，logger 表示日志记录器
     def run_test(self, odrive: ODriveComponent, canbus: CanInterfaceComponent, axis_ctx: ODriveAxisComponent, motor_ctx: MotorComponent, enc_ctx: EncoderComponent, node_id: int, extended_id: bool, logger: Logger):
         # this test is a sanity check to make sure that closed loop operation works
         # actual testing of closed loop functionality should be tested using closed_loop_test.py
 
         with self.prepare(odrive, canbus, axis_ctx, motor_ctx, enc_ctx, node_id, extended_id, logger):
+            # my命令，cmd_name 表示命令名称，kwargs 表示关键字参数
             def my_cmd(cmd_name, **kwargs): command(canbus.handle, node_id, extended_id, cmd_name, **kwargs)
+            # my请求，cmd_name 表示命令名称，kwargs 表示关键字参数
             def my_req(cmd_name, **kwargs): return asyncio.run(request(canbus.handle, node_id, extended_id, cmd_name, **kwargs))
+            # 屏障
             def fence(): my_req('get_vbus_voltage') # fence to ensure the CAN command was sent
+            # 刷新接收
             def flush_rx():
                 while not canbus.handle.recv(timeout = 0) is None: pass
             
@@ -162,7 +202,9 @@ class TestSimpleCANClosedLoop():
             fence()
             test_assert_eq(axis_ctx.handle.config.can.node_id, node_id)
 
+            # 速度上限
             vel_limit = 15.0
+            # 标称速度
             nominal_vel = 10.0
             axis_ctx.handle.controller.config.vel_limit = vel_limit
             axis_ctx.handle.motor.config.current_lim = 20.0
@@ -172,6 +214,7 @@ class TestSimpleCANClosedLoop():
             test_assert_eq(axis_ctx.handle.current_state, AXIS_STATE_CLOSED_LOOP_CONTROL)
             test_assert_no_error(axis_ctx)
 
+            # 启动位置
             start_pos = axis_ctx.handle.encoder.pos_estimate
 
             # position test
@@ -222,6 +265,7 @@ class TestSimpleCANClosedLoop():
             fence()
             test_assert_eq(axis_ctx.handle.current_state, AXIS_STATE_IDLE)
 
+# 测试
 tests = [TestSimpleCANClosedLoop()]
 
 if __name__ == '__main__':

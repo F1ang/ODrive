@@ -3,8 +3,11 @@
 #include <Drivers/STM32/stm32_system.h>
 #include <bitset>
 
+// 编码器，timer 表示定时器，index_gpio 表示索引GPIO
 Encoder::Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
+                 // hallA_gpio 表示霍尔AGPIO，hallB_gpio 表示霍尔BGPIO，hallC_gpio 表示霍尔CGPIO
                  Stm32Gpio hallA_gpio, Stm32Gpio hallB_gpio, Stm32Gpio hallC_gpio,
+                 // SPI仲裁器
                  Stm32SpiArbiter* spi_arbiter) :
         timer_(timer), index_gpio_(index_gpio),
         hallA_gpio_(hallA_gpio), hallB_gpio_(hallB_gpio), hallC_gpio_(hallC_gpio),
@@ -12,10 +15,12 @@ Encoder::Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
 {
 }
 
+// 编码器索引回调包装器，ctx 表示调用方传递的上下文
 static void enc_index_cb_wrapper(void* ctx) {
     reinterpret_cast<Encoder*>(ctx)->enc_index_cb();
 }
 
+// 应用当前模块的配置，motor_type 表示电机类型
 bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
     config_.parent = this;
 
@@ -33,6 +38,7 @@ bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
     return true;
 }
 
+// 初始化编码器硬件与采样方式
 void Encoder::setup() {
     HAL_TIM_Encoder_Start(timer_, TIM_CHANNEL_ALL);
     set_idx_subscribe();
@@ -66,6 +72,7 @@ void Encoder::setup() {
     }
 }
 
+// 记录故障状态，error 表示错误
 void Encoder::set_error(Error error) {
     vel_estimate_valid_ = false;
     pos_estimate_valid_ = false;
@@ -73,6 +80,7 @@ void Encoder::set_error(Error error) {
     axis_->error_ |= Axis::ERROR_ENCODER_FAILED;
 }
 
+// 检查运行条件并记录故障
 bool Encoder::do_checks(){
     return error_ == ERROR_NONE;
 }
@@ -84,6 +92,7 @@ bool Encoder::do_checks(){
 // Triggered when an encoder passes over the "Index" pin
 // TODO: only arm index edge interrupt when we know encoder has powered up
 // (maybe by attaching the interrupt on start search, synergistic with following)
+// 编码器索引回调
 void Encoder::enc_index_cb() {
     if (config_.use_index) {
         set_circular_count(0, false);
@@ -107,9 +116,10 @@ void Encoder::enc_index_cb() {
     index_gpio_.unsubscribe();
 }
 
+// 设置是否响应编码器Z信号
 void Encoder::set_idx_subscribe(bool override_enable) {
     if (config_.use_index && (override_enable || !config_.find_idx_on_lockin_only)) {
-        if (!index_gpio_.subscribe(true, false, enc_index_cb_wrapper, this)) {
+        if (!index_gpio_.subscribe(true, false, enc_index_cb_wrapper, this)) { // Z上升沿响应
             odrv.misconfigured_ = true;
         }
     } else if (!config_.use_index || config_.find_idx_on_lockin_only) {
@@ -117,6 +127,7 @@ void Encoder::set_idx_subscribe(bool override_enable) {
     }
 }
 
+// 根据带宽更新锁相环增益
 void Encoder::update_pll_gains() {
     pll_kp_ = 2.0f * config_.bandwidth;  // basic conversion to discrete time
     pll_ki_ = 0.25f * (pll_kp_ * pll_kp_); // Critically damped
@@ -127,6 +138,7 @@ void Encoder::update_pll_gains() {
     }
 }
 
+// 检查预先已校准
 void Encoder::check_pre_calibrated() {
     // TODO: restoring config from python backup is fragile here (ACIM motor type must be set first)
     if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_ACIM) {
@@ -138,9 +150,10 @@ void Encoder::check_pre_calibrated() {
 }
 
 // Function that sets the current encoder count to a desired 32-bit value.
+// 设置线性计数，count 表示计数
 void Encoder::set_linear_count(int32_t count) {
     // Disable interrupts to make a critical section to avoid race condition
-    uint32_t prim = cpu_enter_critical();
+    uint32_t prim = cpu_enter_critical(); // 主值
 
     // Update states
     shadow_count_ = count;
@@ -155,9 +168,10 @@ void Encoder::set_linear_count(int32_t count) {
 
 // Function that sets the CPR circular tracking encoder count to a desired 32-bit value.
 // Note that this will get mod'ed down to [0, cpr)
+// 设置周期性计数，count 表示计数，update_offset 表示更新偏移
 void Encoder::set_circular_count(int32_t count, bool update_offset) {
     // Disable interrupts to make a critical section to avoid race condition
-    uint32_t prim = cpu_enter_critical();
+    uint32_t prim = cpu_enter_critical(); // 主值
 
     if (update_offset) {
         config_.phase_offset += count - count_in_cpr_;
@@ -171,24 +185,26 @@ void Encoder::set_circular_count(int32_t count, bool update_offset) {
     cpu_exit_critical(prim);
 }
 
+// Z相搜索
 bool Encoder::run_index_search() {
     config_.use_index = true;
     index_found_ = false;
     set_idx_subscribe();
 
-    bool success = axis_->run_lockin_spin(axis_->config_.calibration_lockin, false);
+    bool success = axis_->run_lockin_spin(axis_->config_.calibration_lockin, false); 
     return success;
 }
 
+// 方向
 bool Encoder::run_direction_find() {
-    int32_t init_enc_val = shadow_count_;
+    int32_t init_enc_val = shadow_count_; // 初始化编码器数值
 
-    Axis::LockinConfig_t lockin_config = axis_->config_.calibration_lockin;
+    Axis::LockinConfig_t lockin_config = axis_->config_.calibration_lockin; // 开环锁定配置
     lockin_config.finish_distance = lockin_config.vel * 3.0f; // run for 3 seconds
     lockin_config.finish_on_distance = true;
     lockin_config.finish_on_enc_idx = false;
     lockin_config.finish_on_vel = false;
-    bool success = axis_->run_lockin_spin(lockin_config, false);
+    bool success = axis_->run_lockin_spin(lockin_config, false); // 开环拖动
 
     if (success) {
         // Check response and direction
@@ -206,14 +222,15 @@ bool Encoder::run_direction_find() {
     return success;
 }
 
-
+// 霍尔极性校准
 bool Encoder::run_hall_polarity_calibration() {
-    Axis::LockinConfig_t lockin_config = axis_->config_.calibration_lockin;
+    Axis::LockinConfig_t lockin_config = axis_->config_.calibration_lockin; // 开环锁定配置
     lockin_config.finish_distance = lockin_config.vel * 3.0f; // run for 3 seconds
     lockin_config.finish_on_distance = true;
     lockin_config.finish_on_enc_idx = false;
     lockin_config.finish_on_vel = false;
 
+    // loop_cb 表示循环回调，const_vel 表示常量速度
     auto loop_cb = [this](bool const_vel) {
         if (const_vel)
             sample_hall_states_ = true;
@@ -223,13 +240,13 @@ bool Encoder::run_hall_polarity_calibration() {
 
     config_.hall_polarity_calibrated = false;
     states_seen_count_.fill(0);
-    bool success = axis_->run_lockin_spin(lockin_config, false, loop_cb);
+    bool success = axis_->run_lockin_spin(lockin_config, false, loop_cb); 
     sample_hall_states_ = false;
 
     if (success) {
         std::bitset<8> state_seen;
         std::bitset<8> state_confirmed;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 8; i++) { // HALL状态有效性检查(表决)
             if (states_seen_count_[i] > 0)
                 state_seen[i] = true;
             if (states_seen_count_[i] > 50)
@@ -245,11 +262,12 @@ bool Encoder::run_hall_polarity_calibration() {
         // ODrive assumes 120 deg separation - if a 60 deg setup is used, it can
         // be converted to 120 deg states by flipping the polarity of one sensor.
         uint8_t states = state_seen.to_ulong();
-        uint8_t hall_polarity = 0;
+        uint8_t hall_polarity = 0; // 霍尔极性(比如最低位反相)
+        // flip_detect 为flip检测，states 表示各状态，idx 缺失状态
         auto flip_detect = [](uint8_t states, unsigned int idx)->bool {
             return (~states & 0xFF) == (1<<(0+idx) | 1<<(7-idx));
         };
-        if (flip_detect(states, 0)) {
+        if (flip_detect(states, 0)) { // 缺霍尔修复mask
             hall_polarity = 0b000;
         } else if (flip_detect(states, 1)) {
             hall_polarity = 0b001;
@@ -261,20 +279,22 @@ bool Encoder::run_hall_polarity_calibration() {
             set_error(ERROR_ILLEGAL_HALL_STATE);
             return false;
         }
-        config_.hall_polarity = hall_polarity;
+        config_.hall_polarity = hall_polarity; // 运行时利用异或运算修正霍尔状态
         config_.hall_polarity_calibrated = true;
     }
 
     return success;
 }
 
+// 霍尔相位校准
 bool Encoder::run_hall_phase_calibration() {
-    Axis::LockinConfig_t lockin_config = axis_->config_.calibration_lockin;
+    Axis::LockinConfig_t lockin_config = axis_->config_.calibration_lockin; // 开环锁定配置
     lockin_config.finish_distance = lockin_config.vel * 30.0f; // run for 30 seconds
     lockin_config.finish_on_distance = true;
     lockin_config.finish_on_enc_idx = false;
     lockin_config.finish_on_vel = false;
 
+    // loop_cb 表示循环回调，const_vel 表示常量速度
     auto loop_cb = [this](bool const_vel) {
         if (const_vel)
             sample_hall_phase_ = true;
@@ -287,21 +307,21 @@ bool Encoder::run_hall_phase_calibration() {
     // at least optionally.
     // Perhaps the new loop_sync feature will give a loose timing guarantee that may be sufficient
     calibrate_hall_phase_ = true;
-    config_.hall_edge_phcnt.fill(0.0f);
-    hall_phase_calib_seen_count_.fill(0);
+    config_.hall_edge_phcnt.fill(0.0f); // 清空六个霍尔边沿的角度估算值
+    hall_phase_calib_seen_count_.fill(0); // 采样次数
     bool success = axis_->run_lockin_spin(lockin_config, false, loop_cb);
     if (error_ & ERROR_ILLEGAL_HALL_STATE)
         success = false;
 
     if (success) {
         // Check deltas to dicern rotation direction
-        float delta_phase = 0.0f;
+        float delta_phase = 0.0f; // 增量相位
         for (int i = 0; i < 6; i++) {
-            int next_i = (i == 5) ? 0 : i+1;
+            int next_i = (i == 5) ? 0 : i+1; // 下一项i
             delta_phase += wrap_pm_pi(config_.hall_edge_phcnt[next_i] - config_.hall_edge_phcnt[i]);
         }
         // Correct reverse rotation
-        if (delta_phase < 0.0f) {
+        if (delta_phase < 0.0f) { // 反向
             config_.direction = -1;
             for (int i = 0; i < 6; i++)
                 config_.hall_edge_phcnt[i] = wrap_pm_pi(-config_.hall_edge_phcnt[i]);
@@ -309,10 +329,11 @@ bool Encoder::run_hall_phase_calibration() {
             config_.direction = 1;
         }
         // Normalize edge timing to 1st edge in sequence, and change units to counts
-        float offset = config_.hall_edge_phcnt[0];
+        float offset = config_.hall_edge_phcnt[0]; // 偏移
+
         for (int i = 0; i < 6; i++) {
-            float& phcnt = config_.hall_edge_phcnt[i];
-            phcnt = fmodf_pos((6.0f / (2.0f * M_PI)) * (phcnt - offset), 6.0f);
+            float& phcnt = config_.hall_edge_phcnt[i]; // 取自 config_.hall_edge_phcnt[i]
+            phcnt = fmodf_pos((6.0f / (2.0f * M_PI)) * (phcnt - offset), 6.0f); // HALL计数准确化
         }
     } else {
         config_.hall_edge_phcnt = hall_edge_defaults;
@@ -325,32 +346,33 @@ bool Encoder::run_hall_phase_calibration() {
 // @brief Turns the motor in one direction for a bit and then in the other
 // direction in order to find the offset between the electrical phase 0
 // and the encoder state 0.
+// 编码器偏移校准
 bool Encoder::run_offset_calibration() {
-    const float start_lock_duration = 1.0f;
+    const float start_lock_duration = 1.0f; // 启动锁持续时间
 
     // Require index found if enabled
-    if (config_.use_index && !index_found_) {
+    if (config_.use_index && !index_found_) { // Z 相索引
         set_error(ERROR_INDEX_NOT_FOUND_YET);
         return false;
     }
 
-    if (config_.mode == MODE_HALL && !config_.hall_polarity_calibrated) {
+    if (config_.mode == MODE_HALL && !config_.hall_polarity_calibrated) { // 霍尔传感器，则必须先完成极性校准
         set_error(ERROR_HALL_NOT_CALIBRATED_YET);
         return false;
     }
 
     // We use shadow_count_ to do the calibration, but the offset is used by count_in_cpr_
     // Therefore we have to sync them for calibration
-    shadow_count_ = count_in_cpr_;
+    shadow_count_ = count_in_cpr_; // 多圈累计编码器计数 = 单圈编码器计数
 
-    CRITICAL_SECTION() {
+    CRITICAL_SECTION() { // 开环拖动
         // Reset state variables
         axis_->open_loop_controller_.Idq_setpoint_ = {0.0f, 0.0f};
         axis_->open_loop_controller_.Vdq_setpoint_ = {0.0f, 0.0f};
         axis_->open_loop_controller_.phase_ = 0.0f;
         axis_->open_loop_controller_.phase_vel_ = 0.0f;
 
-        float max_current_ramp = axis_->motor_.config_.calibration_current / start_lock_duration * 2.0f;
+        float max_current_ramp = axis_->motor_.config_.calibration_current / start_lock_duration * 2.0f; // 最大电流斜坡
         axis_->open_loop_controller_.max_current_ramp_ = max_current_ramp;
         axis_->open_loop_controller_.max_voltage_ramp_ = max_current_ramp;
         axis_->open_loop_controller_.max_phase_vel_ramp_ = INFINITY;
@@ -376,6 +398,7 @@ bool Encoder::run_offset_calibration() {
     axis_->motor_.arm(&axis_->motor_.current_control_);
 
     // go to start position of forward scan for start_lock_duration to get ready to scan
+    // 预定位
     for (size_t i = 0; i < (size_t)(start_lock_duration * 1000.0f); ++i) {
         if (!axis_->motor_.is_armed_) {
             return false; // TODO: return "disarmed" error code
@@ -388,9 +411,9 @@ bool Encoder::run_offset_calibration() {
     }
 
 
-    int32_t init_enc_val = shadow_count_;
-    uint32_t num_steps = 0;
-    int64_t encvaluesum = 0;
+    int32_t init_enc_val = shadow_count_; // 编码器数值
+    uint32_t num_steps = 0; // 编号步数
+    int64_t encvaluesum = 0; // 累加的编码器读数
 
     CRITICAL_SECTION() {
         axis_->open_loop_controller_.target_vel_ = config_.calib_scan_omega;
@@ -399,7 +422,7 @@ bool Encoder::run_offset_calibration() {
 
     // scan forward
     while ((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_) {
-        bool reached_target_dist = axis_->open_loop_controller_.total_distance_.any().value_or(-INFINITY) >= config_.calib_scan_distance;
+        bool reached_target_dist = axis_->open_loop_controller_.total_distance_.any().value_or(-INFINITY) >= config_.calib_scan_distance; // 已到达目标距离
         if (reached_target_dist) {
             break;
         }
@@ -423,8 +446,8 @@ bool Encoder::run_offset_calibration() {
     }
 
     // Check CPR
-    float elec_rad_per_enc = axis_->motor_.config_.pole_pairs * 2 * M_PI * (1.0f / (float)(config_.cpr));
-    float expected_encoder_delta = config_.calib_scan_distance / elec_rad_per_enc;
+    float elec_rad_per_enc = axis_->motor_.config_.pole_pairs * 2 * M_PI * (1.0f / (float)(config_.cpr)); // 电角度弧度每编码器
+    float expected_encoder_delta = config_.calib_scan_distance / elec_rad_per_enc; // 预期编码器增量
     calib_scan_response_ = std::abs(shadow_count_ - init_enc_val);
     if (std::abs(calib_scan_response_ - expected_encoder_delta) / expected_encoder_delta > config_.calib_range) {
         set_error(ERROR_CPR_POLEPAIRS_MISMATCH);
@@ -438,7 +461,7 @@ bool Encoder::run_offset_calibration() {
 
     // scan backwards
     while ((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_) {
-        bool reached_target_dist = axis_->open_loop_controller_.total_distance_.any().value_or(INFINITY) <= 0.0f;
+        bool reached_target_dist = axis_->open_loop_controller_.total_distance_.any().value_or(INFINITY) <= 0.0f; // 已到达目标距离
         if (reached_target_dist) {
             break;
         }
@@ -452,16 +475,18 @@ bool Encoder::run_offset_calibration() {
         return false;
     }
 
+    // 编码器相位偏移
     axis_->motor_.disarm();
 
     config_.phase_offset = encvaluesum / num_steps;
-    int32_t residual = encvaluesum - ((int64_t)config_.phase_offset * (int64_t)num_steps);
+    int32_t residual = encvaluesum - ((int64_t)config_.phase_offset * (int64_t)num_steps); // 残差
     config_.phase_offset_float = (float)residual / (float)num_steps + 0.5f;  // add 0.5 to center-align state to phase
 
     is_ready_ = true;
     return true;
 }
 
+// 解码霍尔，hall_state 表示霍尔状态，hall_cnt 表示霍尔计数
 static bool decode_hall(uint8_t hall_state, int32_t* hall_cnt) {
     switch (hall_state) {
         case 0b001: *hall_cnt = 0; return true;
@@ -474,17 +499,18 @@ static bool decode_hall(uint8_t hall_state, int32_t* hall_cnt) {
     }
 }
 
+// 编码器原始数据采样
 void Encoder::sample_now() {
     switch (mode_) {
-        case MODE_INCREMENTAL: {
+        case MODE_INCREMENTAL: { // 增量式编码器（ABZ）
             tim_cnt_sample_ = (int16_t)timer_->Instance->CNT;
         } break;
 
-        case MODE_HALL: {
+        case MODE_HALL: { // 霍尔编码器（HALL）
             // do nothing: samples already captured in general GPIO capture
         } break;
 
-        case MODE_SINCOS: {
+        case MODE_SINCOS: { // 正余弦编码器（SINCOS）
             sincos_sample_s_ = get_adc_relative_voltage(get_gpio(config_.sincos_gpio_pin_sin)) - 0.5f;
             sincos_sample_c_ = get_adc_relative_voltage(get_gpio(config_.sincos_gpio_pin_cos)) - 0.5f;
         } break;
@@ -493,9 +519,9 @@ void Encoder::sample_now() {
         case MODE_SPI_ABS_CUI:
         case MODE_SPI_ABS_AEAT:
         case MODE_SPI_ABS_RLS:
-        case MODE_SPI_ABS_MA732:
+        case MODE_SPI_ABS_MA732:// SPI 绝对值编码器
         {
-            abs_spi_start_transaction();
+            abs_spi_start_transaction(); // -> 回调abs_spi_cb()
             // Do nothing
         } break;
 
@@ -505,12 +531,15 @@ void Encoder::sample_now() {
     }
 
     // Sample all GPIO digital input data registers, used for HALL sensors for example.
+    // 当前迭代的索引
     for (size_t i = 0; i < sizeof(ports_to_sample) / sizeof(ports_to_sample[0]); ++i) {
         port_samples_[i] = ports_to_sample[i]->IDR;
     }
 }
 
+// 从已锁存的GPIO输入中读取引脚状态，gpio 表示本次操作使用的GPIO引脚
 bool Encoder::read_sampled_gpio(Stm32Gpio gpio) {
+    // 当前迭代的索引
     for (size_t i = 0; i < sizeof(ports_to_sample) / sizeof(ports_to_sample[0]); ++i) {
         if (ports_to_sample[i] == gpio.port_) {
             return port_samples_[i] & gpio.pin_mask_;
@@ -519,12 +548,14 @@ bool Encoder::read_sampled_gpio(Stm32Gpio gpio) {
     return false;
 }
 
+// 解码霍尔样本
 void Encoder::decode_hall_samples() {
     hall_state_ = (read_sampled_gpio(hallA_gpio_) ? 1 : 0)
                 | (read_sampled_gpio(hallB_gpio_) ? 2 : 0)
                 | (read_sampled_gpio(hallC_gpio_) ? 4 : 0);
 }
 
+// SPI编码器启动
 bool Encoder::abs_spi_start_transaction() {
     if (mode_ & MODE_FLAG_ABS){
         if (Stm32SpiArbiter::acquire_task(&spi_task_)) {
@@ -532,6 +563,7 @@ bool Encoder::abs_spi_start_transaction() {
             spi_task_.tx_buf = (uint8_t*)abs_spi_dma_tx_;
             spi_task_.rx_buf = (uint8_t*)abs_spi_dma_rx_;
             spi_task_.length = 1;
+            // ctx 表示调用方传递的上下文，success 表示操作是否成功
             spi_task_.on_complete = [](void* ctx, bool success) { ((Encoder*)ctx)->abs_spi_cb(success); };
             spi_task_.on_complete_ctx = this;
             spi_task_.next = nullptr;
@@ -544,6 +576,7 @@ bool Encoder::abs_spi_start_transaction() {
     return true;
 }
 
+// AMS奇偶校验，v 表示用于计算奇偶校验的编码器数据字
 uint8_t ams_parity(uint16_t v) {
     v ^= v >> 8;
     v ^= v >> 4;
@@ -552,6 +585,7 @@ uint8_t ams_parity(uint16_t v) {
     return v & 1;
 }
 
+// CUI奇偶校验，v 表示用于计算奇偶校验的编码器数据字
 uint8_t cui_parity(uint16_t v) {
     v ^= v >> 8;
     v ^= v >> 4;
@@ -559,8 +593,9 @@ uint8_t cui_parity(uint16_t v) {
     return ~v & 3;
 }
 
+// 绝对值SPI回调(采样编码器数据)
 void Encoder::abs_spi_cb(bool success) {
-    uint16_t pos;
+    uint16_t pos; // 位置
 
     if (!success) {
         goto done;
@@ -568,7 +603,7 @@ void Encoder::abs_spi_cb(bool success) {
 
     switch (mode_) {
         case MODE_SPI_ABS_AMS: {
-            uint16_t rawVal = abs_spi_dma_rx_[0];
+            uint16_t rawVal = abs_spi_dma_rx_[0]; // 原始数值
             // check if parity is correct (even) and error flag clear
             if (ams_parity(rawVal) || ((rawVal >> 14) & 1)) {
                 goto done;
@@ -577,7 +612,7 @@ void Encoder::abs_spi_cb(bool success) {
         } break;
 
         case MODE_SPI_ABS_CUI: {
-            uint16_t rawVal = abs_spi_dma_rx_[0];
+            uint16_t rawVal = abs_spi_dma_rx_[0]; // 原始数值
             // check if parity is correct
             if (cui_parity(rawVal)) {
                 goto done;
@@ -586,12 +621,12 @@ void Encoder::abs_spi_cb(bool success) {
         } break;
 
         case MODE_SPI_ABS_RLS: {
-            uint16_t rawVal = abs_spi_dma_rx_[0];
+            uint16_t rawVal = abs_spi_dma_rx_[0]; // 原始数值
             pos = (rawVal >> 2) & 0x3fff;
         } break;
 
         case MODE_SPI_ABS_MA732: {
-            uint16_t rawVal = abs_spi_dma_rx_[0];
+            uint16_t rawVal = abs_spi_dma_rx_[0]; // 原始数值
             pos = (rawVal >> 2) & 0x3fff;
         } break;
 
@@ -611,6 +646,7 @@ done:
     Stm32SpiArbiter::release_task(&spi_task_);
 }
 
+// 绝对值SPI片选引脚初始化
 void Encoder::abs_spi_cs_pin_init(){
     // Decode and init cs pin
 #if HW_VERSION_MAJOR == 4
@@ -627,16 +663,17 @@ void Encoder::abs_spi_cs_pin_init(){
 }
 
 // Note that this may return counts +1 or -1 without any wrapping
+// 霍尔模型，internal_pos 表示内部位置
 int32_t Encoder::hall_model(float internal_pos) {
-    int32_t base_cnt = (int32_t)std::floor(internal_pos);
+    int32_t base_cnt = (int32_t)std::floor(internal_pos); // 基准计数
 
-    float pos_in_range = fmodf_pos(internal_pos, 6.0f);
-    int pos_idx = (int)pos_in_range;
+    float pos_in_range = fmodf_pos(internal_pos, 6.0f); // 位置in范围
+    int pos_idx = (int)pos_in_range; // 位置索引
     if (pos_idx == 6) pos_idx = 5; // in case of rounding error
-    int next_i = (pos_idx == 5) ? 0 : pos_idx+1;
+    int next_i = (pos_idx == 5) ? 0 : pos_idx+1; // 下一项i
 
-    float below_edge = config_.hall_edge_phcnt[pos_idx];
-    float above_edge = config_.hall_edge_phcnt[next_i];
+    float below_edge = config_.hall_edge_phcnt[pos_idx]; // 低于边沿
+    float above_edge = config_.hall_edge_phcnt[next_i]; // 高于边沿
 
     // if we are blow the "below" edge, we are the count under
     if (wrap_pm(pos_in_range - below_edge, 6.0f) < 0.0f)
@@ -648,15 +685,17 @@ int32_t Encoder::hall_model(float internal_pos) {
     return base_cnt;
 }
 
+// 更新编码器计数、位置、速度和电角度估计
 bool Encoder::update() {
     // update internal encoder state.
-    int32_t delta_enc = 0;
-    int32_t pos_abs_latched = pos_abs_; //LATCH
+    int32_t delta_enc = 0; // 增量编码器
+    int32_t pos_abs_latched = pos_abs_; // 位置绝对值锁存 | LATCH
 
     switch (mode_) {
         case MODE_INCREMENTAL: {
             //TODO: use count_in_cpr_ instead as shadow_count_ can overflow
             //or use 64 bit
+            // 增量编码器16
             int16_t delta_enc_16 = (int16_t)tim_cnt_sample_ - (int16_t)shadow_count_;
             delta_enc = (int32_t)delta_enc_16; //sign extend
         } break;
@@ -667,12 +706,12 @@ bool Encoder::update() {
                 states_seen_count_[hall_state_]++;
             }
             if (config_.hall_polarity_calibrated) {
-                int32_t hall_cnt;
+                int32_t hall_cnt; // 霍尔计数
                 if (decode_hall((hall_state_ ^ config_.hall_polarity), &hall_cnt)) {
                     if (calibrate_hall_phase_) {
                         if (sample_hall_phase_ && last_hall_cnt_.has_value()) {
-                            int mod_hall_cnt = mod(hall_cnt - last_hall_cnt_.value(), 6);
-                            size_t edge_idx;
+                            int mod_hall_cnt = mod(hall_cnt - last_hall_cnt_.value(), 6); // 调制量霍尔计数
+                            size_t edge_idx; // 边沿索引
                             if (mod_hall_cnt == 0) { goto skip; } // no count - do nothing
                             else if (mod_hall_cnt == 1) { // counted up
                                 edge_idx = hall_cnt;
@@ -683,18 +722,18 @@ bool Encoder::update() {
                                 return false;
                             }
 
-                            auto maybe_phase = axis_->open_loop_controller_.phase_.any();
+                            auto maybe_phase = axis_->open_loop_controller_.phase_.any(); // 尝试相位
                             if (maybe_phase) {
-                                float phase = maybe_phase.value();
+                                float phase = maybe_phase.value(); // 相位
                                 // Early increment to get the right divisor in recursive average
                                 hall_phase_calib_seen_count_[edge_idx]++;
-                                float& edge_phase = config_.hall_edge_phcnt[edge_idx];
+                                float& edge_phase = config_.hall_edge_phcnt[edge_idx]; // 边沿相位
                                 if (hall_phase_calib_seen_count_[edge_idx] == 1)
                                     edge_phase = phase;
                                 else {
                                     // circularly wrapped recursive average
                                     edge_phase += (phase - edge_phase) / hall_phase_calib_seen_count_[edge_idx];
-                                    edge_phase = wrap_pm_pi(edge_phase);
+                                    edge_phase = wrap_pm_pi(edge_phase); // 相位平均
                                 }
                             }
                         }
@@ -718,8 +757,8 @@ bool Encoder::update() {
         } break;
 
         case MODE_SINCOS: {
-            float phase = fast_atan2(sincos_sample_s_, sincos_sample_c_);
-            int fake_count = (int)(1000.0f * phase);
+            float phase = fast_atan2(sincos_sample_s_, sincos_sample_c_); // 相位
+            int fake_count = (int)(1000.0f * phase); // 模拟计数
             //CPR = 6283 = 2pi * 1k
 
             delta_enc = fake_count - count_in_cpr_;
@@ -759,21 +798,22 @@ bool Encoder::update() {
         } break;
     }
 
-    shadow_count_ += delta_enc;
-    count_in_cpr_ += delta_enc;
+    shadow_count_ += delta_enc; // 多圈位置
+    count_in_cpr_ += delta_enc; // 单圈位置
     count_in_cpr_ = mod(count_in_cpr_, config_.cpr);
 
     if(mode_ & MODE_FLAG_ABS)
         count_in_cpr_ = pos_abs_latched;
 
     // Memory for pos_circular
-    float pos_cpr_counts_last = pos_cpr_counts_;
+    float pos_cpr_counts_last = pos_cpr_counts_; // 位置每转计数计数上次
 
     //// run pll (for now pll is in units of encoder counts)
     // Predict current pos
     pos_estimate_counts_ += current_meas_period * vel_estimate_counts_;
     pos_cpr_counts_      += current_meas_period * vel_estimate_counts_;
     // Encoder model
+    // encoder_model 表示编码器模型，internal_pos 表示内部位置
     auto encoder_model = [this](float internal_pos)->int32_t {
         if (config_.mode == MODE_HALL)
             return hall_model(internal_pos);
@@ -781,8 +821,8 @@ bool Encoder::update() {
             return (int32_t)std::floor(internal_pos);
     };
     // discrete phase detector
-    float delta_pos_counts = (float)(shadow_count_ - encoder_model(pos_estimate_counts_));
-    float delta_pos_cpr_counts = (float)(count_in_cpr_ - encoder_model(pos_cpr_counts_));
+    float delta_pos_counts = (float)(shadow_count_ - encoder_model(pos_estimate_counts_)); // 增量位置计数
+    float delta_pos_cpr_counts = (float)(count_in_cpr_ - encoder_model(pos_cpr_counts_)); // 增量位置每转计数计数
     delta_pos_cpr_counts = wrap_pm(delta_pos_cpr_counts, (float)(config_.cpr));
     delta_pos_cpr_counts_ += 0.1f * (delta_pos_cpr_counts - delta_pos_cpr_counts_); // for debug
     // pll feedback
@@ -790,7 +830,8 @@ bool Encoder::update() {
     pos_cpr_counts_ += current_meas_period * pll_kp_ * delta_pos_cpr_counts;
     pos_cpr_counts_ = fmodf_pos(pos_cpr_counts_, (float)(config_.cpr));
     vel_estimate_counts_ += current_meas_period * pll_ki_ * delta_pos_cpr_counts;
-    bool snap_to_zero_vel = false;
+
+    bool snap_to_zero_vel = false; // 对齐到零点速度
     if (std::abs(vel_estimate_counts_) < 0.5f * current_meas_period * pll_ki_) {
         vel_estimate_counts_ = 0.0f;  //align delta-sigma on zero to prevent jitter
         snap_to_zero_vel = true;
@@ -803,12 +844,13 @@ bool Encoder::update() {
     // TODO: we should strictly require that this value is from the previous iteration
     // to avoid spinout scenarios. However that requires a proper way to reset
     // the encoder from error states.
-    float pos_circular = pos_circular_.any().value_or(0.0f);
+    float pos_circular = pos_circular_.any().value_or(0.0f); // 位置周期性
     pos_circular +=  wrap_pm((pos_cpr_counts_ - pos_cpr_counts_last) / (float)config_.cpr, 1.0f);
     pos_circular = fmodf_pos(pos_circular, axis_->controller_.config_.circular_setpoint_range);
     pos_circular_ = pos_circular;
 
     //// run encoder count interpolation
+    // 编码器计数插值
     int32_t corrected_enc = count_in_cpr_ - config_.phase_offset;
     // if we are stopped, make sure we don't randomly drift
     if (snap_to_zero_vel || !config_.enable_phase_interpolation) {
@@ -826,12 +868,13 @@ bool Encoder::update() {
         if (interpolation_ > 1.0f) interpolation_ = 1.0f;
         if (interpolation_ < 0.0f) interpolation_ = 0.0f;
     }
-    float interpolated_enc = corrected_enc + interpolation_;
+    float interpolated_enc = corrected_enc + interpolation_; // 插值后编码器
 
     //// compute electrical phase
     //TODO avoid recomputing elec_rad_per_enc every time
+    // 电角度弧度每编码器
     float elec_rad_per_enc = axis_->motor_.config_.pole_pairs * 2 * M_PI * (1.0f / (float)(config_.cpr));
-    float ph = elec_rad_per_enc * (interpolated_enc - config_.phase_offset_float);
+    float ph = elec_rad_per_enc * (interpolated_enc - config_.phase_offset_float); // 霍尔状态对应的相位区间
     
     if (is_ready_) {
         phase_ = wrap_pm_pi(ph) * config_.direction;

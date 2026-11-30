@@ -59,7 +59,7 @@
 #include "main.h"
 
 /* DMA memory to memory transfer handles -------------------------------------*/
-extern void _Error_Handler(char*, int);
+extern void _Error_Handler(char*, int); // 处理初始化或运行错误
 
 /* USER CODE BEGIN Includes */
 
@@ -69,7 +69,7 @@ extern void _Error_Handler(char*, int);
 
 /* USER CODE END Private defines */
 
-void MX_DMA_Init(void);
+void MX_DMA_Init(void); // 初始化DMA外设配置
 
 /* USER CODE BEGIN Prototypes */
 

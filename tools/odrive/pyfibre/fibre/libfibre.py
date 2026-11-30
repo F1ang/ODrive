@@ -17,6 +17,7 @@ import sys
 #import tracemalloc
 #tracemalloc.start(10)
 
+# 库名称列表
 lib_names = {
     ('Linux', 'x86_64'): 'libfibre-linux-amd64.so',
     ('Linux', 'armv7l'): 'libfibre-linux-armhf.so',
@@ -25,24 +26,31 @@ lib_names = {
     ('Darwin', 'x86_64'): 'libfibre-macos-x86.dylib'
 }
 
+# 系统描述符
 system_desc = (platform.system(), platform.machine())
 
+# 脚本方向
 script_dir = os.path.dirname(os.path.realpath(__file__))
+# FibreC++路径列表
 fibre_cpp_paths = [
     os.path.join(os.path.dirname(os.path.dirname(script_dir)), "cpp"),
     os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(script_dir)))), "Firmware", "fibre-cpp")
 ]
 
+# 获取首个，lst 表示列表，predicate 表示判定函数，default 表示默认
 def get_first(lst, predicate, default):
+    # 条目
     for item in lst:
         if predicate(item):
             return item
     return default
 
 if not system_desc in lib_names:
+    # FibreC++路径
     fibre_cpp_path = get_first(fibre_cpp_paths, os.path.isdir, None)
 
     if fibre_cpp_path is None:
+        # 指令
         instructions = ("Go to https://github.com/samuelsadok/fibre-cpp for "
             "instructions on how to compile libfibre. Once you have compiled it, "
             "add it to this folder.")
@@ -52,10 +60,14 @@ if not system_desc in lib_names:
 
     raise ModuleNotFoundError("libfibre is not supported on your platform ({} {}). {}".format(*system_desc, instructions))
 
+# 库名称
 lib_name = lib_names[system_desc]
+# 搜索路径列表
 search_paths = fibre_cpp_paths + [script_dir]
 
+# 库路径
 lib_path = get_first(
+    # 用于查找本地库文件的目录
     (os.path.join(p, lib_name) for p in search_paths),
     os.path.isfile, None)
 
@@ -70,57 +82,85 @@ if os.path.getsize(lib_path) < 1000:
         " 4. Run `git lfs pull`".format(lib_path, os.path.dirname(lib_path)))
 
 if os.name == 'nt':
+  # 动态库方向
   dll_dir = os.path.dirname(lib_path)
   try:
     # New way in python 3.8+
     os.add_dll_directory(dll_dir)
   except:
     os.environ['PATH'] = dll_dir + os.pathsep + os.environ['PATH']
+  # 库
   lib = windll.LoadLibrary(lib_path)
 else:
   lib = cdll.LoadLibrary(lib_path)
 
 # libfibre definitions --------------------------------------------------------#
 
+# Post签名
 PostSignature = CFUNCTYPE(c_int, CFUNCTYPE(None, c_void_p), POINTER(c_int))
+# 注册事件签名
 RegisterEventSignature = CFUNCTYPE(c_int, c_int, c_uint32, CFUNCTYPE(None, c_void_p, c_int), POINTER(c_int))
+# 注销事件签名
 DeregisterEventSignature = CFUNCTYPE(c_int, c_int)
+# 调用延后签名
 CallLaterSignature = CFUNCTYPE(c_void_p, c_float, CFUNCTYPE(None, c_void_p), POINTER(c_int))
+# 取消定时器签名
 CancelTimerSignature = CFUNCTYPE(c_int, c_void_p)
 
+# 处理已发现对象签名
 OnFoundObjectSignature = CFUNCTYPE(None, c_void_p, c_void_p, c_void_p)
+# 处理丢失对象签名
 OnLostObjectSignature = CFUNCTYPE(None, c_void_p, c_void_p)
+# 处理已停止签名
 OnStoppedSignature = CFUNCTYPE(None, c_void_p, c_int)
 
+# 处理属性已添加签名
 OnAttributeAddedSignature = CFUNCTYPE(None, c_void_p, c_void_p, c_void_p, c_size_t, c_void_p, c_void_p, c_size_t)
+# 处理属性已移除签名
 OnAttributeRemovedSignature = CFUNCTYPE(None, c_void_p, c_void_p)
+# 处理函数已添加签名
 OnFunctionAddedSignature = CFUNCTYPE(None, c_void_p, c_void_p, c_void_p, c_size_t, POINTER(c_char_p), POINTER(c_char_p), POINTER(c_char_p), POINTER(c_char_p))
+# 处理函数已移除签名
 OnFunctionRemovedSignature = CFUNCTYPE(None, c_void_p, c_void_p)
 
+# 处理调用已完成签名
 OnCallCompletedSignature = CFUNCTYPE(c_int, c_void_p, c_int, c_void_p, c_void_p, POINTER(c_void_p), POINTER(c_size_t), POINTER(c_void_p), POINTER(c_size_t))
+# 处理发送已完成签名
 OnTxCompletedSignature = CFUNCTYPE(None, c_void_p, c_void_p, c_int, c_void_p)
+# 处理接收已完成签名
 OnRxCompletedSignature = CFUNCTYPE(None, c_void_p, c_void_p, c_int, c_void_p)
 
+# kFibre成功
 kFibreOk = 0
+# kFibre忙
 kFibreBusy = 1
+# kFibre已取消
 kFibreCancelled = 2
+# kFibre已关闭
 kFibreClosed = 3
+# kFibre无效参数
 kFibreInvalidArgument = 4
+# kFibre内部错误
 kFibreInternalError = 5
+# kFibre协议错误
 kFibreProtocolError = 6
+# kFibre主机不可达
 kFibreHostUnreachable = 7
 
 class LibFibreVersion(Structure):
+    # 字段
     _fields_ = [
         ("major", c_uint16),
         ("minor", c_uint16),
         ("patch", c_uint16),
     ]
 
+    # 返回便于调试的对象描述
     def __repr__(self):
         return "{}.{}.{}".format(self.major, self.minor, self.patch)
 
 class LibFibreEventLoop(Structure):
+    # 字段
     _fields_ = [
         ("post", PostSignature),
         ("register_event", RegisterEventSignature),
@@ -129,62 +169,77 @@ class LibFibreEventLoop(Structure):
         ("cancel_timer", CancelTimerSignature),
     ]
 
+# libfibre获取版本
 libfibre_get_version = lib.libfibre_get_version
 libfibre_get_version.argtypes = []
 libfibre_get_version.restype = POINTER(LibFibreVersion)
 
+# 版本
 version = libfibre_get_version().contents
 if (version.major, version.minor) != (0, 1):
     raise Exception("Incompatible libfibre version: {}".format(version))
 
+# 初始化Fibre运行环境并返回库上下文
 libfibre_open = lib.libfibre_open
 libfibre_open.argtypes = [LibFibreEventLoop]
 libfibre_open.restype = c_void_p
 
+# 关闭Fibre运行环境并释放上下文
 libfibre_close = lib.libfibre_close
 libfibre_close.argtypes = [c_void_p]
 libfibre_close.restype = None
 
+# 在指定通信后端上建立通信域
 libfibre_open_domain = lib.libfibre_open_domain
 libfibre_open_domain.argtypes = [c_void_p, c_char_p, c_size_t]
 libfibre_open_domain.restype = c_void_p
 
+# 关闭通信域并释放相关资源
 libfibre_close_domain = lib.libfibre_close_domain
 libfibre_close_domain.argtypes = [c_void_p]
 libfibre_close_domain.restype = None
 
+# 在通信域内开始发现远端对象
 libfibre_start_discovery = lib.libfibre_start_discovery
 libfibre_start_discovery.argtypes = [c_void_p, c_void_p, OnFoundObjectSignature, OnLostObjectSignature, OnStoppedSignature, c_void_p]
 libfibre_start_discovery.restype = None
 
+# 停止发现并撤销对应的发现句柄
 libfibre_stop_discovery = lib.libfibre_stop_discovery
 libfibre_stop_discovery.argtypes = [c_void_p]
 libfibre_stop_discovery.restype = None
 
+# libfibre订阅到接口
 libfibre_subscribe_to_interface = lib.libfibre_subscribe_to_interface
 libfibre_subscribe_to_interface.argtypes = [c_void_p, OnAttributeAddedSignature, OnAttributeRemovedSignature, OnFunctionAddedSignature, OnFunctionRemovedSignature, c_void_p]
 libfibre_subscribe_to_interface.restype = None
 
+# libfibre获取属性
 libfibre_get_attribute = lib.libfibre_get_attribute
 libfibre_get_attribute.argtypes = [c_void_p, c_void_p, POINTER(c_void_p)]
 libfibre_get_attribute.restype = c_int
 
+# libfibre调用
 libfibre_call = lib.libfibre_call
 libfibre_call.argtypes = [c_void_p, POINTER(c_void_p), c_int, c_void_p, c_size_t, c_void_p, c_size_t, POINTER(c_void_p), POINTER(c_void_p), OnCallCompletedSignature, c_void_p]
 libfibre_call.restype = c_int
 
+# 通过发送流开始异步发送
 libfibre_start_tx = lib.libfibre_start_tx
 libfibre_start_tx.argtypes = [c_void_p, c_char_p, c_size_t, OnTxCompletedSignature, c_void_p]
 libfibre_start_tx.restype = None
 
+# 取消正在进行的异步发送
 libfibre_cancel_tx = lib.libfibre_cancel_tx
 libfibre_cancel_tx.argtypes = [c_void_p]
 libfibre_cancel_tx.restype = None
 
+# 通过接收流开始异步读取
 libfibre_start_rx = lib.libfibre_start_rx
 libfibre_start_rx.argtypes = [c_void_p, c_char_p, c_size_t, OnRxCompletedSignature, c_void_p]
 libfibre_start_rx.restype = None
 
+# 取消正在进行的异步读取
 libfibre_cancel_rx = lib.libfibre_cancel_rx
 libfibre_cancel_rx.argtypes = [c_void_p]
 libfibre_cancel_rx.restype = None
@@ -193,9 +248,11 @@ libfibre_cancel_rx.restype = None
 # libfibre wrapper ------------------------------------------------------------#
 
 class ObjectLostError(Exception):
+    # 初始化实例
     def __init__(self):
         super(Exception, self).__init__("the object disappeared")
 
+# 获取异常，status 表示状态
 def _get_exception(status):
     if status == kFibreOk:
         return None
@@ -218,15 +275,23 @@ class StructCodec():
     """
     Generic serializer/deserializer based on struct pack
     """
+    # 初始化实例，struct_format 为struct格式，target_type 表示目标类型
     def __init__(self, struct_format, target_type):
+        # struct格式
         self._struct_format = struct_format
+        # 目标类型
         self._target_type = target_type
+    # 获取长度
     def get_length(self):
         return struct.calcsize(self._struct_format)
+    # 序列化，libfibre 表示与底层Fibre通信库交互的接口，value 表示值
     def serialize(self, libfibre, value):
+        # 值
         value = self._target_type(value)
         return struct.pack(self._struct_format, value)
+    # 反序列化，libfibre 表示与底层Fibre通信库交互的接口，buffer 表示缓冲区
     def deserialize(self, libfibre, buffer):
+        # 值
         value = struct.unpack(self._struct_format, buffer)
         value = value[0] if len(value) == 1 else value
         return self._target_type(value)
@@ -238,8 +303,10 @@ class ObjectPtrCodec():
     libfibre transcodes object references internally from/to something that can
     be sent over the wire and understood by the remote instance.
     """
+    # 获取长度
     def get_length(self):
         return struct.calcsize("P")
+    # 序列化，libfibre 表示与底层Fibre通信库交互的接口，value 表示值
     def serialize(self, libfibre, value):
         if value is None:
             return struct.pack("P", 0)
@@ -248,11 +315,14 @@ class ObjectPtrCodec():
             return struct.pack("P", value._obj_handle)
         else:
             raise TypeError("Expected value of type RemoteObject or None but got '{}'. An example for a RemoteObject is this expression: odrv0.axis0.controller._input_pos_property".format(type(value).__name__))
+    # 反序列化，libfibre 表示与底层Fibre通信库交互的接口，buffer 表示缓冲区
     def deserialize(self, libfibre, buffer):
+        # 句柄
         handle = struct.unpack("P", buffer)[0]
         return None if handle == 0 else libfibre._objects[handle]
 
 
+# 编解码器
 codecs = {
     'int8': StructCodec("<b", int),
     'uint8': StructCodec("<B", int),
@@ -267,26 +337,36 @@ codecs = {
     'object_ref': ObjectPtrCodec()
 }
 
+# 解码参数列表，arg_names 表示参数名称列表，codec_names 表示编解码器名称列表
 def decode_arg_list(arg_names, codec_names):
+    # 当前迭代的索引
     for i in count(0):
         if arg_names[i] is None or codec_names[i] is None:
             break
+        # 参数名称
         arg_name = arg_names[i].decode('utf-8')
+        # 编解码器名称
         codec_name = codec_names[i].decode('utf-8')
         if not codec_name in codecs:
             raise Exception("unsupported codec {}".format(codec_name))
         yield arg_name, codec_name, codecs[codec_name]
 
+# 插入使用新标识符，dictionary 表示字典，val 表示数值
 def insert_with_new_id(dictionary, val):
+    # key 表示键，x 表示当前候选值或回调上下文
     key = next(x for x in count(1) if x not in set(dictionary.keys()))
     dictionary[key] = val
     return key
 
 # Runs a function on a foreign event loop and blocks until the function is done.
+# 运行协程线程安全，loop 表示循环，func 表示待调用的函数
 def run_coroutine_threadsafe(loop, func):
+    # 异步结果
     future = concurrent.futures.Future()
+    # 函数异步
     async def func_async():
         try:
+            # 操作结果
             result = func()
             if hasattr(result, '__await__'):
                 result = await result
@@ -299,24 +379,39 @@ def run_coroutine_threadsafe(loop, func):
 class TxStream():
     """Python wrapper for libfibre's LibFibreTxStream interface"""
 
+    # 初始化实例，libfibre 表示与底层Fibre通信库交互的接口，tx_stream_handle 表示发送数据流句柄
     def __init__(self, libfibre, tx_stream_handle):
+        # 与底层Fibre通信库交互的接口
         self._libfibre = libfibre
+        # 发送数据流句柄
         self._tx_stream_handle = tx_stream_handle
+        # 异步结果
         self._future = None
+        # 待发送数据缓冲区
         self._tx_buf = None
+        # c处理发送已完成
         self._c_on_tx_completed = OnTxCompletedSignature(self._on_tx_completed)
+        # 是否已关闭
         self.is_closed = False
 
+    # 发送已完成时的回调，ctx 表示调用方传递的上下文，tx_stream 表示发送数据流，status 表示状态
+    # tx_end 表示发送区间的尾后位置
     def _on_tx_completed(self, ctx, tx_stream, status, tx_end):
+        # 发送启动
         tx_start = cast(self._tx_buf, c_void_p).value
 
+        # n已写入
         n_written = tx_end - tx_start
         assert(n_written <= len(self._tx_buf))
+        # 异步结果
         future = self._future
+        # 异步结果
         self._future = None
+        # 待发送数据缓冲区
         self._tx_buf = None
         
         if status == kFibreClosed:
+            # 是否已关闭
             self.is_closed = True
         
         if status == kFibreOk or status == kFibreClosed:
@@ -324,6 +419,7 @@ class TxStream():
         else:
             future.set_exception(_get_exception(status))
 
+    # 写入，data 表示数据
     def write(self, data):
         """
         Writes the provided data to the stream. Not all bytes are guaranteed to
@@ -341,7 +437,9 @@ class TxStream():
         written or an Exception.
         """
         assert(self._future is None)
+        # _future 表示异步结果，future 表示异步结果
         self._future = future = self._libfibre.loop.create_future()
+        # 待发送数据缓冲区
         self._tx_buf = data # Retain a reference to the buffer to prevent it from being garbage collected
 
         libfibre_start_tx(self._tx_stream_handle,
@@ -350,6 +448,7 @@ class TxStream():
 
         return future
         
+    # 写入全部，data 表示数据
     async def write_all(self, data):
         """
         Writes all of the provided data to the stream or completes with an
@@ -363,7 +462,9 @@ class TxStream():
         """
 
         while True:
+            # n已写入
             n_written = await self.write(data)
+            # 数据
             data = data[n_written:]
             if len(data) == 0:
                 break
@@ -374,25 +475,41 @@ class TxStream():
 class RxStream():
     """Python wrapper for libfibre's LibFibreRxStream interface"""
 
+    # 初始化实例，libfibre 表示与底层Fibre通信库交互的接口，rx_stream_handle 表示接收数据流句柄
     def __init__(self, libfibre, rx_stream_handle):
+        # 与底层Fibre通信库交互的接口
         self._libfibre = libfibre
+        # 接收数据流句柄
         self._rx_stream_handle = rx_stream_handle
+        # 异步结果
         self._future = None
+        # 接收数据缓冲区
         self._rx_buf = None
+        # c处理接收已完成
         self._c_on_rx_completed = OnRxCompletedSignature(self._on_rx_completed)
+        # 是否已关闭
         self.is_closed = False
 
+    # 接收已完成时的回调，ctx 表示调用方传递的上下文，rx_stream 表示接收数据流，status 表示状态
+    # rx_end 表示接收区间的尾后位置
     def _on_rx_completed(self, ctx, rx_stream, status, rx_end):
+        # 接收启动
         rx_start = cast(self._rx_buf, c_void_p).value
 
+        # n读取
         n_read = rx_end - rx_start
         assert(n_read <= len(self._rx_buf))
+        # 数据
         data = self._rx_buf[:n_read]
+        # 异步结果
         future = self._future
+        # 异步结果
         self._future = None
+        # 接收数据缓冲区
         self._rx_buf = None
         
         if status == kFibreClosed:
+            # 是否已关闭
             self.is_closed = True
         
         if status == kFibreOk or status == kFibreClosed:
@@ -400,6 +517,7 @@ class RxStream():
         else:
             future.set_exception(_get_exception(status))
 
+    # 读取，n_read 为n读取
     def read(self, n_read):
         """
         Reads up to the specified number of bytes from the stream.
@@ -415,7 +533,9 @@ class RxStream():
         bytes that were read or completes with an Exception.
         """
         assert(self._future is None)
+        # _future 表示异步结果，future 表示异步结果
         self._future = future = self._libfibre.loop.create_future()
+        # 接收数据缓冲区
         self._rx_buf = bytes(n_read)
 
         libfibre_start_rx(self._rx_stream_handle,
@@ -424,6 +544,7 @@ class RxStream():
 
         return future
         
+    # 读取全部，n_read 为n读取
     async def read_all(self, n_read):
         """
         Reads the specified number of bytes from the stream or throws an
@@ -436,8 +557,10 @@ class RxStream():
         an Exception.
         """
 
+        # 数据
         data = bytes()
         while True:
+            # 数据块
             chunk = await self.read(n_read - len(data))
             data += chunk
             if n_read == len(data):
@@ -453,38 +576,55 @@ class Call(object):
     This call behaves as you would expect an async generator to behave. This is
     used to provide compatibility down to Python 3.5.
     """
+    # 初始化实例，func 表示待调用的函数
     def __init__(self, func):
+        # 待调用的函数
         self._func = func
+        # 调用句柄
         self._call_handle = c_void_p(0)
+        # 是否已启动
         self._is_started = False
+        # 是否应关闭
         self._should_close = False
+        # 是否已关闭
         self._is_closed = False
+        # 待发送数据缓冲区
         self._tx_buf = None
 
+    # 执行aiter
     def __aiter__(self):
         return self
 
+    # 执行asend，val 表示数值
     async def asend(self, val):
         assert(self._is_started == (not val is None))
         if not val is None:
+            # _rx_len 表示接收长度，_should_close 表示是否应关闭
             self._tx_buf, self._rx_len, self._should_close = val
         return await self.__anext__()
 
+    # 执行anext
     async def __anext__(self):
         if not self._is_started:
+            # 是否已启动
             self._is_started = True
             return None # This immitates the weird starting behavior of Python 3.6+ async generators iterators
 
         if self._is_closed:
             raise StopAsyncIteration
 
+        # 发送区间的尾后位置
         tx_end = c_void_p(0)
+        # 接收区间的尾后位置
         rx_end = c_void_p(0)
 
+        # 接收数据缓冲区
         rx_buf = b'\0' * self._rx_len
 
+        # 调用标识符
         call_id = insert_with_new_id(self._func._libfibre._calls, self)
 
+        # 状态
         status = libfibre_call(self._func._func_handle, byref(self._call_handle),
                 kFibreClosed if self._should_close else kFibreOk,
                 cast(self._tx_buf, c_char_p), len(self._tx_buf),
@@ -492,6 +632,7 @@ class Call(object):
                 byref(tx_end), byref(rx_end), self._func._libfibre.c_on_call_completed, call_id)
 
         if status == kFibreBusy:
+            # ag等待
             self.ag_await = self._func._libfibre.loop.create_future()
             status, tx_end, rx_end = await self.ag_await
             self.ag_await = None
@@ -499,15 +640,20 @@ class Call(object):
         if status != kFibreOk and status != kFibreClosed:
             raise _get_exception(status)
 
+        # n已写入
         n_written = tx_end - cast(self._tx_buf, c_void_p).value
+        # 待发送数据缓冲区
         self._tx_buf = self._tx_buf[n_written:]
+        # n读取
         n_read = rx_end - cast(rx_buf, c_void_p).value
         rx_buf = rx_buf[:n_read]
 
         if status != kFibreOk:
+            # 是否已关闭
             self._is_closed = True
         return self._tx_buf, rx_buf, self._is_closed
 
+    # 取消
     async def cancel():
         # TODO: this doesn't follow the official Python async generator protocol. Should implement aclose() instead.
         status = libfibre_call(self._func._func_handle, byref(self._call_handle), kFibreOk,
@@ -522,20 +668,32 @@ class RemoteFunction(object):
     """
     Represents a callable function that maps to a function call on a remote object.
     """
+    # 初始化实例，libfibre 表示与底层Fibre通信库交互的接口，func_handle 表示函数句柄，inputs 表示输入项
+    # outputs 表示输出项
     def __init__(self, libfibre, func_handle, inputs, outputs):
+        # 与底层Fibre通信库交互的接口
         self._libfibre = libfibre
+        # 函数句柄
         self._func_handle = func_handle
+        # 输入项
         self._inputs = inputs
+        # 输出项
         self._outputs = outputs
+        # _rx_size 表示接收大小，codec 表示编解码器
         self._rx_size = sum(codec.get_length() for _, _, codec in self._outputs)
 
+    # 异步调用，args 表示参数，cancellation_token 表示用于请求取消异步操作的令牌
     async def async_call(self, args, cancellation_token):
         #print("making call on " + hex(args[0]._obj_handle))
+        # 待发送数据缓冲区
         tx_buf = bytes()
+        # 当前迭代的索引
         for i, arg in enumerate(self._inputs):
             tx_buf += arg[2].serialize(self._libfibre, args[i])
+        # 接收数据缓冲区
         rx_buf = bytes()
 
+        # 异步生成器
         agen = Call(self)
         
         if not cancellation_token is None:
@@ -544,8 +702,10 @@ class RemoteFunction(object):
         try:
             assert(await agen.asend(None) is None)
 
+            # 是否已关闭
             is_closed = False
             while not is_closed:
+                # 接收数据块
                 tx_buf, rx_chunk, is_closed = await agen.asend((tx_buf, self._rx_size - len(rx_buf), True))
                 rx_buf += rx_chunk
 
@@ -555,8 +715,11 @@ class RemoteFunction(object):
 
         assert(len(rx_buf) == self._rx_size)
 
+        # 输出项
         outputs = []
+        # 参数
         for arg in self._outputs:
+            # 参数长度
             arg_length = arg[2].get_length()
             outputs.append(arg[2].deserialize(self._libfibre, rx_buf[:arg_length]))
             rx_buf = rx_buf[arg_length:]
@@ -568,6 +731,7 @@ class RemoteFunction(object):
         else:
             return tuple(outputs)
 
+    # 处理对实例的调用，args 表示参数，cancellation_token 表示用于请求取消异步操作的令牌
     def __call__(self, *args, cancellation_token = None):
         """
         Starts invoking the remote function. The first argument is usually a
@@ -584,13 +748,18 @@ class RemoteFunction(object):
         if (len(self._inputs) != len(args)):
             raise TypeError("expected {} arguments but have {}".format(len(self._inputs), len(args)))
 
+        # 协程
         coro = self.async_call(args, cancellation_token)
         return asyncio.ensure_future(coro, loop=self._libfibre.loop)
 
+    # 获取，instance 表示实例，owner 表示所属对象
     def __get__(self, instance, owner):
         return MethodType(self, instance) if instance else self
 
+    # 导出，name 表示名称
     def _dump(self, name):
+        # print_arglist 表示打印参数列表，arglist 表示参数列表，arg_name 表示参数名称
+        # codec_name 表示编解码器名称，codec 表示编解码器
         print_arglist = lambda arglist: ", ".join("{}: {}".format(arg_name, codec_name) for arg_name, codec_name, codec in arglist)
         return "{}({}){}".format(name,
             print_arglist(self._inputs),
@@ -599,20 +768,33 @@ class RemoteFunction(object):
             " -> (" + print_arglist(self._outputs) + ")")
 
 class RemoteAttribute(object):
+    # 初始化实例，libfibre 表示与底层Fibre通信库交互的接口，attr_handle 表示属性句柄
+    # intf_handle 表示接口句柄，intf_name 表示接口名称，magic_getter 表示标记值读取函数
+    # magic_setter 表示标记值设置函数
     def __init__(self, libfibre, attr_handle, intf_handle, intf_name, magic_getter, magic_setter):
+        # 与底层Fibre通信库交互的接口
         self._libfibre = libfibre
+        # 属性句柄
         self._attr_handle = attr_handle
+        # 接口句柄
         self._intf_handle = intf_handle
+        # 接口名称
         self._intf_name = intf_name
+        # 标记值读取函数
         self._magic_getter = magic_getter
+        # 标记值设置函数
         self._magic_setter = magic_setter
 
+    # 获取对象，instance 表示实例
     def _get_obj(self, instance):
+        # 对象句柄
         obj_handle = c_void_p(0)
+        # 状态
         status = libfibre_get_attribute(instance._obj_handle, self._attr_handle, byref(obj_handle))
         if status != kFibreOk:
             raise _get_exception(status)
         
+        # 对象
         obj = self._libfibre._load_py_obj(obj_handle.value, self._intf_handle)
         if obj in instance._children:
             self._libfibre._release_py_obj(obj_handle.value)
@@ -622,6 +804,7 @@ class RemoteAttribute(object):
 
         return obj
 
+    # 获取，instance 表示实例，owner 表示所属对象
     def __get__(self, instance, owner):
         if not instance:
             return self
@@ -638,6 +821,7 @@ class RemoteAttribute(object):
         else:
             return self._get_obj(instance)
 
+    # 设置，instance 表示实例，val 表示数值
     def __set__(self, instance, val):
         if self._magic_setter:
             return self._get_obj(instance).exchange(val)
@@ -645,8 +829,10 @@ class RemoteAttribute(object):
             raise Exception("this attribute cannot be written to")
 
 class EmptyInterface():
+    # 返回对象的文本表示
     def __str__(self):
         return "[lost object]"
+    # 返回便于调试的对象描述
     def __repr__(self):
         return self.__str__()
 
@@ -654,20 +840,29 @@ class RemoteObject(object):
     """
     Base class for interfaces of remote objects.
     """
+    # 已封闭
     __sealed__ = False
 
+    # 初始化实例，libfibre 表示与底层Fibre通信库交互的接口，obj_handle 表示对象句柄
     def __init__(self, libfibre, obj_handle):
         self.__class__._refcount += 1
+        # 引用计数
         self._refcount = 0
+        # 子项
         self._children = set()
 
+        # 与底层Fibre通信库交互的接口
         self._libfibre = libfibre
+        # 对象句柄
         self._obj_handle = obj_handle
+        # 连接丢失时执行的回调
         self._on_lost = concurrent.futures.Future() # TODO: maybe we can do this with conc
 
         # Ensure that assignments to undefined attributes raise an exception
+        # 已封闭
         self.__sealed__ = True
 
+    # 按名称设置属性，key 表示键，value 表示值
     def __setattr__(self, key, value):
         if self.__sealed__ and not key in dir(self) and not hasattr(self, key):
             raise AttributeError("Attribute {} not found".format(key))
@@ -677,6 +872,7 @@ class RemoteObject(object):
     #    print("unref")
     #    libfibre_unref_obj(self._obj_handle)
 
+    # 导出，indent 表示缩进，depth 表示深度
     def _dump(self, indent, depth):
         if self._obj_handle is None:
             return "[object lost]"
@@ -684,22 +880,28 @@ class RemoteObject(object):
         try:
             if depth <= 0:
                 return "..."
+            # 各行
             lines = []
+            # 键
             for key in dir(self.__class__):
                 if key.startswith('_'):
                     continue
+                # 类成员
                 class_member = getattr(self.__class__, key)
                 if isinstance(class_member, RemoteFunction):
                     lines.append(indent + class_member._dump(key))
                 elif isinstance(class_member, RemoteAttribute):
+                    # 数值
                     val = getattr(self, key)
                     if isinstance(val, RemoteObject) and not class_member._magic_getter:
                         lines.append(indent + key + (": " if depth == 1 else ":\n") + val._dump(indent + "  ", depth - 1))
                     else:
                         if isinstance(val, RemoteObject) and class_member._magic_getter:
+                            # 数值字符串
                             val_str = get_user_name(val)
                         else:
                             val_str = str(val)
+                        # 属性类型
                         property_type = str(class_member._get_obj(self).__class__.read._outputs[0][1])
                         lines.append(indent + key + ": " + val_str + " (" + property_type + ")")
                 else:
@@ -709,22 +911,33 @@ class RemoteObject(object):
 
         return "\n".join(lines)
 
+    # 返回对象的文本表示
     def __str__(self):
         return self._dump("", depth=2)
 
+    # 返回便于调试的对象描述
     def __repr__(self):
         return self.__str__()
 
+    # 销毁
     def _destroy(self):
+        # 与底层Fibre通信库交互的接口
         libfibre = self._libfibre
+        # 连接丢失时执行的回调
         on_lost = self._on_lost
+        # 子项
         children = self._children
 
+        # 与底层Fibre通信库交互的接口
         self._libfibre = None
+        # 对象句柄
         self._obj_handle = None
+        # 连接丢失时执行的回调
         self._on_lost = None
+        # 子项
         self._children = set()
 
+        # 子项
         for child in children:
             libfibre._release_py_obj(child._obj_handle)
 
@@ -732,37 +945,60 @@ class RemoteObject(object):
         if self.__class__._refcount == 0:
             libfibre.interfaces.pop(self.__class__._handle)
 
+        # 类
         self.__class__ = EmptyInterface # ensure that this object has no more attributes
         on_lost.set_result(True)
 
 
 class LibFibre():
+    # 初始化实例
     def __init__(self):
+        # 循环
         self.loop = asyncio.get_event_loop()
 
         # We must keep a reference to these function objects so they don't get
         # garbage collected.
+        # 取自 PostSignature(self._post)
         self.c_post = PostSignature(self._post)
+        # c注册事件
         self.c_register_event = RegisterEventSignature(self._register_event)
+        # c注销事件
         self.c_deregister_event = DeregisterEventSignature(self._deregister_event)
+        # c调用延后
         self.c_call_later = CallLaterSignature(self._call_later)
+        # c取消定时器
         self.c_cancel_timer = CancelTimerSignature(self._cancel_timer)
+        # c处理已发现对象
         self.c_on_found_object = OnFoundObjectSignature(self._on_found_object)
+        # c处理丢失对象
         self.c_on_lost_object = OnLostObjectSignature(self._on_lost_object)
+        # c处理发现已停止
         self.c_on_discovery_stopped = OnStoppedSignature(self._on_discovery_stopped)
+        # c处理属性已添加
         self.c_on_attribute_added = OnAttributeAddedSignature(self._on_attribute_added)
+        # c处理属性已移除
         self.c_on_attribute_removed = OnAttributeRemovedSignature(self._on_attribute_removed)
+        # c处理函数已添加
         self.c_on_function_added = OnFunctionAddedSignature(self._on_function_added)
+        # c处理函数已移除
         self.c_on_function_removed = OnFunctionRemovedSignature(self._on_function_removed)
+        # c处理调用已完成
         self.c_on_call_completed = OnCallCompletedSignature(self._on_call_completed)
         
+        # 定时器映射
         self.timer_map = {}
+        # 事件描述符映射
         self.eventfd_map = {}
+        # 接口
         self.interfaces = {} # key: libfibre handle, value: python class
+        # 发现进程
         self.discovery_processes = {} # key: ID, value: python dict
+        # 对象列表
         self._objects = {} # key: libfibre handle, value: python class
+        # 调用
         self._calls = {} # key: libfibre handle, value: Call object
 
+        # 负责分派异步事件的循环
         event_loop = LibFibreEventLoop()
         event_loop.post = self.c_post
         event_loop.register_event = self.c_register_event
@@ -770,24 +1006,31 @@ class LibFibre():
         event_loop.call_later = self.c_call_later
         event_loop.cancel_timer = self.c_cancel_timer
 
+        # 调用方传递的上下文
         self.ctx = c_void_p(libfibre_open(event_loop))
         assert(self.ctx)
 
+    # 将回调投递到事件循环的函数，callback 表示回调函数，ctx 表示调用方传递的上下文
     def _post(self, callback, ctx):
         self.loop.call_soon_threadsafe(callback, ctx)
         return 0
 
+    # 注册事件，event_fd 表示事件文件描述符，events 表示事件，callback 表示回调函数，ctx 表示调用方传递的上下文
     def _register_event(self, event_fd, events, callback, ctx):
         self.eventfd_map[event_fd] = events
         if (events & 1):
+            # 当前候选值或回调上下文
             self.loop.add_reader(event_fd, lambda x: callback(x, 1), ctx)
         if (events & 4):
+            # 当前候选值或回调上下文
             self.loop.add_writer(event_fd, lambda x: callback(x, 4), ctx)
         if (events & 0xfffffffa):
             raise Exception("unsupported event mask " + str(events))
         return 0
 
+    # 注销事件，event_fd 表示事件文件描述符
     def _deregister_event(self, event_fd):
+        # 事件
         events = self.eventfd_map.pop(event_fd)
         if (events & 1):
             self.loop.remove_reader(event_fd)
@@ -795,14 +1038,18 @@ class LibFibre():
             self.loop.remove_writer(event_fd)
         return 0
 
+    # 调用延后，delay 表示延时，callback 表示回调函数，ctx 表示调用方传递的上下文
     def _call_later(self, delay, callback, ctx):
+        # 定时器标识符
         timer_id = insert_with_new_id(self.timer_map, self.loop.call_later(delay, callback, ctx))
         return timer_id
 
+    # 取消定时器，timer_id 表示定时器标识符
     def _cancel_timer(self, timer_id):
         self.timer_map.pop(timer_id).cancel()
         return 0
 
+    # 加载Python接口，name 表示名称，intf_handle 表示接口句柄
     def _load_py_intf(self, name, intf_handle):
         """
         Creates a new python type for the specified libfibre interface handle or
@@ -815,16 +1062,22 @@ class LibFibre():
             return self.interfaces[intf_handle]
         else:
             if name is None:
+                # 名称
                 name = "anonymous_interface_" + str(intf_handle)
+            # Python接口
             py_intf = self.interfaces[intf_handle] = type(name, (RemoteObject,), {'_handle': intf_handle, '_refcount': 0})
             #exit(1)
             libfibre_subscribe_to_interface(intf_handle, self.c_on_attribute_added, self.c_on_attribute_removed, self.c_on_function_added, self.c_on_function_removed, intf_handle)
             return py_intf
 
+    # 加载Python对象，obj_handle 表示对象句柄，intf_handle 表示接口句柄
     def _load_py_obj(self, obj_handle, intf_handle):
         if not obj_handle in self._objects:
+            # 名称
             name = None # TODO: load from libfibre
+            # Python接口
             py_intf = self._load_py_intf(name, intf_handle)
+            # Python对象
             py_obj = py_intf(self, obj_handle)
             self._objects[obj_handle] = py_obj
         else:
@@ -836,21 +1089,29 @@ class LibFibre():
         py_obj._refcount += 1
         return py_obj
 
+    # 释放Python对象，obj_handle 表示对象句柄
     def _release_py_obj(self, obj_handle):
+        # Python对象
         py_obj = self._objects[obj_handle]
         py_obj._refcount -= 1
         if py_obj._refcount <= 0:
             self._objects.pop(obj_handle)
             py_obj._destroy()
 
+    # 发现远端对象时调用的回调，ctx 表示调用方传递的上下文，obj 表示对象，intf 表示接口
     def _on_found_object(self, ctx, obj, intf):
+        # Python对象
         py_obj = self._load_py_obj(obj, intf)
+        # 发现
         discovery = self.discovery_processes[ctx]
 
         # TODO: this is a hack because ObjectPtrCodec is broken
+        # 加载，subobj 表示子对象
         def load(subobj):
+            # 键
             for key in dir(subobj):
                 if not key.startswith('_'):
+                    # 属性
                     attr = getattr(subobj.__class__, key)
                     if isinstance(attr, RemoteAttribute):
                         load(attr._get_obj(subobj))
@@ -858,43 +1119,66 @@ class LibFibre():
         load(py_obj)
 
         discovery._unannounced.append(py_obj)
+        # 原有异步结果
         old_future = discovery._future
         discovery._future = self.loop.create_future()
         old_future.set_result(None)
     
+    # 远端对象断开时调用的回调，ctx 表示调用方传递的上下文，obj 表示对象
     def _on_lost_object(self, ctx, obj):
         assert(obj)
         self._release_py_obj(obj)
     
+    # 发现已停止时的回调，ctx 表示调用方传递的上下文，result 表示操作结果
     def _on_discovery_stopped(self, ctx, result):
         print("discovery stopped")
 
+    # 属性已添加时的回调，ctx 表示调用方传递的上下文，attr 表示属性，name 表示名称，name_length 表示名称长度
+    # subintf 表示子接口，subintf_name 表示子接口名称，subintf_name_length 表示子接口名称长度
     def _on_attribute_added(self, ctx, attr, name, name_length, subintf, subintf_name, subintf_name_length):
+        # 名称
         name = string_at(name, name_length).decode('utf-8')
+        # 子接口名称
         subintf_name = None if subintf_name is None else string_at(subintf_name, subintf_name_length).decode('utf-8')
+        # 接口
         intf = self.interfaces[ctx]
 
+        # 标记值读取函数
         magic_getter = not subintf_name is None and subintf_name.startswith("fibre.Property<") and subintf_name.endswith(">")
+        # 标记值设置函数
         magic_setter = not subintf_name is None and subintf_name.startswith("fibre.Property<readwrite ") and subintf_name.endswith(">")
 
         setattr(intf, name, RemoteAttribute(self, attr, subintf, subintf_name, magic_getter, magic_setter))
         if magic_getter or magic_setter:
             setattr(intf, "_" + name + "_property", RemoteAttribute(self, attr, subintf, subintf_name, False, False))
 
+    # 属性已移除时的回调，ctx 表示调用方传递的上下文，attr 表示属性
     def _on_attribute_removed(self, ctx, attr):
         print("attribute removed") # TODO
 
+    # 函数已添加时的回调，ctx 表示调用方传递的上下文，func 表示待调用的函数，name 表示名称，name_length 表示名称长度
+    # input_names 表示输入名称列表，input_codecs 表示输入编解码器，output_names 表示输出名称列表
+    # output_codecs 表示输出编解码器
     def _on_function_added(self, ctx, func, name, name_length, input_names, input_codecs, output_names, output_codecs):
+        # 名称
         name = string_at(name, name_length).decode('utf-8')
+        # 输入项
         inputs = list(decode_arg_list(input_names, input_codecs))
+        # 输出项
         outputs = list(decode_arg_list(output_names, output_codecs))
+        # 接口
         intf = self.interfaces[ctx]
         setattr(intf, name, RemoteFunction(self, func, inputs, outputs))
 
+    # 函数已移除时的回调，ctx 表示调用方传递的上下文，func 表示待调用的函数
     def _on_function_removed(self, ctx, func):
         print("function removed") # TODO
 
+    # 调用已完成时的回调，ctx 表示调用方传递的上下文，status 表示状态，tx_end 表示发送区间的尾后位置
+    # rx_end 表示接收区间的尾后位置，tx_buf 表示待发送数据缓冲区，tx_len 表示发送长度，rx_buf 表示接收数据缓冲区
+    # rx_len 表示接收长度
     def _on_call_completed(self, ctx, status, tx_end, rx_end, tx_buf, tx_len, rx_buf, rx_len):
+        # 调用
         call = self._calls.pop(ctx)
 
         call.ag_await.set_result((status, tx_end, rx_end))
@@ -906,23 +1190,32 @@ class Discovery():
     All public members of this class are thread-safe.
     """
 
+    # 初始化实例，domain 表示通信域
     def __init__(self, domain):
+        # 通信域
         self._domain = domain
+        # 标识符
         self._id = 0
+        # 发现句柄
         self._discovery_handle = c_void_p(0)
+        # 未通告
         self._unannounced = []
+        # 异步结果
         self._future = domain._libfibre.loop.create_future()
 
+    # 下一项
     async def _next(self):
         if len(self._unannounced) == 0:
             await self._future
         return self._unannounced.pop(0)
 
+    # 停止libfibre
     def _stop(self):
         self._domain._libfibre.discovery_processes.pop(self._id)
         libfibre_stop_discovery(self._discovery_handle)
         self._future.set_exception(asyncio.CancelledError())
 
+    # 停止libfibre
     def stop(self):
         if threading.current_thread() == libfibre_thread:
             self._stop()
@@ -934,33 +1227,45 @@ class _Domain():
     All public members of this class are thread-safe.
     """
 
+    # 初始化实例，libfibre 表示与底层Fibre通信库交互的接口，handle 表示句柄
     def __init__(self, libfibre, handle):
+        # 与底层Fibre通信库交互的接口
         self._libfibre = libfibre
+        # 通信域句柄
         self._domain_handle = handle
 
+    # 关闭
     def _close(self):
         libfibre_close_domain(self._domain_handle)
+        # 通信域句柄
         self._domain_handle = None
         #decrement_lib_refcount()
 
+    # 启动发现
     def _start_discovery(self):
+        # 发现
         discovery = Discovery(self)
         discovery._id = insert_with_new_id(self._libfibre.discovery_processes, discovery)
         libfibre_start_discovery(self._domain_handle, byref(discovery._discovery_handle), self._libfibre.c_on_found_object, self._libfibre.c_on_lost_object, self._libfibre.c_on_discovery_stopped, discovery._id)
         return discovery
 
+    # 发现一
     async def _discover_one(self):
+        # 发现
         discovery = self._start_discovery()
+        # 对象
         obj = await discovery._next()
         discovery._stop()
         return obj
 
+    # 发现一
     def discover_one(self):
         """
         Blocks until exactly one object is discovered.
         """
         return run_coroutine_threadsafe(self._libfibre.loop, self._discover_one)
 
+    # 运行发现，callback 表示回调函数
     def run_discovery(self, callback):
         """
         Invokes `callback` for every object that is discovered. The callback is
@@ -968,9 +1273,12 @@ class _Domain():
         Returns a `Discovery` object on which `stop()` can be called to
         terminate the discovery.
         """
+        # 发现
         discovery = run_coroutine_threadsafe(self._libfibre.loop, self._start_discovery)
+        # 循环
         async def loop():
             while True:
+                # 对象
                 obj = await discovery._next()
                 await callback(obj)
         self._libfibre.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(loop()))
@@ -978,34 +1286,47 @@ class _Domain():
 
 
 class Domain():
+    # 初始化实例，path 表示对象或文件的访问路径
     def __init__(self, path):
         increment_lib_refcount()
+        # 已打开通信域
         self._opened_domain = run_coroutine_threadsafe(libfibre.loop, lambda: Domain._open(path))
         
+    # 打开，path 表示对象或文件的访问路径
     def _open(path):
         assert(libfibre_thread == threading.current_thread())
+        # 缓冲区
         buf = path.encode('ascii')
+        # 通信域句柄
         domain_handle = libfibre_open_domain(libfibre.ctx, buf, len(buf))
         return _Domain(libfibre, domain_handle)
 
+    # 进入上下文并获取资源
     def __enter__(self):
         return self._opened_domain
 
+    # 退出上下文并清理资源，type 表示类型，value 表示值，traceback 表示调用栈
     def __exit__(self, type, value, traceback):
         run_coroutine_threadsafe(self._opened_domain._libfibre.loop, self._opened_domain._close)
+        # 已打开通信域
         self._opened_domain = None
         decrement_lib_refcount()
 
+# 与底层Fibre通信库交互的接口
 libfibre = None
 
+# 运行事件循环
 def _run_event_loop():
     global libfibre
     global terminate_libfibre
 
+    # 循环
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
+    # 终止libfibre
     terminate_libfibre = loop.create_future()
+    # 与底层Fibre通信库交互的接口
     libfibre = LibFibre()
 
     libfibre.loop.run_until_complete(terminate_libfibre)
@@ -1025,31 +1346,39 @@ def _run_event_loop():
     libfibre = None
 
 
+# 锁
 lock = threading.Lock()
+# libfibre引用计数
 libfibre_refcount = 0
+# libfibre线程
 libfibre_thread = None
 
+# 递增库引用计数
 def increment_lib_refcount():
     global libfibre_refcount
     global libfibre_thread
 
     with lock:
+        # libfibre引用计数
         libfibre_refcount += 1
         #print("inc refcount to {}".format(libfibre_refcount))
 
         if libfibre_refcount == 1:
+            # libfibre线程
             libfibre_thread = threading.Thread(target = _run_event_loop)
             libfibre_thread.start()
 
         while libfibre is None:
             time.sleep(0.1)
 
+# 递减库引用计数
 def decrement_lib_refcount():
     global libfibre_refcount
     global libfibre_thread
 
     with lock:
         #print("dec refcount from {}".format(libfibre_refcount))
+        # libfibre引用计数
         libfibre_refcount -= 1
 
         if libfibre_refcount == 0:
@@ -1060,8 +1389,10 @@ def decrement_lib_refcount():
             assert(libfibre_thread != threading.current_thread())
 
             libfibre_thread.join()
+            # libfibre线程
             libfibre_thread = None
 
+# 获取用户名称，obj 表示对象
 def get_user_name(obj):
     """
     Can be overridden by the application to return the user-facing name of an

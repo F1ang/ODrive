@@ -23,11 +23,11 @@ USE_LOG_TOPIC(USB);
 
 // This probably has no noteworthy effect since we automatically restart
 // timed out operations anyway.
-constexpr unsigned int kBulkTimeoutMs = 10000;
+constexpr unsigned int kBulkTimeoutMs = 10000; // k批量传输超时毫秒
 
 // Only relevant for platforms don't support hotplug detection and thus
 // need polling.
-constexpr unsigned int kPollingIntervalMs = 1000;
+constexpr unsigned int kPollingIntervalMs = 1000; // k轮询间隔毫秒
 
 /* LibusbDiscoverer ----------------------------------------------------------*/
 
@@ -40,6 +40,7 @@ constexpr unsigned int kPollingIntervalMs = 1000;
  *        pointer must be non-null and initialized when this function is called.
  *        It must remain initialized until deinit() of this discoverer was called.
  */
+// 初始化libusbtransport，event_loop 表示负责分派异步事件的循环
 bool LibusbDiscoverer::init(EventLoop* event_loop) {
     if (!event_loop)
         return false;
@@ -53,7 +54,7 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
     // Fetch initial list of file-descriptors we have to monitor.
     // Note: this will fail on Windows. Since this is used for epoll, we need a
     // different approach for Windows anyway.
-    const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_);
+    const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_); // 轮询描述符列表
     using_sparate_libusb_thread_ = !pollfds;
 
     if (!using_sparate_libusb_thread_) {
@@ -73,9 +74,11 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
 
         // Subscribe to changes to the list of file-descriptors we have to monitor.
         libusb_set_pollfd_notifiers(libusb_ctx_,
+                // fd 表示文件描述符，events 表示事件，user_data 表示用户数据
                 [](int fd, short events, void *user_data) {
                     ((LibusbDiscoverer*)user_data)->on_add_pollfd(fd, events);
                 },
+                // fd 表示文件描述符，user_data 表示用户数据
                 [](int fd, void *user_data) {
                     ((LibusbDiscoverer*)user_data)->on_remove_pollfd(fd);
                 }, this);
@@ -83,11 +86,12 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
         // Fetch initial list of file-descriptors we have to monitor.
         // Note: this will fail on Windows. Since this is used for epoll, we need a
         // different approach for Windows anyway.
-        const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_);
+        const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_); // 轮询描述符列表
         if (!pollfds) {
             return deinit(2), false;
         }
 
+        // 当前迭代的索引
         for (size_t i = 0; pollfds[i]; ++i) {
             on_add_pollfd(pollfds[i]->fd, pollfds[i]->events);
         }
@@ -99,6 +103,7 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
 
         // This code path is taken on Windows (which does not support epoll)
         run_internal_event_loop_ = true;
+        // 调用方传递的上下文
         internal_event_loop_thread_ = new std::thread([](void* ctx) {
             ((LibusbDiscoverer*)ctx)->internal_event_loop();
         }, this);
@@ -109,10 +114,12 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
         FIBRE_LOG(D) << "Using libusb native hotplug detection";
 
         // Subscribe to hotplug events
+        // 操作结果
         int result = libusb_hotplug_register_callback(libusb_ctx_,
                              (libusb_hotplug_event)(LIBUSB_HOTPLUG_EVENT_DEVICE_ARRIVED | LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT),
                              LIBUSB_HOTPLUG_ENUMERATE /* trigger callback for all currently connected devices too */,
                              LIBUSB_HOTPLUG_MATCH_ANY, LIBUSB_HOTPLUG_MATCH_ANY, LIBUSB_HOTPLUG_MATCH_ANY,
+                             // ctx 表示调用方传递的上下文，dev 表示设备，event 表示事件，user_data 表示用户数据
                              [](struct libusb_context *ctx, struct libusb_device *dev, libusb_hotplug_event event, void *user_data){
                                  return ((LibusbDiscoverer*)user_data)->on_hotplug(dev, event);
                              }, this, &hotplug_callback_handle_);
@@ -138,6 +145,7 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
     return true;
 }
 
+// 反初始化，stage 表示阶段
 bool LibusbDiscoverer::deinit(int stage) {
     // TODO: verify that all devices are closed and hotplug detection is disabled
 
@@ -152,8 +160,9 @@ bool LibusbDiscoverer::deinit(int stage) {
 
     if (stage > 2 && !run_internal_event_loop_) {
         // Deregister libusb events from our event loop.
-        const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_);
+        const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_); // 轮询描述符列表
         if (pollfds) {
+            // 当前迭代的索引
             for (size_t i = 0; pollfds[i]; ++i) {
                 on_remove_pollfd(pollfds[i]->fd);
             }
@@ -176,6 +185,7 @@ bool LibusbDiscoverer::deinit(int stage) {
 
     if (stage > 0) {
         // TODO: we should probably deinit and close all connected channels
+        // 设备
         for (auto& dev: known_devices_) {
             libusb_unref_device(dev.second.dev);
         }
@@ -214,10 +224,11 @@ bool LibusbDiscoverer::deinit(int stage) {
  *        This callback will also be called for any matching channels that already exist when
  *        the discovery is started.
  */
+// 启动通道发现，domain 表示通信域，specs 表示描述，specs_len 表示描述长度，handle 表示句柄
 void LibusbDiscoverer::start_channel_discovery(Domain* domain, const char* specs, size_t specs_len, ChannelDiscoveryContext** handle) {
     FIBRE_LOG(D) << "starting discovery with filter \"" << std::string(specs, specs_len) << "\"";
 
-    InterfaceSpecs interface_specs;
+    InterfaceSpecs interface_specs; // 接口描述
 
     try_parse_key(specs, specs + specs_len, "bus", &interface_specs.bus);
     try_parse_key(specs, specs + specs_len, "address", &interface_specs.address);
@@ -227,11 +238,12 @@ void LibusbDiscoverer::start_channel_discovery(Domain* domain, const char* specs
     try_parse_key(specs, specs + specs_len, "bInterfaceSubClass", &interface_specs.interface_subclass);
     try_parse_key(specs, specs + specs_len, "bInterfaceProtocol", &interface_specs.interface_protocol);
 
-    MyChannelDiscoveryContext* subscription = new MyChannelDiscoveryContext{};
+    MyChannelDiscoveryContext* subscription = new MyChannelDiscoveryContext{}; // 订阅
     subscription->interface_specs = interface_specs;
     subscription->domain = domain;
     subscriptions_.push_back(subscription);
 
+    // 设备
     for (auto& dev: known_devices_) {
         consider_device(dev.second.dev, subscription);
     }
@@ -252,8 +264,9 @@ void LibusbDiscoverer::start_channel_discovery(Domain* domain, const char* specs
  * The discovery must be considered still in progress until the callback is
  * invoked with kFibreCancelled.
  */
+// 停止通道发现，handle 表示句柄
 int LibusbDiscoverer::stop_channel_discovery(ChannelDiscoveryContext* handle) {
-    auto it = std::find(subscriptions_.begin(), subscriptions_.end(), handle);
+    auto it = std::find(subscriptions_.begin(), subscriptions_.end(), handle); // 迭代器
 
     if (it == subscriptions_.end()) {
         FIBRE_LOG(E) << "Not an active subscription";
@@ -271,11 +284,13 @@ int LibusbDiscoverer::stop_channel_discovery(ChannelDiscoveryContext* handle) {
  * 
  * This loop is only executed on Windows. On other platforms the provided EventLoop is used.
  */
+// 内部事件循环
 void LibusbDiscoverer::internal_event_loop() {
     while (run_internal_event_loop_)
         libusb_handle_events(libusb_ctx_);
 }
 
+// 事件循环迭代时的回调
 void LibusbDiscoverer::on_event_loop_iteration() {
     if (event_loop_timer_) {
         FIBRE_LOG(D) << "cancelling event loop timer";
@@ -283,14 +298,14 @@ void LibusbDiscoverer::on_event_loop_iteration() {
         event_loop_timer_ = nullptr;
     }
 
-    timeval tv = { .tv_sec = 0, .tv_usec = 0 };
+    timeval tv = { .tv_sec = 0, .tv_usec = 0 }; // 等待事件的超时间隔
     if (libusb_handle_events_timeout(libusb_ctx_, &tv) != 0) {
         FIBRE_LOG(E) << "libusb_handle_events_timeout() failed";
     }
 
-    timeval timeout;
+    timeval timeout; // 超时
     if (libusb_get_next_timeout(libusb_ctx_, &timeout)) {
-        float timeout_sec = (float)timeout.tv_sec + (float)timeout.tv_usec * 1e-6;
+        float timeout_sec = (float)timeout.tv_sec + (float)timeout.tv_usec * 1e-6; // 超时秒
         FIBRE_LOG(D) << "setting event loop timeout to " << timeout_sec << " s";
         event_loop_timer_ = event_loop_->call_later(timeout_sec,
             MEMBER_CB(this, on_event_loop_iteration));
@@ -300,6 +315,7 @@ void LibusbDiscoverer::on_event_loop_iteration() {
 /**
  * @brief Called when libusb wants to add a file descriptor to our event loop.
  */
+// 添加轮询描述符时的回调，fd 表示文件描述符，events 表示事件
 void LibusbDiscoverer::on_add_pollfd(int fd, short events) {
     event_loop_->register_event(fd, events,
         MEMBER_CB(this, on_event_loop_iteration2));
@@ -308,6 +324,7 @@ void LibusbDiscoverer::on_add_pollfd(int fd, short events) {
 /**
  * @brief Called when libusb wants to remove a file descriptor to our event loop.
  */
+// 移除轮询描述符时的回调，fd 表示文件描述符
 void LibusbDiscoverer::on_remove_pollfd(int fd) {
     event_loop_->deregister_event(fd);
 }
@@ -317,10 +334,12 @@ void LibusbDiscoverer::on_remove_pollfd(int fd) {
  *
  * If this function returns a non-zero value, libusb removes this filter.
  */
+// 热插拔时的回调，dev 表示设备
 int LibusbDiscoverer::on_hotplug(struct libusb_device *dev,
+                                 // 事件
                                  libusb_hotplug_event event) {
-    uint8_t bus_number = libusb_get_bus_number(dev);
-    uint8_t dev_number = libusb_get_device_address(dev);
+    uint8_t bus_number = libusb_get_bus_number(dev); // 总线编号
+    uint8_t dev_number = libusb_get_device_address(dev); // 设备编号
     
     if (LIBUSB_HOTPLUG_EVENT_DEVICE_ARRIVED == event) {
         FIBRE_LOG(D) << "device arrived: bus " << (int)bus_number << ", " << (int)dev_number;
@@ -331,6 +350,7 @@ int LibusbDiscoverer::on_hotplug(struct libusb_device *dev,
             .handle = nullptr
         };
 
+        // 订阅
         for (auto& subscription: subscriptions_) {
             consider_device(dev, subscription);
         }
@@ -338,12 +358,14 @@ int LibusbDiscoverer::on_hotplug(struct libusb_device *dev,
     } else if (LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT == event) {
         FIBRE_LOG(D) << "device left: bus " << (int)bus_number << ", " << (int)dev_number;
 
-        auto it = known_devices_.find(bus_number << 8 | dev_number);
+        auto it = known_devices_.find(bus_number << 8 | dev_number); // 迭代器
 
         if (it != known_devices_.end()) {
+            // 端点
             for (auto& ep: it->second.ep_in) {
                 ep->deinit();
             }
+            // 端点
             for (auto& ep: it->second.ep_out) {
                 ep->deinit();
             }
@@ -363,25 +385,28 @@ int LibusbDiscoverer::on_hotplug(struct libusb_device *dev,
     return 0;
 }
 
+// 轮询设备列表当前时刻
 void LibusbDiscoverer::poll_devices_now() {
     FIBRE_LOG(D) << "poll_devices_now() called.";
 
     device_polling_timer_ = nullptr;
 
-    libusb_device** list = nullptr;
-    ssize_t n_devices = libusb_get_device_list(libusb_ctx_, &list);
-    std::unordered_map<uint16_t, libusb_device*> current_devices;
+    libusb_device** list = nullptr; // 列表
+    ssize_t n_devices = libusb_get_device_list(libusb_ctx_, &list); // n设备列表
+    std::unordered_map<uint16_t, libusb_device*> current_devices; // 电流设备列表
 
     if (n_devices < 0) {
         FIBRE_LOG(W) << "libusb_get_device_list() failed.";
     } else {
+        // 当前迭代的索引
         for (ssize_t i = 0; i < n_devices; ++i) {
-            uint8_t bus_number = libusb_get_bus_number(list[i]);
-            uint8_t dev_number = libusb_get_device_address(list[i]);
+            uint8_t bus_number = libusb_get_bus_number(list[i]); // 总线编号
+            uint8_t dev_number = libusb_get_device_address(list[i]); // 设备编号
             current_devices[bus_number << 8 | dev_number] = list[i];
         }
 
         // Call on_hotplug for all new devices
+        // 设备
         for (auto& dev: current_devices) {
             if (known_devices_.find(dev.first) == known_devices_.end()) {
                 on_hotplug(dev.second, LIBUSB_HOTPLUG_EVENT_DEVICE_ARRIVED);
@@ -392,7 +417,7 @@ void LibusbDiscoverer::poll_devices_now() {
                 // poll at infinite frequency This means we could miss a device reset.
                 // To avoid this, we reinspect the all unopened devices on
                 // every polling iteration.
-                auto it = known_devices_.find(dev.first);
+                auto it = known_devices_.find(dev.first); // 迭代器
                 if (it->second.handle == nullptr) {
                     known_devices_.erase(it);
                 }
@@ -401,14 +426,16 @@ void LibusbDiscoverer::poll_devices_now() {
 
         // Call on_hotplug for all lost devices
 
-        std::vector<libusb_device*> lost_devices;
+        std::vector<libusb_device*> lost_devices; // 丢失设备列表
 
+        // 设备
         for (auto& dev: known_devices_) {
             if (current_devices.find(dev.first) == current_devices.end()) {
                 lost_devices.push_back(dev.second.dev);
             }
         }
 
+        // 设备
         for (auto& dev: lost_devices) {
             on_hotplug(dev, LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT);
         }
@@ -423,10 +450,12 @@ void LibusbDiscoverer::poll_devices_now() {
     }
 }
 
+// 判断设备，device 表示设备，subscription 表示订阅
 void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDiscoveryContext* subscription) {
-    uint8_t bus_number = libusb_get_bus_number(device);
-    uint8_t dev_number = libusb_get_device_address(device);
+    uint8_t bus_number = libusb_get_bus_number(device); // 总线编号
+    uint8_t dev_number = libusb_get_device_address(device); // 设备编号
 
+    // 不匹配
     bool mismatch = (subscription->interface_specs.bus != -1 && bus_number != subscription->interface_specs.bus)
                  || (subscription->interface_specs.address != -1 && dev_number != subscription->interface_specs.address);
 
@@ -435,8 +464,8 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
     }
 
     if (subscription->interface_specs.vendor_id != -1 || subscription->interface_specs.product_id != -1) {
-        struct libusb_device_descriptor dev_desc;
-        int result = libusb_get_device_descriptor(device, &dev_desc);
+        struct libusb_device_descriptor dev_desc; // 设备描述符
+        int result = libusb_get_device_descriptor(device, &dev_desc); // 操作结果
         if (result != LIBUSB_SUCCESS) {
             FIBRE_LOG(W) << "Failed to get device descriptor: " << result;
         }
@@ -449,15 +478,17 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
         }
     }
     
-    struct libusb_config_descriptor* config_desc = nullptr;
+    struct libusb_config_descriptor* config_desc = nullptr; // 配置描述符
 
     if (libusb_get_active_config_descriptor(device, &config_desc) != LIBUSB_SUCCESS) {
         FIBRE_LOG(E) << "Failed to get active config descriptor: " << sys_err();
     } else {
+        // 当前迭代的索引
         for (uint8_t i = 0; i < config_desc->bNumInterfaces; ++i) {
+            // 当前迭代的索引
             for (int j = 0; j < config_desc->interface[i].num_altsetting; ++j) {
                 // TODO: probably we should only chose one alt setting
-                const struct libusb_interface_descriptor* intf_desc = &(config_desc->interface[i].altsetting[j]);
+                const struct libusb_interface_descriptor* intf_desc = &(config_desc->interface[i].altsetting[j]); // 接口描述符
 
                 mismatch = (subscription->interface_specs.interface_class != -1 && intf_desc->bInterfaceClass != subscription->interface_specs.interface_class)
                         || (subscription->interface_specs.interface_subclass != -1 && intf_desc->bInterfaceSubClass != subscription->interface_specs.interface_subclass)
@@ -467,8 +498,9 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
                 }
 
                 // We found a matching interface. Now find one bulk IN and one bulk OUT endpoint.
-                const libusb_endpoint_descriptor* libusb_ep_in = nullptr;
-                const libusb_endpoint_descriptor* libusb_ep_out = nullptr;
+                const libusb_endpoint_descriptor* libusb_ep_in = nullptr; // libusb端点in
+                const libusb_endpoint_descriptor* libusb_ep_out = nullptr; // libusb端点输出
+                // 当前迭代的索引
                 for (uint8_t k = 0; k < intf_desc->bNumEndpoints; ++k) {
                     if ((intf_desc->endpoint[k].bmAttributes & 0x03) == LIBUSB_TRANSFER_TYPE_BULK
                         && (intf_desc->endpoint[k].bEndpointAddress & 0x80) == LIBUSB_ENDPOINT_IN) {
@@ -479,28 +511,28 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
                     }
                 }
 
-                Device& my_dev = known_devices_[bus_number << 8 | dev_number];
+                Device& my_dev = known_devices_[bus_number << 8 | dev_number]; // my设备
 
                 // If the same device was already returned in a previous discovery
                 // then it will already be open.
 
                 if (!my_dev.handle) {
-                    int result = libusb_open(device, &my_dev.handle);
+                    int result = libusb_open(device, &my_dev.handle); // 操作结果
                     if (LIBUSB_SUCCESS != result) {
                         FIBRE_LOG(E) << "Could not open USB device: " << result;
                         continue;
                     }
                 }
 
-                int result = libusb_claim_interface(my_dev.handle, i);
+                int result = libusb_claim_interface(my_dev.handle, i); // 操作结果
                 if (LIBUSB_SUCCESS != result) {
                     FIBRE_LOG(E) << "Could not claim interface " << i << " on USB device: " << result;
                     continue;
                 }
 
-                size_t mtu = SIZE_MAX;
+                size_t mtu = SIZE_MAX; // 最大传输单元
 
-                LibusbBulkInEndpoint* ep_in = new LibusbBulkInEndpoint();
+                LibusbBulkInEndpoint* ep_in = new LibusbBulkInEndpoint(); // 端点in
                 if (libusb_ep_in && ep_in->init(this, my_dev.handle, libusb_ep_in->bEndpointAddress)) {
                     my_dev.ep_in.push_back(ep_in);
                     mtu = std::min(mtu, (size_t)libusb_ep_in->wMaxPacketSize);
@@ -509,7 +541,7 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
                     ep_in = nullptr;
                 }
 
-                LibusbBulkOutEndpoint* ep_out = new LibusbBulkOutEndpoint();
+                LibusbBulkOutEndpoint* ep_out = new LibusbBulkOutEndpoint(); // 端点输出
                 if (libusb_ep_out && ep_out->init(this, my_dev.handle, libusb_ep_out->bEndpointAddress)) {
                     my_dev.ep_out.push_back(ep_out);
                     mtu = std::min(mtu, (size_t)libusb_ep_out->wMaxPacketSize);
@@ -531,6 +563,7 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
 /* LibusbBulkEndpoint --------------------------------------------------------*/
 
 template<typename TRes>
+// 初始化libusbtransport，parent 表示父对象，handle 表示句柄，endpoint_id 表示通信端点编号
 bool LibusbBulkEndpoint<TRes>::init(LibusbDiscoverer* parent, libusb_device_handle* handle, uint8_t endpoint_id) {
     parent_ = parent;
     handle_ = handle;
@@ -540,6 +573,7 @@ bool LibusbBulkEndpoint<TRes>::init(LibusbDiscoverer* parent, libusb_device_hand
 }
 
 template<typename TRes>
+// 反初始化
 bool LibusbBulkEndpoint<TRes>::deinit() {
     if (completer_) {
         FIBRE_LOG(E) << "Transfer on EP " << as_hex(endpoint_id_) << " still in progress. This is gonna be messy.";
@@ -551,6 +585,7 @@ bool LibusbBulkEndpoint<TRes>::deinit() {
 }
 
 template<typename TRes>
+// 启动传输，buffer 表示缓冲区，handle 表示句柄，completer 表示完成回调
 void LibusbBulkEndpoint<TRes>::start_transfer(bufptr_t buffer, TransferHandle* handle, Callback<void, TRes> completer) {
     if (handle) {
         *handle = reinterpret_cast<TransferHandle>(this);
@@ -568,14 +603,16 @@ void LibusbBulkEndpoint<TRes>::start_transfer(bufptr_t buffer, TransferHandle* h
         return;
     }
 
+    // direct_callback 表示直接回调函数，transfer 表示传输
     auto direct_callback = [](struct libusb_transfer* transfer){
         ((LibusbBulkEndpoint<TRes>*)transfer->user_data)->on_transfer_finished();
     };
 
     // This callback is used if we start our own libusb thread
     // separate from the application's event loop thread
+    // indirect_callback 表示间接回调函数，transfer 表示传输
     auto indirect_callback = [](struct libusb_transfer* transfer){
-        auto ep = (LibusbBulkEndpoint<TRes>*)transfer->user_data;
+        auto ep = (LibusbBulkEndpoint<TRes>*)transfer->user_data; // 端点
         ep->parent_->event_loop_->post(MEMBER_CB(ep, on_transfer_finished));
     };
 
@@ -590,6 +627,7 @@ void LibusbBulkEndpoint<TRes>::start_transfer(bufptr_t buffer, TransferHandle* h
 }
 
 template<typename TRes>
+// 取消传输，transfer_handle 表示用于识别或取消本次传输的句柄
 void LibusbBulkEndpoint<TRes>::cancel_transfer(TransferHandle transfer_handle) {
     if (!completer_) {
         FIBRE_LOG(E) << "transfer not in progress";
@@ -600,8 +638,9 @@ void LibusbBulkEndpoint<TRes>::cancel_transfer(TransferHandle transfer_handle) {
 }
 
 template<typename TRes>
+// 提交传输
 void LibusbBulkEndpoint<TRes>::submit_transfer() {
-    int result = libusb_submit_transfer(transfer_);
+    int result = libusb_submit_transfer(transfer_); // 操作结果
     if (LIBUSB_SUCCESS == result) {
         // ok
         FIBRE_LOG(T) << "started USB transfer on EP " << as_hex(endpoint_id_);
@@ -615,6 +654,7 @@ void LibusbBulkEndpoint<TRes>::submit_transfer() {
 }
 
 template<typename TRes>
+// 传输已完成时的回调
 void LibusbBulkEndpoint<TRes>::on_transfer_finished() {
     // We ignore timeouts here and just retry. If the application wishes to have
     // a timeout on the transfer it can just call cancel_transfer() after a while.
@@ -623,9 +663,9 @@ void LibusbBulkEndpoint<TRes>::on_transfer_finished() {
         return;
     }
     
-    libusb_device* dev = libusb_get_device(handle_);
+    libusb_device* dev = libusb_get_device(handle_); // 设备
 
-    StreamStatus status;
+    StreamStatus status; // 状态
 
     if (transfer_->status == LIBUSB_TRANSFER_COMPLETED) {
         status = kStreamOk;
@@ -640,12 +680,13 @@ void LibusbBulkEndpoint<TRes>::on_transfer_finished() {
         // device list at this point when it just got unplugged. For now we
         // just ignore transfer errors.
 
-        bool found = false;
+        bool found = false; // 已发现
 
-        libusb_device** list;
-        ssize_t n_devices = libusb_get_device_list(parent_->libusb_ctx_, &list);
+        libusb_device** list; // 列表
+        ssize_t n_devices = libusb_get_device_list(parent_->libusb_ctx_, &list); // n设备列表
 
         if (n_devices >= 0) {
+            // 当前迭代的索引
             for (size_t i = 0; i < (size_t)n_devices; ++i) {
                 if (list[i] == dev) {
                     // found = true;
@@ -670,7 +711,7 @@ void LibusbBulkEndpoint<TRes>::on_transfer_finished() {
         handle_ = nullptr; // Ensure that no new transfer is started
     }
 
-    uint8_t* end = std::max(transfer_->buffer + transfer_->actual_length, transfer_->buffer);
+    uint8_t* end = std::max(transfer_->buffer + transfer_->actual_length, transfer_->buffer); // 结束
     completer_.invoke_and_clear({status, end});
     
     // If libusb does hotplug detection itself then we don't need to handle

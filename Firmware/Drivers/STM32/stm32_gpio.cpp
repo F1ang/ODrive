@@ -1,21 +1,23 @@
 
 #include "stm32_gpio.hpp"
 
-#define N_EXTI 16
+#define N_EXTI 16  // N外部中断
 
 struct subscription_t {
-    GPIO_TypeDef* port = nullptr;
-    void (*callback)(void*) = nullptr;
-    void* ctx = nullptr;
+    GPIO_TypeDef* port = nullptr; // 端口
+    void (*callback)(void*) = nullptr; // 回调函数
+    void* ctx = nullptr; // 调用方传递的上下文
+// 订阅列表
 } subscriptions[N_EXTI];
 
-const Stm32Gpio Stm32Gpio::none{nullptr, 0};
+const Stm32Gpio Stm32Gpio::none{nullptr, 0}; // 无
 
 /**
  * @brief Returns the IRQ number associated with a certain pin.
  * Note that all GPIOs with the same pin number map to the same IRQn,
  * no matter which port they belong to.
  */
+// 获取中断编号，pin_number 表示引脚编号
 static inline IRQn_Type get_irq_number(uint16_t pin_number) {
     switch (pin_number) {
         case 0: return EXTI0_IRQn;
@@ -38,10 +40,11 @@ static inline IRQn_Type get_irq_number(uint16_t pin_number) {
     }
 }
 
-#define GPIO_MODE             0x00000003U
-#define GPIO_OUTPUT_TYPE      0x00000010U
+#define GPIO_MODE             0x00000003U  // GPIO模式
+#define GPIO_OUTPUT_TYPE      0x00000010U  // GPIO输出类型
 
 
+// 配置，mode 表示模式，pull 表示上下拉，speed 表示速度
 bool Stm32Gpio::config(uint32_t mode, uint32_t pull, uint32_t speed) {
     if (port_ == GPIOA) {
         __HAL_RCC_GPIOA_CLK_ENABLE();
@@ -63,12 +66,12 @@ bool Stm32Gpio::config(uint32_t mode, uint32_t pull, uint32_t speed) {
         return false;
     }
 
-    size_t position = get_pin_number();
+    size_t position = get_pin_number(); // 位置
 
     // The following code is mostly taken from HAL_GPIO_Init
 
     /* Configure IO Direction mode (Input, Output, Alternate or Analog) */
-    uint32_t temp = port_->MODER;
+    uint32_t temp = port_->MODER; // 温度
     temp &= ~(GPIO_MODER_MODER0 << (position * 2U));
     temp |= ((mode & GPIO_MODE) << (position * 2U));
     port_->MODER = temp;
@@ -101,15 +104,16 @@ bool Stm32Gpio::config(uint32_t mode, uint32_t pull, uint32_t speed) {
     return true;
 }
 
+// 订阅，回调函数，rising_edge 表示上升沿边沿，falling_edge 表示下降沿边沿，ctx 表示调用方传递的上下文
 bool Stm32Gpio::subscribe(bool rising_edge, bool falling_edge, void (*callback)(void*), void* ctx) {
-    uint32_t pin_number = get_pin_number();
+    uint32_t pin_number = get_pin_number(); // 引脚编号
     if (pin_number >= N_EXTI) {
         return false; // invalid pin number
     }
 
-    struct subscription_t& subscription = subscriptions[pin_number];
+    struct subscription_t& subscription = subscriptions[pin_number]; // 订阅
 
-    GPIO_TypeDef* no_port = nullptr;
+    GPIO_TypeDef* no_port = nullptr; // 无端口
     if (!__atomic_compare_exchange_n(&subscription.port, &no_port, port_, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
         return false; // already in use
     }
@@ -117,7 +121,7 @@ bool Stm32Gpio::subscribe(bool rising_edge, bool falling_edge, void (*callback)(
     // The following code is mostly taken from HAL_GPIO_Init
     __HAL_RCC_SYSCFG_CLK_ENABLE();
 
-    uint32_t temp = SYSCFG->EXTICR[pin_number >> 2U];
+    uint32_t temp = SYSCFG->EXTICR[pin_number >> 2U]; // 温度
     temp &= ~(0x0FU << (4U * (pin_number & 0x03U)));
     temp |= ((uint32_t)(GPIO_GET_INDEX(port_)) << (4U * (pin_number & 0x03U)));
     SYSCFG->EXTICR[pin_number >> 2U] = temp;
@@ -146,13 +150,14 @@ bool Stm32Gpio::subscribe(bool rising_edge, bool falling_edge, void (*callback)(
     return true;
 }
 
+// 取消订阅
 void Stm32Gpio::unsubscribe() {
-    uint32_t pin_number = get_pin_number();
+    uint32_t pin_number = get_pin_number(); // 引脚编号
     if (pin_number >= N_EXTI) {
         return; // invalid pin number
     }
 
-    struct subscription_t& subscription = subscriptions[pin_number];
+    struct subscription_t& subscription = subscriptions[pin_number]; // 订阅
 
     if (subscription.port != port_) {
         return; // the subscription was not for this GPIO
@@ -168,6 +173,7 @@ void Stm32Gpio::unsubscribe() {
     subscription.port = nullptr; // after this line, the subscription can be reused (possibly by another thread)
 }
 
+// 尝试句柄，exti_number 表示外部中断编号
 void maybe_handle(uint16_t exti_number) {
     if(__HAL_GPIO_EXTI_GET_IT(1 << exti_number) == RESET) {
         return; // This interrupt source did not trigger the interrupt line
@@ -179,7 +185,7 @@ void maybe_handle(uint16_t exti_number) {
         return;
     }
 
-    subscription_t& subscription = subscriptions[exti_number];
+    subscription_t& subscription = subscriptions[exti_number]; // 订阅
     if (subscription.callback) {
         (*subscription.callback)(subscription.ctx);
     }
@@ -188,31 +194,37 @@ void maybe_handle(uint16_t exti_number) {
 extern "C" {
 
 /** @brief Entrypoint for the EXTI line 0 interrupt. */
+// 处理EXTI0中断
 void EXTI0_IRQHandler(void) {
     maybe_handle(0);
 }
 
 /** @brief Entrypoint for the EXTI line 1 interrupt. */
+// 处理EXTI1中断
 void EXTI1_IRQHandler(void) {
     maybe_handle(1);
 }
 
 /** @brief Entrypoint for the EXTI line 2 interrupt. */
+// 处理EXTI2中断
 void EXTI2_IRQHandler(void) {
     maybe_handle(2);
 }
 
 /** @brief Entrypoint for the EXTI line 3 interrupt. */
+// 处理EXTI3中断
 void EXTI3_IRQHandler(void) {
     maybe_handle(3);
 }
 
 /** @brief Entrypoint for the EXTI line 4 interrupt. */
+// 处理EXTI4中断
 void EXTI4_IRQHandler(void) {
     maybe_handle(4);
 }
 
 /** @brief Entrypoint for the EXTI lines 5-9 interrupt. */
+// 处理EXTI9_5中断
 void EXTI9_5_IRQHandler(void) {
     maybe_handle(5);
     maybe_handle(6);
@@ -222,6 +234,7 @@ void EXTI9_5_IRQHandler(void) {
 }
 
 /** @brief This function handles EXTI lines 10-15 interrupt. */
+// 处理EXTI15_10中断
 void EXTI15_10_IRQHandler(void) {
     maybe_handle(10);
     maybe_handle(11);

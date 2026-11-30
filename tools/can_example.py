@@ -1,9 +1,12 @@
 import can
 
+# 总线
 bus = can.Bus("can0", bustype="socketcan")
+# 轴标识符
 axisID = 0x1
 
 print("Requesting AXIS_STATE_FULL_CALIBRATION_SEQUENCE (0x03) on axisID: " + str(axisID))
+# 报文
 msg = can.Message(arbitration_id=axisID << 5 | 0x07, data=[3, 0, 0, 0, 0, 0, 0, 0], dlc=8, is_extended_id=False)
 print(msg)
 
@@ -18,6 +21,7 @@ print("Waiting for calibration to finish...")
 while True:
     msg = bus.recv()
     if msg.arbitration_id == (axisID << 5 | 0x01):
+        # 当前状态
         current_state = msg.data[4]
         if current_state == 0x1:
             print("\nAxis has returned to Idle state.")
@@ -25,6 +29,7 @@ while True:
 
 for msg in bus:
     if(msg.arbitration_id == (axisID << 5 | 0x01)):
+        # 错误代码
         errorCode = msg.data[0] | msg.data[1] << 8 | msg.data[2] << 16 | msg.data[3] << 24
         print("\nReceived Axis heartbeat message:")
         if errorCode == 0x0:

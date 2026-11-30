@@ -48,13 +48,14 @@
   */
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f4xx_hal.h"
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 /* USER CODE BEGIN 0 */
 
 /* USER CODE END 0 */
 /**
   * Initializes the Global MSP.
   */
+// 初始化HAL底层系统资源
 void HAL_MspInit(void)
 {
   /* USER CODE BEGIN MspInit 0 */

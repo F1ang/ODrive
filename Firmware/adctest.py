@@ -2,6 +2,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
+# ADC直方图
 adchist = [(0, 137477),
 (1, 98524),
 (2, 71744),

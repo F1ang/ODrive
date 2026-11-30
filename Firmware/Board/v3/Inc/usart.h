@@ -61,17 +61,17 @@
 
 /* USER CODE END Includes */
 
-extern UART_HandleTypeDef huart4;
-extern UART_HandleTypeDef huart2;
+extern UART_HandleTypeDef huart4; // UART4外设句柄
+extern UART_HandleTypeDef huart2; // UART2外设句柄
 
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
 
-extern void _Error_Handler(char *, int);
+extern void _Error_Handler(char *, int); // 处理初始化或运行错误
 
-void MX_UART4_Init(void);
-void MX_USART2_UART_Init(void);
+void MX_UART4_Init(void); // 初始化UART4外设配置
+void MX_USART2_UART_Init(void); // 初始化USART2 UART外设配置
 
 /* USER CODE BEGIN Prototypes */
 

@@ -65,13 +65,21 @@ import wizardInputTrajectory from "./choices/wizardInputTrajectory.vue";
 export default {
   name: "wizardPage",
   props: {
+    // 选项
     choices: Array,
+    // 标题
     title: String,
+    // 自定义组件
     customComponents: Array,
+    // 轴
     axis: String,
+    // 配置
     config: Object,
+    // 页面组件
     pageComponents: Array,
+    // 是否正在执行校准
     calibrating: Boolean,
+    // 校准状态
     calStatus: Boolean,
   },
   components: {
@@ -89,29 +97,38 @@ export default {
     wizardInputVelRamp,
     wizardInputTrajectory,
   },
+  // 返回组件实例的初始状态
   data: function () {
     return {
+      // 选中项选项
       selectedChoice: undefined,
     };
   },
   methods: {
+    // 句柄自定义选项，e 表示回调收到的事件或响应
     handleCustomChoice(e) {
       console.log(e);
       this.$emit("choice", e);
     },
+    // 撤销选项，e 表示回调收到的事件或响应
     undoChoice(e) {
       this.$emit("undo-choice",e);
     },
+    // 页面组件事件，e 表示回调收到的事件或响应
     pageCompEvent(e) {
       this.$emit("page-comp-event", e);
     },
+    // 要求Met，reqs 表示请求列表，wizardConfig 表示配置向导配置
     requirementsMet(reqs, wizardConfig){
+      // 请求列表Met
       let reqsMet = true;
+      // 待调用的函数
       for (const fn of reqs) {
         reqsMet = reqsMet && fn(wizardConfig);
       }
       return reqsMet;
     },
+    // 选项处理函数，choice 表示选项
     choiceHandler(choice) {
       console.log(choice.title);
       if (this.selectedChoice == choice.title) {

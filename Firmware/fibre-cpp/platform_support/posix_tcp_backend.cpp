@@ -13,6 +13,7 @@ USE_LOG_TOPIC(TCP);
 
 using namespace fibre;
 
+// 初始化posixtcp后端，event_loop 表示负责分派异步事件的循环
 bool PosixTcpBackend::init(EventLoop* event_loop) {
     if (event_loop_) {
         FIBRE_LOG(E) << "already initialized";
@@ -22,6 +23,7 @@ bool PosixTcpBackend::init(EventLoop* event_loop) {
     return true;
 }
 
+// 反初始化
 bool PosixTcpBackend::deinit() {
     if (!event_loop_) {
         FIBRE_LOG(E) << "not initialized";
@@ -34,10 +36,11 @@ bool PosixTcpBackend::deinit() {
     return true;
 }
 
+// 启动通道发现，domain 表示通信域，specs 表示描述，specs_len 表示描述长度，handle 表示句柄
 void PosixTcpBackend::start_channel_discovery(Domain* domain, const char* specs, size_t specs_len, ChannelDiscoveryContext** handle) {
-    const char* address_begin;
-    const char* address_end;
-    int port;
+    const char* address_begin; // 地址起点
+    const char* address_end; // 地址结束
+    int port; // 端口
 
     if (!event_loop_) {
         FIBRE_LOG(E) << "not initialized";
@@ -59,6 +62,7 @@ void PosixTcpBackend::start_channel_discovery(Domain* domain, const char* specs,
 
     n_discoveries_++;
 
+    // 调用方传递的上下文
     TcpChannelDiscoveryContext* ctx = new TcpChannelDiscoveryContext(); // TODO: free
     ctx->parent = this;
     ctx->address = {{address_begin, address_end}, port};
@@ -66,12 +70,14 @@ void PosixTcpBackend::start_channel_discovery(Domain* domain, const char* specs,
     ctx->resolve_address();
 }
 
+// 停止通道发现，handle 表示句柄
 int PosixTcpBackend::stop_channel_discovery(ChannelDiscoveryContext* handle) {
     // TODO
     n_discoveries_--;
     return 0;
 }
 
+// 解析地址
 void PosixTcpBackend::TcpChannelDiscoveryContext::resolve_address() {
     if (addr_resolution_ctx) {
         FIBRE_LOG(E) << "already resolving";
@@ -84,17 +90,20 @@ void PosixTcpBackend::TcpChannelDiscoveryContext::resolve_address() {
     }
 }
 
+// 已发现地址时的回调，addr 表示地址
 void PosixTcpBackend::TcpChannelDiscoveryContext::on_found_address(std::optional<cbufptr_t> addr) {
     FIBRE_LOG(D) << "found address";
 
     if (addr.has_value()) {
         // Resolved an address. If it wasn't already known, try to connect to it.
-        std::vector<uint8_t> vec{addr->begin(), addr->end()};
+        std::vector<uint8_t> vec{addr->begin(), addr->end()}; // 向量
+        // 是否已知
         bool is_known = std::find_if(known_addresses.begin(), known_addresses.end(),
+            // 数值
             [&](AddrContext& val){ return val.addr == vec; }) != known_addresses.end();
 
         if (!is_known) {
-            AddrContext ctx = {.addr = vec};
+            AddrContext ctx = {.addr = vec}; // 调用方传递的上下文
             if (parent->start_opening_connections(parent->event_loop_, *addr, SOCK_STREAM, IPPROTO_TCP, &ctx.connection_ctx, MEMBER_CB(this, on_connected))) {
                 known_addresses.push_back(ctx);
             } else {
@@ -116,8 +125,10 @@ void PosixTcpBackend::TcpChannelDiscoveryContext::on_found_address(std::optional
     }
 }
 
+// 连接建立时调用的回调，socket_id 表示套接字标识符
 void PosixTcpBackend::TcpChannelDiscoveryContext::on_connected(std::optional<socket_id_t> socket_id) {
     if (socket_id.has_value()) {
+        // 套接字
         auto socket = new PosixSocket{}; // TODO: free
         if (socket->init(parent->event_loop_, *socket_id)) {
             domain->add_channels({kFibreOk, socket, socket, SIZE_MAX});
@@ -132,6 +143,7 @@ void PosixTcpBackend::TcpChannelDiscoveryContext::on_connected(std::optional<soc
     resolve_address();
 }
 
+// 已断开时的回调
 void PosixTcpBackend::TcpChannelDiscoveryContext::on_disconnected() {
     lookup_period = 1.0f; // reset exponential backoff
     resolve_address();

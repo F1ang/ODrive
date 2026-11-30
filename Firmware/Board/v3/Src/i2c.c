@@ -57,12 +57,12 @@
 
 /* USER CODE END 0 */
 
-I2C_HandleTypeDef hi2c1;
-DMA_HandleTypeDef hdma_i2c1_rx;
-DMA_HandleTypeDef hdma_i2c1_tx;
+I2C_HandleTypeDef hi2c1;  // I²C1外设句柄
+DMA_HandleTypeDef hdma_i2c1_rx;  // DMA句柄i2c1接收
+DMA_HandleTypeDef hdma_i2c1_tx;  // DMA句柄i2c1发送
 
 /* I2C1 init function */
-void MX_I2C1_Init(uint8_t addr)
+void MX_I2C1_Init(uint8_t addr)  // 初始化I2C1外设配置，addr 表示地址
 {
 
   hi2c1.Instance = I2C1;
@@ -81,7 +81,7 @@ void MX_I2C1_Init(uint8_t addr)
 
 }
 
-void HAL_I2C_MspInit(I2C_HandleTypeDef* i2cHandle)
+void HAL_I2C_MspInit(I2C_HandleTypeDef* i2cHandle)  // 配置I2C外设所需的底层硬件资源，i2cHandle 为i2c句柄
 {
 
   if(i2cHandle->Instance==I2C1)
@@ -141,7 +141,7 @@ void HAL_I2C_MspInit(I2C_HandleTypeDef* i2cHandle)
   }
 }
 
-void HAL_I2C_MspDeInit(I2C_HandleTypeDef* i2cHandle)
+void HAL_I2C_MspDeInit(I2C_HandleTypeDef* i2cHandle)  // 释放I2C外设所需的底层硬件资源，i2cHandle 为i2c句柄
 {
 
   if(i2cHandle->Instance==I2C1)

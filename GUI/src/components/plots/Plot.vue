@@ -18,11 +18,16 @@ export default {
     LineChart,
   },
   props: ["name", "plot", "dashID"],
+  // 返回组件实例的初始状态
   data() {
     return {
+      // 采样数据集合
       datacollection: null,
+      // 时间启动
       timeStart: null,
+      // 已加载
       loaded: false,
+      // 数据选项
       dataOptions: {
         animation: {
           duration: 0, // general animation time
@@ -48,21 +53,27 @@ export default {
       },
     };
   },
+  // 组件挂载后执行初始化
   mounted() {
     this.timeStart = Date.now();
     //this.initData(); //set label for dataset and color
     this.cyclicUpdate = setInterval(() => this.fillData(), 50);
   },
+  // 组件销毁前清理资源
   beforeDestroy() {
     clearInterval(this.cyclicUpdate);
   },
   methods: {
+    // 填充数据
     fillData() {
+      // 是否收到新采样数据
       let newData = {
         labels: this.$store.state.propSamples["time"],
         datasets: [],
       };
+      // 绘制变量
       for (const plotVar of this.plot.vars) {
+        // 新路径
         let newPath = plotVar.path.split(".");
         newPath.splice(0, 1);
         newPath = newPath.join(".");
@@ -75,6 +86,7 @@ export default {
       this.datacollection = newData;
       this.loaded = true;
     },
+    // 初始化数据
     initData() {
       this.datacollection = {
         labels: [0],
@@ -87,6 +99,7 @@ export default {
         ],
       };
     },
+    // 删除绘制
     deletePlot: function () {
       // commit a mutation in the store with the relevant information
       this.$store.commit("removePlotFromDash", {
@@ -94,16 +107,22 @@ export default {
         plotID: this.name,
       });
     },
+    // 导出CSV
     exportCSV: function () {
       // make a sensible data structure
+      // CSV数据
       let csvData = {};
       csvData["time"] = this.$store.state.propSamples["time"];
+      // 数据集
       for (const dataset of this.datacollection.datasets) {
         csvData[dataset.label] = dataset.data;
       }
+      // CSV字符串
       let csvString = "";
+      // 数据键列表
       let dataKeys = Object.keys(csvData);
       // turn data structure into a string that's suitable for exporting
+      // 标签
       for (const label of dataKeys) {
         csvString += label;
         if (label != dataKeys.slice(-1)) {
@@ -112,7 +131,9 @@ export default {
           csvString += "\n";
         }
       }
+      // 索引
       for (let idx = 0; idx < csvData["time"].length; idx = idx + 1) {
+        // 标签
         for (const label of dataKeys) {
           csvString += csvData[label][idx];
           if (label != dataKeys.slice(-1)) {
@@ -122,6 +143,7 @@ export default {
           }
         }
       }
+      // 二进制数据
       var blob = new Blob([csvString], { type: "text/plain;charset=utf-8" });
       saveAs(blob, "plot.csv");
 

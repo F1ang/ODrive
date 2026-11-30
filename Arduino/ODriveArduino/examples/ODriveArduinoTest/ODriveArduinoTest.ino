@@ -3,7 +3,9 @@
 #include <SoftwareSerial.h>
 #include <ODriveArduino.h>
 // Printing with stream operator helper functions
+// 将参数写入输出流并返回该流，obj 表示对象，arg 表示参数
 template<class T> inline Print& operator <<(Print &obj,     T arg) { obj.print(arg);    return obj; }
+// 将参数写入输出流并返回该流，obj 表示对象，arg 表示参数
 template<>        inline Print& operator <<(Print &obj, float arg) { obj.print(arg, 4); return obj; }
 
 
@@ -20,7 +22,7 @@ template<>        inline Print& operator <<(Print &obj, float arg) { obj.print(a
 // pin 0: RX - connect to ODrive TX
 // pin 1: TX - connect to ODrive RX
 // See https://www.pjrc.com/teensy/td_uart.html for other options on Teensy
-HardwareSerial& odrive_serial = Serial1;
+HardwareSerial& odrive_serial = Serial1; // ODrive串口
 
 // Arduino Mega or Due - Serial1
 // pin 19: RX - connect to ODrive TX
@@ -36,8 +38,9 @@ HardwareSerial& odrive_serial = Serial1;
 
 
 // ODrive object
-ODriveArduino odrive(odrive_serial);
+ODriveArduino odrive(odrive_serial); // 目标ODrive设备
 
+// 初始化ODriveArduino测试
 void setup() {
   // ODrive uses 115200 baud
   odrive_serial.begin(115200);
@@ -52,6 +55,7 @@ void setup() {
   // In this example we set the same parameters to both motors.
   // You can of course set them different if you want.
   // See the documentation or play around in odrivetool to see the available parameters
+  // 轴
   for (int axis = 0; axis < 2; ++axis) {
     odrive_serial << "w axis" << axis << ".controller.config.vel_limit " << 10.0f << '\n';
     odrive_serial << "w axis" << axis << ".motor.config.current_lim " << 11.0f << '\n';
@@ -65,15 +69,16 @@ void setup() {
   Serial.println("Send the character 'p' to read motor positions in a 10s loop");
 }
 
+// 循环
 void loop() {
 
   if (Serial.available()) {
-    char c = Serial.read();
+    char c = Serial.read(); // 本次从串口读出的字符
 
     // Run calibration sequence
     if (c == '0' || c == '1') {
-      int motornum = c-'0';
-      int requested_state;
+      int motornum = c-'0'; // 电机编号
+      int requested_state; // 请求进入的状态
 
       requested_state = AXIS_STATE_MOTOR_CALIBRATION;
       Serial << "Axis" << c << ": Requesting state " << requested_state << '\n';
@@ -91,9 +96,10 @@ void loop() {
     // Sinusoidal test move
     if (c == 's') {
       Serial.println("Executing test move");
+      // 相
       for (float ph = 0.0f; ph < 6.28318530718f; ph += 0.01f) {
-        float pos_m0 = 2.0f * cos(ph);
-        float pos_m1 = 2.0f * sin(ph);
+        float pos_m0 = 2.0f * cos(ph); // 位置m0
+        float pos_m1 = 2.0f * sin(ph); // 位置m1
         odrive.SetPosition(0, pos_m0);
         odrive.SetPosition(1, pos_m1);
         delay(5);
@@ -108,9 +114,10 @@ void loop() {
 
     // print motor positions in a 10s loop
     if (c == 'p') {
-      static const unsigned long duration = 10000;
-      unsigned long start = millis();
+      static const unsigned long duration = 10000; // 持续时间
+      unsigned long start = millis(); // 启动
       while(millis() - start < duration) {
+        // 电机
         for (int motor = 0; motor < 2; ++motor) {
           Serial << odrive.GetPosition(motor) << '\t';
         }

@@ -15,8 +15,8 @@
 
 
 /* Private defines -----------------------------------------------------------*/
-#define CONFIG_CRC16_INIT 0xabcd
-#define CONFIG_CRC16_POLYNOMIAL 0x3d65
+#define CONFIG_CRC16_INIT 0xabcd  // 配置CRC16初始化
+#define CONFIG_CRC16_POLYNOMIAL 0x3d65  // 配置CRC16多项式
 
 /* Private macros ------------------------------------------------------------*/
 /* Private typedef -----------------------------------------------------------*/
@@ -26,7 +26,7 @@
 
 // IMPORTANT: if you change, reorder or otherwise modify any of the fields in
 // the config structs without changing its total length, make sure to increment this number:
-static constexpr uint16_t config_version = 0x0001;
+static constexpr uint16_t config_version = 0x0001; // 配置版本
 
 /* Private variables ---------------------------------------------------------*/
 /* Private function prototypes -----------------------------------------------*/
@@ -56,6 +56,7 @@ public:
      * @brief Starts a load operation. This can be called at any time, even half
      * way through a previous load operation.
      */
+    // 启动加载
     bool start_load() {
         if (NVM_init() != 0) {
             return (load_state = kLoadStateFailed), false;
@@ -72,11 +73,12 @@ public:
      * will know the final verdict by the return value of finish_load().
      */
     template<typename T>
+    // 读取，val 表示数值
     bool read(T* val) {
         if (load_state != 1) {
             return (load_state = kLoadStateFailed), false;
         }
-        size_t size = sizeof(T);
+        size_t size = sizeof(T); // 大小
         if (NVM_read(load_offset, (uint8_t *)val, size) != 0)
             return (load_state = kLoadStateFailed), false;
         load_crc16 = calc_crc16<CONFIG_CRC16_POLYNOMIAL>(load_crc16, (uint8_t *)val, size);
@@ -89,17 +91,18 @@ public:
      * If this function returns false, it is possible that previous read()
      * operations actually returned garbage.
      */
+    // 完成加载，occupied_size 表示已占用大小
     bool finish_load(size_t* occupied_size) {
         if (occupied_size) {
             *occupied_size = load_offset + 2;
         }
 
-        uint16_t crc16_calculated = load_crc16;
-        uint16_t crc16_loaded;
+        uint16_t crc16_calculated = load_crc16; // CRC16计算所得
+        uint16_t crc16_loaded; // CRC16已加载
         if (!read(&crc16_loaded)) {
             return (load_state = kLoadStateFailed), false;
         }
-        bool result = (load_state == 1) && (crc16_loaded == crc16_calculated);
+        bool result = (load_state == 1) && (crc16_loaded == crc16_calculated); // 操作结果
         load_state = kLoadStateIdle;
         return result;
     }
@@ -107,6 +110,7 @@ public:
     /**
      * @brief Starts preparation of a new store operation.
      */
+    // 准备保存
     bool prepare_store() {
         if (store_state != kStoreStateIdle) {
             // it might be possible to restart the store process from other states but let's be safe
@@ -119,6 +123,7 @@ public:
     }
 
     template<typename T>
+    // 写入，val 表示数值
     bool write(T* val) {
         if (store_state == kStoreStateInProgress) {
             if (NVM_write(store_offset, (uint8_t*)val, sizeof(T)) != 0) {
@@ -135,6 +140,7 @@ public:
     /**
      * @brief Finishes the prepare pass and starts the actual store pass.
      */
+    // 启动保存，occupied_size 表示已占用大小
     bool start_store(size_t* occupied_size) {
         if (occupied_size) {
             *occupied_size = store_offset + 2;
@@ -161,8 +167,9 @@ public:
      * If this function succeeds, the new configuration was successfully saved.
      * If this function fails, the old configuration was not touched.
      */
+    // 完成保存
     bool finish_store() {
-        uint16_t crc16 = store_crc16;
+        uint16_t crc16 = store_crc16; // 累积计算的16位CRC校验值
         if (!write(&crc16)) {
             return (store_state = kStoreStateFailed), false;
         }
@@ -174,19 +181,21 @@ public:
     }
 
     enum {
-        kLoadStateIdle = 0,
-        kLoadStateInProgress = 1,
-        kLoadStateFailed = 2
+        kLoadStateIdle = 0, // k加载状态空闲
+        kLoadStateInProgress = 1, // k加载状态In进度
+        kLoadStateFailed = 2 // k加载状态失败
+    // 加载状态
     } load_state = kLoadStateIdle;
-    size_t load_offset;
-    size_t load_crc16;
+    size_t load_offset; // 加载偏移
+    size_t load_crc16; // 加载CRC16
 
     enum {
-        kStoreStateIdle = 0,
-        kStoreStatePreparing = 1,
-        kStoreStateInProgress = 2,
-        kStoreStateFailed = 3
+        kStoreStateIdle = 0, // k保存状态空闲
+        kStoreStatePreparing = 1, // k保存状态准备中
+        kStoreStateInProgress = 2, // k保存状态In进度
+        kStoreStateFailed = 3 // k保存状态失败
+    // 保存状态
     } store_state = kStoreStateIdle;
-    size_t store_offset;
-    size_t store_crc16;
+    size_t store_offset; // 保存偏移
+    size_t store_crc16; // 保存CRC16
 };

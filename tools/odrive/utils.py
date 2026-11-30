@@ -22,8 +22,10 @@ except ImportError:
     pass
 
 if sys.version_info < (3, 0):
+    # 输入
     input = raw_input
 
+# VT100颜色
 _VT100Colors = {
     'green': '\x1b[92;1m',
     'cyan': '\x1b[96;1m',
@@ -32,34 +34,48 @@ _VT100Colors = {
     'default': '\x1b[0m'
 }
 
+# 获取串口编号字符串，device 表示设备
 async def get_serial_number_str(device):
     if hasattr(device, '_serial_number_property'):
         return format(await device._serial_number_property.read(), 'x').upper()
     else:
         return "[unknown serial number]"
 
+# 获取串口编号字符串同步，device 表示设备
 def get_serial_number_str_sync(device):
     if hasattr(device, '_serial_number_property'):
         return format(device._serial_number_property.read(), 'x').upper()
     else:
         return "[unknown serial number]"
 
+# 计算热敏电阻系数，degree 表示阶数，Rload 表示负载电阻，R_25 表示热敏电阻在25摄氏度时的阻值
+# Beta 表示热敏电阻模型的B常数，Tmin 表示拟合温度区间的下限，Tmax 表示拟合温度区间的上限
+# thermistor_bottom 表示热敏电阻底部，plot 表示绘制
 def calculate_thermistor_coeffs(degree, Rload, R_25, Beta, Tmin, Tmax, thermistor_bottom = False, plot = False):
     import numpy as np
+    # 25摄氏度对应的开尔文温度
     T_25 = 25 + 273.15 #Kelvin
+    # 温度
     temps = np.linspace(Tmin, Tmax, 1000)
+    # 温度K
     tempsK = temps + 273.15
 
     # https://en.wikipedia.org/wiki/Thermistor#B_or_%CE%B2_parameter_equation
+    # r无穷大
     r_inf = R_25 * np.exp(-Beta/T_25)
+    # R温度
     R_temps = r_inf * np.exp(Beta/tempsK)
     if thermistor_bottom:
+        # 分压后的归一化电压
         V = R_temps / (Rload + R_temps)
     else:
         V = Rload / (Rload + R_temps)
 
+    # 拟合
     fit = np.polyfit(V, temps, degree)
+    # 取自 np.poly1d(fit)
     p1 = np.poly1d(fit)
+    # 拟合温度
     fit_temps = p1(V)
 
     if plot:
@@ -77,41 +93,57 @@ def calculate_thermistor_coeffs(degree, Rload, R_25, Beta, Tmin, Tmax, thermisto
 class OperationAbortedException(Exception):
     pass
 
+# 设置电机热敏电阻系数，axis 表示轴，Rload 表示负载电阻，R_25 表示热敏电阻在25摄氏度时的阻值
+# Beta 表示热敏电阻模型的B常数，Tmin 表示拟合温度区间的下限，Tmax 表示拟合温度区间的上限
+# thermistor_bottom 表示热敏电阻底部
 def set_motor_thermistor_coeffs(axis, Rload, R_25, Beta, Tmin, Tmax, thermistor_bottom = False):
+    # 系数
     coeffs = calculate_thermistor_coeffs(3, Rload, R_25, Beta, Tmin, Tmax, thermistor_bottom)
     axis.motor.motor_thermistor.config.poly_coefficient_0 = float(coeffs[3])
     axis.motor.motor_thermistor.config.poly_coefficient_1 = float(coeffs[2])
     axis.motor.motor_thermistor.config.poly_coefficient_2 = float(coeffs[1])
     axis.motor.motor_thermistor.config.poly_coefficient_3 = float(coeffs[0])
 
+# 导出错误，odrv 为ODrive设备对象，clear 表示清除，printfunc 表示打印函数
 def dump_errors(odrv, clear=False, printfunc = print):
+    # 各轴
     axes = [(name, getattr(odrv, name)) for name in dir(odrv) if name.startswith('axis')]
     axes.sort()
 
+    # 导出错误对应模块，indent 表示缩进，name 表示名称，obj 表示对象，path 表示对象或文件的访问路径
+    # errorcodes 表示错误码
     def dump_errors_for_module(indent, name, obj, path, errorcodes):
+        # 前缀
         prefix = indent + name.strip('0123456789') + ": "
+        # 元素
         for elem in path.split('.'):
             if not hasattr(obj, elem):
                 printfunc(prefix + _VT100Colors['yellow'] + "not found" + _VT100Colors['default'])
                 return
+            # 父对象
             parent = obj
+            # 对象
             obj = getattr(obj, elem)
         if obj != 0:
             printfunc(indent + name + ": " + _VT100Colors['red'] + "Error(s):" + _VT100Colors['default'])
+            # 位
             for bit in range(64):
                 if obj & (1 << bit) != 0:
                     printfunc(indent + "  " + errorcodes.get((1 << bit), 'UNKNOWN ERROR: 0x{:08X}'.format(1 << bit)))
         else:
             printfunc(indent + name + ": " + _VT100Colors['green'] + "no error" + _VT100Colors['default'])
 
+    # system_error_codes 表示系统错误代码集，k 表示当前字典项的键，v 表示枚举项的数值
     system_error_codes = {v: k for k, v in odrive.enums.__dict__ .items() if k.startswith("ODRIVE_ERROR_")}
     dump_errors_for_module("", "system", odrv, 'error', system_error_codes)
 
+    # name 表示名称，axis 表示轴
     for name, axis in axes:
         printfunc(name)
 
         # Flatten axis and submodules
         # (name, obj, path, errorcode)
+        # 模块解码映射
         module_decode_map = [
             ('axis', axis, 'error', {v: k for k, v in odrive.enums.__dict__ .items() if k.startswith("AXIS_ERROR_")}),
             ('motor', axis, 'motor.error', {v: k for k, v in odrive.enums.__dict__ .items() if k.startswith("MOTOR_ERROR_")}),
@@ -120,21 +152,29 @@ def dump_errors(odrv, clear=False, printfunc = print):
             ('controller', axis, 'controller.error', {v: k for k, v in odrive.enums.__dict__ .items() if k.startswith("CONTROLLER_ERROR_")}),
         ]
 
+        # obj 表示对象，path 表示对象或文件的访问路径，errorcodes 表示错误码
         for name, obj, path, errorcodes in module_decode_map:
             dump_errors_for_module("  ", name, obj, path, errorcodes)
 
     if clear:
         odrv.clear_errors()
 
+# 示波器导出，odrv 为ODrive设备对象，num_vals 表示编号值列表，filename 表示文件名
 def oscilloscope_dump(odrv, num_vals, filename='oscilloscope.csv'):
+    # 打开的采样输出文件
     with open(filename, 'w') as f:
+        # 当前采样点或时序记录
         for x in range(num_vals):
             f.write(str(odrv.oscilloscope.get_val(x)))
             f.write('\n')
 
+# 数据速率
 data_rate = 200
+# 绘制速率
 plot_rate = 10
+# 编号样本
 num_samples = 500
+# 启动实时绘图器，get_var_callback 表示获取用于采样变量的回调
 def start_liveplotter(get_var_callback):
     """
     Starts a liveplotter.
@@ -145,14 +185,18 @@ def start_liveplotter(get_var_callback):
 
     import matplotlib.pyplot as plt
 
+    # 用于请求取消异步操作的令牌
     cancellation_token = Event()
 
     global vals
+    # 值列表
     vals = []
+    # 获取数据
     def fetch_data():
         global vals
         while not cancellation_token.is_set():
             try:
+                # 数据
                 data = get_var_callback()
             except Exception as ex:
                 print(str(ex))
@@ -160,19 +204,23 @@ def start_liveplotter(get_var_callback):
                 continue
             vals.append(data)
             if len(vals) > num_samples:
+                # 值列表
                 vals = vals[-num_samples:]
             time.sleep(1/data_rate)
 
     # TODO: use animation for better UI performance, see:
     # https://matplotlib.org/examples/animation/simple_anim.html
+    # 绘制数据
     def plot_data():
         global vals
 
         plt.ion()
 
         # Make sure the script terminates when the user closes the plotter
+        # 已关闭，evt 表示事件
         def closed(evt):
             cancellation_token.set()
+        # Matplotlib图形对象
         fig = plt.figure()
         fig.canvas.mpl_connect('close_event', closed)
 
@@ -183,10 +231,12 @@ def start_liveplotter(get_var_callback):
             fig.canvas.draw()
             fig.canvas.start_event_loop(1/plot_rate)
 
+    # 获取t
     fetch_t = threading.Thread(target=fetch_data)
     fetch_t.daemon = True
     fetch_t.start()
     
+    # 绘制t
     plot_t = threading.Thread(target=plot_data)
     plot_t.daemon = True
     plot_t.start()
@@ -211,18 +261,28 @@ class BulkCapture:
         capture.plot_data() # Helper method to plot the data
     '''
 
+    # 初始化实例
     def __init__(self,
+                 # 获取用于采样变量的回调
                  get_var_callback,
+                 # 数据速率
                  data_rate=500.0,
+                 # 持续时间
                  duration=2.0):
         from threading import Event, Thread
         import numpy as np
 
+        # 获取用于采样变量的回调
         self.get_var_callback = get_var_callback
+        # 事件
         self.event = Event()
+        # 循环
         def loop():
+            # 值列表
             vals = []
+            # 启动时间
             start_time = time.monotonic()
+            # 周期
             period = 1.0 / data_rate
             while time.monotonic() - start_time < duration:
                 try:
@@ -232,11 +292,14 @@ class BulkCapture:
                     print("Waiting 1 second before next data point")
                     time.sleep(1)
                     continue
+                # 相对时间
                 relative_time = time.monotonic() - start_time
                 vals.append([relative_time] + data)
                 time.sleep(period - (relative_time % period)) # this ensures consistently timed samples
+            # 数据
             self.data = np.array(vals) # A lock is not really necessary due to the event
             print("Capture complete")
+            # 实际达到的数据速率
             achieved_data_rate = len(self.data) / self.data[-1, 0]
             if achieved_data_rate < (data_rate * 0.9):
                 print("Achieved average data rate: {}Hz".format(achieved_data_rate))
@@ -244,12 +307,14 @@ class BulkCapture:
             self.event.set() # tell the main thread that the bulk capture is complete
         Thread(target=loop, daemon=True).start()
     
+    # 绘制
     def plot(self):
         import matplotlib.pyplot as plt
         import inspect
         from textwrap import wrap
         plt.plot(self.data[:,0], self.data[:,1:])
         plt.xlabel("Time (seconds)")
+        # 标题
         title = (str(inspect.getsource(self.get_var_callback))
                 .strip("['\\n']")
                 .split(" = ")[1])
@@ -258,32 +323,44 @@ class BulkCapture:
         plt.show()
 
 
+# 步进与绘制，axis 表示轴
 def step_and_plot(  axis,
+                    # 步进大小
                     step_size=100.0,
+                    # 稳定时间
                     settle_time=0.5,
+                    # 数据速率
                     data_rate=500.0,
+                    # 控制模式
                     ctrl_mode=CONTROL_MODE_POSITION_CONTROL):
     
     if ctrl_mode is CONTROL_MODE_POSITION_CONTROL:
+        # 获取用于采样变量的回调
         get_var_callback = lambda :[axis.encoder.pos_estimate, axis.controller.pos_setpoint]
+        # 初始设定值
         initial_setpoint = axis.encoder.pos_estimate
+        # 设置设定值，setpoint 表示设定值
         def set_setpoint(setpoint):
             axis.controller.pos_setpoint = setpoint
     elif ctrl_mode is CONTROL_MODE_VELOCITY_CONTROL:
         get_var_callback = lambda :[axis.encoder.vel_estimate, axis.controller.vel_setpoint]
         initial_setpoint = 0
+        # 设置设定值，setpoint 表示设定值
         def set_setpoint(setpoint):
             axis.controller.vel_setpoint = setpoint
     else:
         print("Invalid control mode")
         return
     
+    # 初始稳定时间
     initial_settle_time = 0.5
+    # 初始控制模式
     initial_control_mode = axis.controller.config.control_mode # Set it back afterwards
     print(initial_control_mode)
     axis.controller.config.control_mode = ctrl_mode
     axis.requested_state = AXIS_STATE_CLOSED_LOOP_CONTROL
     
+    # 捕获
     capture = BulkCapture(get_var_callback,
                           data_rate=data_rate,
                           duration=initial_settle_time + settle_time)
@@ -299,14 +376,20 @@ def step_and_plot(  axis,
     capture.plot()
 
 
+# 打印驱动寄存器，name 表示名称，motor 表示电机
 def print_drv_regs(name, motor):
     """
     Dumps the current gate driver regisers for the specified motor
     """
+    # 故障
     fault = motor.gate_driver.drv_fault
+    # 状态寄存器1
     status_reg_1 = motor.gate_driver.status_reg_1
+    # 状态寄存器2
     status_reg_2 = motor.gate_driver.status_reg_2
+    # 控制寄存器1
     ctrl_reg_1 = motor.gate_driver.ctrl_reg_1
+    # 控制寄存器2
     ctrl_reg_2 = motor.gate_driver.ctrl_reg_2
     print(name + ": " + str(fault))
     print("DRV Fault Code: " + str(fault))
@@ -315,9 +398,13 @@ def print_drv_regs(name, motor):
     print("Control Reg 1: " + str(ctrl_reg_1) + " (" + format(ctrl_reg_1, '#013b') + ")")
     print("Control Reg 2: " + str(ctrl_reg_2) + " (" + format(ctrl_reg_2, '#09b') + ")")
 
+# 显示示波器，odrv 为ODrive设备对象
 def show_oscilloscope(odrv):
+    # 大小
     size = 18000
+    # 值列表
     values = []
+    # 当前迭代的索引
     for i in range(size):
         values.append(odrv.oscilloscope.get_val(i))
 
@@ -325,6 +412,7 @@ def show_oscilloscope(odrv):
     plt.plot(values)
     plt.show()
 
+# 速率测试，device 表示设备
 def rate_test(device):
     """
     Tests how many integers per second can be transmitted
@@ -334,26 +422,35 @@ def rate_test(device):
     # plt.ion()
 
     print("reading 10000 values...")
+    # 编号帧集
     numFrames = 10000
+    # 值列表
     vals = []
     for _ in range(numFrames):
         vals.append(device.n_evt_control_loop)
 
+    # 循环每帧
     loopsPerFrame = (vals[-1] - vals[0])/numFrames
+    # 循环每秒
     loopsPerSec = (168000000/(6*3500))
+    # 帧每秒
     FramePerSec = loopsPerSec/loopsPerFrame
     print("Frames per second: " + str(FramePerSec))
 
     # plt.plot(vals)
     # plt.show(block=True)
 
+# USB烧录in测试，get_var_callback 表示获取用于采样变量的回调
+# cancellation_token 表示用于请求取消异步操作的令牌
 def usb_burn_in_test(get_var_callback, cancellation_token):
     """
     Starts background threads that read a values form the USB device in a spin-loop
     """
 
+    # 获取数据
     def fetch_data():
         global vals
+        # 元素下标
         i = 0
         while not cancellation_token.is_set():
             try:
@@ -368,8 +465,10 @@ def usb_burn_in_test(get_var_callback, cancellation_token):
                 print("read {} values".format(i))
     threading.Thread(target=fetch_data, daemon=True).start()
 
+# 确认无提示，question 表示提示，default 表示默认
 def yes_no_prompt(question, default=None):
     if default is None:
+        # 提示
         question += " [y/n] "
     elif default == True:
         question += " [Y/n] "
@@ -379,6 +478,7 @@ def yes_no_prompt(question, default=None):
     while True:
         print(question, end='')
 
+        # 选项
         choice = input().lower()
         if choice in {'yes', 'y'}:
             return True
@@ -387,7 +487,9 @@ def yes_no_prompt(question, default=None):
         elif choice == '' and default is not None:
             return default
 
+# 导出中断，odrv 为ODrive设备对象
 def dump_interrupts(odrv):
+    # 中断
     interrupts = [
         (-12, "MemoryManagement_IRQn"),
         (-11, "BusFault_IRQn"),
@@ -493,7 +595,9 @@ def dump_interrupts(odrv):
 
     print("|   # | Name                    | Prio | En |   Count |")
     print("|-----|-------------------------|------|----|---------|")
+    # irqn 表示中断号，irq_name 表示中断名称
     for irqn, irq_name in interrupts:
+        # 状态
         status = odrv.get_interrupt_status(irqn)
         if (status != 0):
             print("| {} | {} | {} | {} | {} |".format(
@@ -503,17 +607,24 @@ def dump_interrupts(odrv):
                     " *" if (status & 0x80000000) else "  ",
                     str((status >> 8) & 0x7fffff).rjust(7)))
 
+# 导出线程，odrv 为ODrive设备对象
 def dump_threads(odrv):
+    # 前缀集
     prefixes = ["max_stack_usage_", "stack_size_", "prio_"]
+    # keys 表示键列表，prefix 表示前缀
     keys = [k[len(prefix):] for k in dir(odrv.system_stats) for prefix in prefixes if k.startswith(prefix)]
+    # 正常键列表
     good_keys = set([k for k in set(keys) if keys.count(k) == len(prefixes)])
     if len(good_keys) > len(set(keys)):
         print("Warning: incomplete thread information for threads {}".format(set(keys) - good_keys))
 
     print("| Name    | Stack Size [B] | Max Ever Stack Usage [B] | Prio |")
     print("|---------|----------------|--------------------------|------|")
+    # 当前迭代的索引
     for k in sorted(good_keys):
+        # 大小
         sz = getattr(odrv.system_stats, "stack_size_" + k)
+        # 使用
         use = getattr(odrv.system_stats, "max_stack_usage_" + k)
         print("| {} | {} | {} | {} |".format(
             k.ljust(7),
@@ -523,8 +634,10 @@ def dump_threads(odrv):
         ))
 
 
+# 导出DMA，odrv 为ODrive设备对象
 def dump_dma(odrv):
     if odrv.hw_version_major == 3:
+        # DMA函数列表
         dma_functions = [[
             # https://www.st.com/content/ccc/resource/technical/document/reference_manual/3d/6d/5a/66/b4/99/40/d4/DM00031020.pdf/files/DM00031020.pdf/jcr:content/translations/en.DM00031020.pdf Table 42
             ["SPI3_RX",          "-",                  "SPI3_RX",           "SPI2_RX",            "SPI2_TX",            "SPI3_TX",     "-",                  "SPI3_TX"],
@@ -575,10 +688,14 @@ def dump_dma(odrv):
 
     print("| Name         | Prio | Channel                          | Configured |")
     print("|--------------|------|----------------------------------|------------|")
+    # 数据流编号
     for stream_num in range(16):
+        # 状态
         status = odrv.get_dma_status(stream_num)
         if (status != 0):
+            # 通道
             channel = (status >> 2) & 0x7
+            # 通道名称
             ch_name = dma_functions[stream_num >> 3][channel][stream_num & 0x7]
             print("| DMA{}_Stream{} |    {} | {} {} |          {} |".format(
                      (stream_num >> 3) + 1,
@@ -588,16 +705,20 @@ def dump_dma(odrv):
                      ("(" + ch_name + ")").ljust(30),
                      "*" if (status & 0x80000000) else " "))
 
+# 导出时序，odrv 为ODrive设备对象，n_samples 为n样本，path 表示对象或文件的访问路径
 def dump_timing(odrv, n_samples=100, path='/tmp/timings.png'):
     import matplotlib.pyplot as plt
     import re
     import numpy as np
     
+    # 定时值
     timings = []
     
+    # 属性
     for attr in dir(odrv.task_times):
         if not attr.startswith('_'):
             timings.append((attr, getattr(odrv.task_times, attr), [], [])) # (name, obj, start_times, lengths)
+    # 当前迭代的索引
     for k in dir(odrv):
         if re.match(r'axis[0-9]+', k):
             for attr in dir(getattr(odrv, k).task_times):
@@ -606,15 +727,18 @@ def dump_timing(odrv, n_samples=100, path='/tmp/timings.png'):
 
     # Take a couple of samples
     print("sampling...")
+    # 当前迭代的索引
     for i in range(n_samples):
         odrv.task_timers_armed = True # Trigger sample and wait for it to finish
         while odrv.task_timers_armed: pass
+        # name 表示名称，obj 表示对象，start_times 表示启动次数，lengths 表示长度集
         for name, obj, start_times, lengths in timings:
             start_times.append(obj.start_time)
             lengths.append(obj.length)
     print("done")
 
     # sort by start time
+    # 当前采样点或时序记录
     timings = sorted(timings, key = lambda x: np.mean(x[2]))
 
     plt.rcParams['figure.figsize'] = 21, 9

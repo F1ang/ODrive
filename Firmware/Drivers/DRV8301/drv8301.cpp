@@ -4,6 +4,7 @@
 #include "cmsis_os.h"
 #include "board.h"
 
+// SPI配置
 const SPI_InitTypeDef Drv8301::spi_config_ = {
     .Mode = SPI_MODE_MASTER,
     .Direction = SPI_DIRECTION_2LINES,
@@ -18,6 +19,7 @@ const SPI_InitTypeDef Drv8301::spi_config_ = {
     .CRCPolynomial = 10,
 };
 
+// 配置，requested_gain 表示请求的增益，actual_gain 表示实际增益
 bool Drv8301::config(float requested_gain, float* actual_gain) {
     // Calculate gain setting: Snap down to have equal or larger range as
     // requested or largest possible range otherwise
@@ -28,8 +30,8 @@ bool Drv8301::config(float requested_gain, float* actual_gain) {
     // 20V/V on 666uOhm gives a range of +/- 110A
     // 40V/V on 666uOhm gives a range of +/- 55A
 
-    uint16_t gain_setting = 3;
-    float gain_choices[] = {10.0f, 20.0f, 40.0f, 80.0f};
+    uint16_t gain_setting = 3; // 增益setting
+    float gain_choices[] = {10.0f, 20.0f, 40.0f, 80.0f}; // 增益选项
     while (gain_setting && (gain_choices[gain_setting] > requested_gain)) {
         gain_setting--;
     }
@@ -38,7 +40,7 @@ bool Drv8301::config(float requested_gain, float* actual_gain) {
         *actual_gain = gain_choices[gain_setting];
     }
 
-    RegisterFile new_config;
+    RegisterFile new_config; // 新配置
 
     new_config.control_register_1 =
           (21 << 6) // Overcurrent set to approximately 150A at 100degC. This may need tweaking.
@@ -53,6 +55,7 @@ bool Drv8301::config(float requested_gain, float* actual_gain) {
         | (gain_setting << 2) // select gain
         | (0b00 << 0); // report both over temperature and over current on nOCTW pin
 
+    // 寄存器相等
     bool regs_equal = (regs_.control_register_1 == new_config.control_register_1)
                    && (regs_.control_register_2 == new_config.control_register_2);
 
@@ -65,8 +68,9 @@ bool Drv8301::config(float requested_gain, float* actual_gain) {
     return true;
 }
 
+// 初始化驱动8301
 bool Drv8301::init() {
-    uint16_t val;
+    uint16_t val; // 数值
 
     if (state_ == kStateReady) {
         return true;
@@ -81,6 +85,7 @@ bool Drv8301::init() {
     osDelay(20); // t_spi_ready, max = 10ms
 
     // Write current configuration
+    // 已写入寄存器
     bool wrote_regs = write_reg(kRegNameControl1, regs_.control_register_1)
                        && write_reg(kRegNameControl1, regs_.control_register_1)
                        && write_reg(kRegNameControl1, regs_.control_register_1)
@@ -95,6 +100,7 @@ bool Drv8301::init() {
     delay_us(100);
     state_ = kStateStartupChecks;
 
+    // 是否读取寄存器
     bool is_read_regs = read_reg(kRegNameControl1, &val) && (val == regs_.control_register_1)
                       && read_reg(kRegNameControl2, &val) && (val == regs_.control_register_2);
     if (!is_read_regs) {
@@ -116,18 +122,21 @@ bool Drv8301::init() {
     return state_ == kStateReady;
 }
 
+// 检查运行条件并记录故障
 void Drv8301::do_checks() {
     if (state_ != kStateUninitialized && !nfault_gpio_.read()) {
         state_ = kStateUninitialized;
     }
 }
 
+// 是否已就绪
 bool Drv8301::is_ready() {
     return state_ == kStateReady;
 }
 
+// 驱动芯片故障码
 Drv8301::FaultType_e Drv8301::get_error() {
-    uint16_t fault1, fault2;
+    uint16_t fault1, fault2; // fault1 表示故障1，fault2 表示故障2
 
     if (!read_reg(kRegNameStatus1, &fault1) ||
         !read_reg(kRegNameStatus2, &fault2)) {
@@ -137,6 +146,7 @@ Drv8301::FaultType_e Drv8301::get_error() {
     return (FaultType_e)((uint32_t)fault1 | ((uint32_t)(fault2 & 0x0080) << 16));
 }
 
+// 读取寄存器，regName 表示寄存器名称，data 表示数据
 bool Drv8301::read_reg(const RegName_e regName, uint16_t* data) {
     tx_buf_ = build_ctrl_word(DRV8301_CtrlMode_Read, regName, 0);
     if (!spi_arbiter_->transfer(spi_config_, ncs_gpio_, (uint8_t *)(&tx_buf_), nullptr, 1, 1000)) {
@@ -164,6 +174,7 @@ bool Drv8301::read_reg(const RegName_e regName, uint16_t* data) {
     return true;
 }
 
+// 写入寄存器，regName 表示寄存器名称，data 表示数据
 bool Drv8301::write_reg(const RegName_e regName, const uint16_t data) {
     // Do blocking write
     tx_buf_ = build_ctrl_word(DRV8301_CtrlMode_Write, regName, data);

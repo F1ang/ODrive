@@ -76,24 +76,25 @@
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
 /* USER CODE END Variables */
-osThreadId defaultTaskHandle;
-const uint32_t stack_size_default_task = 2048; // Bytes
+osThreadId defaultTaskHandle; // 默认任务句柄
+const uint32_t stack_size_default_task = 2048; // 栈大小默认任务 | Bytes
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 
 /* USER CODE END FunctionPrototypes */
 
-void StartDefaultTask(void * argument);
+void StartDefaultTask(void * argument); // 启动默认任务，argument 表示参数
 
-extern void MX_USB_DEVICE_Init(void);
-void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
+extern void MX_USB_DEVICE_Init(void); // 初始化USB DEVICE外设配置
+void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */ // 初始化FREERTOS外设配置
 
 /* Hook prototypes */
-void vApplicationIdleHook(void);
-void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName);
+void vApplicationIdleHook(void); // 在FreeRTOS空闲任务中执行
+void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName); // 处理FreeRTOS任务栈溢出，xTask 为x任务，pcTaskName 表示程序计数器任务名称
 
 /* USER CODE BEGIN 2 */
+// 在FreeRTOS空闲任务中执行
 __weak void vApplicationIdleHook( void )
 {
    /* vApplicationIdleHook() will only be called if configUSE_IDLE_HOOK is set
@@ -109,6 +110,7 @@ __weak void vApplicationIdleHook( void )
 /* USER CODE END 2 */
 
 /* USER CODE BEGIN 4 */
+// 处理FreeRTOS任务栈溢出，xTask 为x任务，pcTaskName 表示程序计数器任务名称
 __weak void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName)
 {
    /* Run time stack overflow checking is performed if
@@ -122,6 +124,7 @@ __weak void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTask
   * @param  None
   * @retval None
   */
+// 初始化FREERTOS外设配置
 void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
        
@@ -159,6 +162,7 @@ void MX_FREERTOS_Init(void) {
   * @retval None
   */
 /* USER CODE END Header_StartDefaultTask */
+// 启动默认任务，argument 表示参数
 void StartDefaultTask(void * argument)
 {
   /* init code for USB_DEVICE */

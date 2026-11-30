@@ -116,7 +116,7 @@
   */
 
 /** Descriptor for the Usb device. */
-extern USBD_DescriptorsTypeDef FS_Desc;
+extern USBD_DescriptorsTypeDef FS_Desc; // FS描述符
 
 /* USER CODE BEGIN EXPORTED_VARIABLES */
 
@@ -133,7 +133,7 @@ extern USBD_DescriptorsTypeDef FS_Desc;
 
 /* USER CODE BEGIN EXPORTED_FUNCTIONS */
 
-uint8_t * USBD_UsrStrDescriptor(struct _USBD_HandleTypeDef *pdev, uint8_t index,  uint16_t *length);
+uint8_t * USBD_UsrStrDescriptor(struct _USBD_HandleTypeDef *pdev, uint8_t index,  uint16_t *length); // USB设备用户字符串描述符，pdev 表示设备句柄，index 表示索引，length 表示长度
 
 /* USER CODE END EXPORTED_FUNCTIONS */
 

@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
+# 清理
 function cleanup {
     echo "Removing previous build artifacts"
     rm -rf build/ Firmware/autogen Firmware/build Firmware/.tup
     docker rm odrive-build-cont
 }
 
+# 垃圾回收
 function gc {
     cleanup
     docker rmi odrive-build-img
     docker image prune
 }
 
+# 构建
 function build {
     cleanup
 
@@ -21,6 +24,7 @@ function build {
     docker run -it -v $(pwd):/ODrive --name odrive-build-cont --user $(id -u)  odrive-build-img:latest 
 }
 
+# 用量
 function usage {
     echo "usage: $0 (build | cleanup | gc)"
     echo

@@ -33,10 +33,14 @@
 ENTRY(Reset_Handler)
 
 /* Highest address of the user mode stack */
+/* 主栈初始栈顶地址 */
 _estack = 0x20020000;    /* end of RAM */
 /* Generate a link error if heap and stack don't fit into RAM */
+/* 链接时为堆保留的最小空间 */
 _Min_Heap_Size = 0x3C00;      /* required amount of heap  */
+/* 链接时为栈保留的最小空间 */
 _Min_Stack_Size = 0x800; /* required amount of stack */
+/* 避开栈保留区的堆上界 */
 _heap_end_max = _estack - _Min_Stack_Size;
 
 /* Specify the memory areas */
@@ -73,6 +77,7 @@ SECTIONS
     KEEP (*(.fini))
 
     . = ALIGN(4);
+    /* 代码段结束地址 */
     _etext = .;        /* define a global symbols at end of code */
   } >FLASH
 
@@ -87,8 +92,10 @@ SECTIONS
 
   .ARM.extab   : { *(.ARM.extab* .gnu.linkonce.armextab.*) } >FLASH
   .ARM : {
+    /* 异常展开索引表起始地址 */
     __exidx_start = .;
     *(.ARM.exidx*)
+    /* 异常展开索引表结束地址 */
     __exidx_end = .;
   } >FLASH
 
@@ -114,21 +121,25 @@ SECTIONS
   } >FLASH
 
   /* used by the startup to initialize data */
+  /* 已初始化数据在闪存中的加载地址 */
   _sidata = LOADADDR(.data);
 
   /* Initialized data sections goes into RAM, load LMA copy after code */
   .data : 
   {
     . = ALIGN(4);
+    /* 已初始化数据在RAM中的起始地址 */
     _sdata = .;        /* create a global symbol at data start */
     *(.testdata)
     *(.data)           /* .data sections */
     *(.data*)          /* .data* sections */
 
     . = ALIGN(4);
+    /* 已初始化数据在RAM中的结束地址 */
     _edata = .;        /* define a global symbol at data end */
   } >RAM AT> FLASH
 
+  /* CCM数据段在闪存中的加载地址 */
   _siccmram = LOADADDR(.ccmram);
 
   /* CCM-RAM section 
@@ -141,11 +152,13 @@ SECTIONS
   .ccmram (NOLOAD):
   {
     . = ALIGN(4);
+    /* CCM数据段的运行起始地址 */
     _sccmram = .;       /* create a global symbol at ccmram start */
     *(.ccmram)
     *(.ccmram*)
     
     . = ALIGN(4);
+    /* CCM数据段的运行结束地址 */
     _eccmram = .;       /* create a global symbol at ccmram end */
   } >CCMRAM /*AT> FLASH*/
 
@@ -155,14 +168,18 @@ SECTIONS
   .bss :
   {
     /* This is used by the startup in order to initialize the .bss secion */
+    /* 零初始化数据段起始地址 */
     _sbss = .;         /* define a global symbol at bss start */
+    /* 零初始化数据段起始地址 */
     __bss_start__ = _sbss;
     *(.bss)
     *(.bss*)
     *(COMMON)
 
     . = ALIGN(4);
+    /* 零初始化数据段结束地址 */
     _ebss = .;         /* define a global symbol at bss end */
+    /* 零初始化数据段结束地址 */
     __bss_end__ = _ebss;
   } >RAM
 

@@ -8,6 +8,7 @@ import odriveEnums from "../odriveEnums.json";
 
 // Pages can also have custom components displayed below the choice tiles
 // Example - on motor pages, there are buttons to run motor calibration and clear errors.
+// 页面列表
 export let pages = {
     ODrive: {
         title: "Which ODrive do you have?",
@@ -225,7 +226,9 @@ export let pages = {
                 requirements: [],
                 hooks: [
                     // hook takes a config object (normally this.wizardConfig in Wizard.vue), creates and returns a copy
+                    // 配置对象
                     (configObj) => {
+                        // 新配置
                         let newConfig = configObj;
                         newConfig.axis0.encoder.config.cpr = 6 * newConfig.axis0.motor.config.pole_pairs;
                         return newConfig;
@@ -621,7 +624,9 @@ export let pages = {
                 requirements: [],
                 hooks: [
                     // hook takes a config object (normally this.wizardConfig in Wizard.vue), creates and returns a copy
+                    // 配置对象
                     (configObj) => {
+                        // 新配置
                         let newConfig = configObj;
                         newConfig.axis1.encoder.config.cpr = 6 * newConfig.axis1.motor.config.pole_pairs;
                         return newConfig;
@@ -894,6 +899,7 @@ export let pages = {
     }
 }
 
+// 枚举变量集
 export let enumVars = {
     // for wizardEnd.vue
     motor_type: {

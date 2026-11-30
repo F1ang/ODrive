@@ -8,15 +8,15 @@
 namespace fibre {
 
 enum StreamStatus {
-    kStreamOk,
-    kStreamCancelled,
-    kStreamClosed,
-    kStreamError
+    kStreamOk, // k数据流成功
+    kStreamCancelled, // k数据流已取消
+    kStreamClosed, // k数据流已关闭
+    kStreamError // k数据流错误
 };
 
 
 struct ReadResult {
-    StreamStatus status;
+    StreamStatus status; // 状态
 
     /**
      * @brief The pointer to one position after the last byte that was
@@ -26,11 +26,11 @@ struct ReadResult {
      * If the status is kStreamError or kStreamCancelled then the accuracy
      * of this field is not guaranteed.
      */
-    unsigned char* end;
+    unsigned char* end; // 结束
 };
 
 struct WriteResult {
-    StreamStatus status;
+    StreamStatus status; // 状态
 
     /**
      * @brief The pointer to one position after the last byte that was
@@ -40,7 +40,7 @@ struct WriteResult {
      * If the status is kStreamError or kStreamCancelled then the accuracy
      * of this field is not guaranteed.
      */
-    const unsigned char* end;
+    const unsigned char* end; // 结束
 };
 
 
@@ -71,7 +71,7 @@ public:
      *        finishes, whether successful or not.
      *        Must remain valid until it is satisfied.
      */
-    virtual void start_read(bufptr_t buffer, TransferHandle* handle, Callback<void, ReadResult> completer) = 0;
+    virtual void start_read(bufptr_t buffer, TransferHandle* handle, Callback<void, ReadResult> completer) = 0; // 发起异步读取，buffer 表示缓冲区，handle 表示句柄，completer 表示完成回调
 
     /**
      * @brief Cancels an operation that was previously started with start_read().
@@ -88,7 +88,7 @@ public:
      * the associated completion handler. It must also not be called twice for
      * the same transfer.
      */
-    virtual void cancel_read(TransferHandle transfer_handle) = 0;
+    virtual void cancel_read(TransferHandle transfer_handle) = 0; // 取消尚未完成的读取，transfer_handle 表示用于识别或取消本次传输的句柄
 };
 
 /**
@@ -120,7 +120,7 @@ public:
      *        finishes, whether successful or not.
      *        Must remain valid until it is satisfied.
      */
-    virtual void start_write(cbufptr_t buffer, TransferHandle* handle, Callback<void, WriteResult> completer) = 0;
+    virtual void start_write(cbufptr_t buffer, TransferHandle* handle, Callback<void, WriteResult> completer) = 0; // 发起异步写入，buffer 表示缓冲区，handle 表示句柄，completer 表示完成回调
 
     /**
      * @brief Cancels an operation that was previously started with start_write().
@@ -137,7 +137,7 @@ public:
      * the associated completion handler. It must also not be called twice for
      * the same transfer.
      */
-    virtual void cancel_write(TransferHandle transfer_handle) = 0;
+    virtual void cancel_write(TransferHandle transfer_handle) = 0; // 取消尚未完成的写入，transfer_handle 表示用于识别或取消本次传输的句柄
 };
 
 }

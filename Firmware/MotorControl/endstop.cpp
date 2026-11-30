@@ -1,11 +1,12 @@
 #include <odrive_main.h>
 
 
+// 采样并消抖限位输入，更新触发状态
 void Endstop::update() {
     debounceTimer_.update();
     last_state_ = endstop_state_;
     if (config_.enabled) {
-        bool last_pin_state = pin_state_;
+        bool last_pin_state = pin_state_; // 上次引脚状态
 
         pin_state_ = get_gpio(config_.gpio_num).read();
 
@@ -20,6 +21,7 @@ void Endstop::update() {
     }
 }
 
+// 应用当前模块的配置
 bool Endstop::apply_config() {
     debounceTimer_.reset();
     if (config_.enabled) {

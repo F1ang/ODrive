@@ -86,13 +86,13 @@ struct sys_err {};
 // binary huge.
 
 struct StdoutStream : std::ostream {
-    void operator <<(const char * str) {
+    void operator <<(const char * str) {  // 执行operator，str 表示字符串
         printf("%s", str);
     }
 };
 
 namespace std {
-extern StdoutStream cerr;
+extern StdoutStream cerr;  // 输出诊断信息的数据流
 }
 
 #endif
@@ -107,8 +107,8 @@ using TLock = std::unique_lock<TMutex>;
 
 using TMutex = int;
 struct TLock {
-    TLock() {}
-    TLock(TMutex) {}
+    TLock() {}  // 初始化T锁实例
+    TLock(TMutex) {}  // 初始化T锁实例
 };
 
 #endif
@@ -118,13 +118,13 @@ namespace fibre {
 // Maximum log verbosity that should be compiled into the binary.
 // Log entries with a higher verbosity should be optimized away.
 #ifndef FIBRE_MAX_LOG_VERBOSITY
-#  define FIBRE_MAX_LOG_VERBOSITY LOG_LEVEL_T
+#  define FIBRE_MAX_LOG_VERBOSITY LOG_LEVEL_T  // Fibre最大日志日志详细级别
 #endif
 
 // Default log verbosity that should be used for all topic. This may be
 // overridden by other sources, see description in the beginning of this file.
 #ifndef FIBRE_DEFAULT_LOG_VERBOSITY
-#  define FIBRE_DEFAULT_LOG_VERBOSITY LOG_LEVEL_W
+#  define FIBRE_DEFAULT_LOG_VERBOSITY LOG_LEVEL_W  // Fibre默认日志日志详细级别
 #endif
 
 /**
@@ -138,6 +138,7 @@ namespace fibre {
  *        log_level_t.
  * @returns a stream for writing into the log entry
  */
+// Fibre日志
 #define FIBRE_LOG(level) \
     fibre::make_log_entry<current_log_topic, fibre::LOG_LEVEL_ ## level>( \
         fibre::get_file_name(MAKE_SSTRING(__FILE__){}), __LINE__, __func__ \
@@ -147,6 +148,7 @@ namespace fibre {
  * @brief Defines a log topic. A log topic must be defined exactly once in every
  * translation unit it is used.
  */
+// 定义日志主题
 #define DEFINE_LOG_TOPIC(name) \
     struct LOG_TOPIC_ ## name { \
         static const char * get_label() { \
@@ -159,13 +161,14 @@ namespace fibre {
  * @brief Activates the use of the specified log topic for the current scope
  * (and all subscopes)
  */
-#define USE_LOG_TOPIC(name) using current_log_topic = LOG_TOPIC_ ## name
+#define USE_LOG_TOPIC(name) using current_log_topic = LOG_TOPIC_ ## name  // 使用日志主题
 
 /**
  * @brief Overrides the general log verbosity settings for a specific topic.
  * If used, this should be placed in the same scope as the corresponding
  * DEFINE_LOG_TOPIC.
  */
+// 配置日志主题
 #define CONFIG_LOG_TOPIC(topic, default_verbosity, max_verbosity) \
 template<> constexpr log_level_t get_default_log_verbosity<LOG_TOPIC_ ## topic>() { return (default_verbosity); } \
 template<> constexpr log_level_t get_max_log_verbosity<LOG_TOPIC_ ## topic>() { return (max_verbosity); }
@@ -173,32 +176,32 @@ template<> constexpr log_level_t get_max_log_verbosity<LOG_TOPIC_ ## topic>() { 
 
 /** @brief Log verbosity levels */
 enum log_level_t {
-    LOG_LEVEL_F = 0, // fatal
-    LOG_LEVEL_E = 1, // error
-    LOG_LEVEL_W = 2, // warning
-    LOG_LEVEL_I = 3, // info
-    LOG_LEVEL_D = 4, // debug
-    LOG_LEVEL_T = 5, // trace
+    LOG_LEVEL_F = 0, // fatal  // 日志电平F
+    LOG_LEVEL_E = 1, // error  // 日志电平E
+    LOG_LEVEL_W = 2, // warning  // 日志电平W
+    LOG_LEVEL_I = 3, // info  // 日志电平I
+    LOG_LEVEL_D = 4, // debug  // 日志电平D
+    LOG_LEVEL_T = 5, // trace  // 日志电平T
 };
 
 class NullBuffer : public std::streambuf {
 public:
-    int overflow(int c) { return c; }
+    int overflow(int c) { return c; }  // 溢出，c 表示送入输出缓冲区的字符
 };
 
 // Source: https://stackoverflow.com/questions/15845505/how-to-get-higher-precision-fractions-of-a-second-in-a-printout-of-current-tim
-static std::string get_local_time() {
-  auto now(std::chrono::system_clock::now());
-  auto seconds_since_epoch(
+static std::string get_local_time() {  // 获取本地时间
+  auto now(std::chrono::system_clock::now());  // 当前时刻
+  auto seconds_since_epoch(  // 秒自起始时刻
       std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()));
 
   // Construct time_t using 'seconds_since_epoch' rather than 'now' since it is
   // implementation-defined whether the value is rounded or truncated.
-  std::time_t now_t(
+  std::time_t now_t(  // 当前时刻t
       std::chrono::system_clock::to_time_t(
           std::chrono::system_clock::time_point(seconds_since_epoch)));
 
-  char temp[10];
+  char temp[10];  // 温度
   if (!std::strftime(temp, 10, "%H:%M:%S.", std::localtime(&now_t)))
     return "";
 
@@ -210,9 +213,9 @@ class Logger {
 public:
     class Entry {
     public:
-        Entry() : base_stream_(null_stream), lock_() {}
+        Entry() : base_stream_(null_stream), lock_() {}  // 初始化条目实例
 
-        Entry(std::ostream& base_stream, log_level_t level, const char* topic, const char* filename, size_t line_no, const char *funcname, TMutex& mutex)
+        Entry(std::ostream& base_stream, log_level_t level, const char* topic, const char* filename, size_t line_no, const char *funcname, TMutex& mutex)  // 初始化条目实例，base_stream 表示基准数据流，level 表示电平，topic 表示主题，filename 表示文件名，line_no 表示行无，funcname 表示函数名，mutex 表示互斥锁
             : base_stream_(base_stream), lock_(mutex)
         {
             switch (level) {
@@ -230,45 +233,45 @@ public:
             base_stream << std::dec << "[" << topic << "] ";
             //base_stream << std::dec << filename << ":" << line_no << " in " << funcname << "(): ";
         }
-        ~Entry() { get_stream() << "\x1b[0m" << std::endl; }
-        std::ostream& get_stream() { return base_stream_; };
+        ~Entry() { get_stream() << "\x1b[0m" << std::endl; }  // 释放条目实例持有的资源
+        std::ostream& get_stream() { return base_stream_; };  // 获取数据流
     private:
-        NullBuffer null_buffer{};
-        std::ostream null_stream{&null_buffer};
-        std::ostream& base_stream_;
-        TLock lock_;
+        NullBuffer null_buffer{};  // 空值缓冲区
+        std::ostream null_stream{&null_buffer};  // 空值数据流
+        std::ostream& base_stream_;  // 基准数据流
+        TLock lock_;  // 锁
     };
     
-    TMutex mutex_;
+    TMutex mutex_;  // 互斥锁
 };
 
 
 
 template<typename TOPIC>
-constexpr log_level_t get_default_log_verbosity() { return (log_level_t)FIBRE_DEFAULT_LOG_VERBOSITY; }
+constexpr log_level_t get_default_log_verbosity() { return (log_level_t)FIBRE_DEFAULT_LOG_VERBOSITY; }  // 获取默认日志日志详细级别
 
 template<typename TOPIC>
-constexpr log_level_t get_max_log_verbosity() { return (log_level_t)FIBRE_MAX_LOG_VERBOSITY; }
+constexpr log_level_t get_max_log_verbosity() { return (log_level_t)FIBRE_MAX_LOG_VERBOSITY; }  // 获取最大日志日志详细级别
 
 /**
  * @brief Resolves the currently active log verbosity for the given topic.
  * See top of this file for a detailed description of the algorithm.
  */
 template<typename TOPIC>
-log_level_t get_current_log_verbosity() {
-    char var_name[sizeof("FIBRE_LOG_") + strlen(TOPIC::get_label())];
+log_level_t get_current_log_verbosity() {  // 获取电流日志日志详细级别
+    char var_name[sizeof("FIBRE_LOG_") + strlen(TOPIC::get_label())];  // 变量名称
     strcpy(var_name, "FIBRE_LOG_");
     strcat(var_name, TOPIC::get_label());
 
     // TODO: provide a way to disable the 
-    const char * var_val = std::getenv(var_name);
+    const char * var_val = std::getenv(var_name);  // 变量数值
     if (!var_val) {
         var_val = std::getenv("FIBRE_LOG");
     }
 
-    log_level_t log_level = get_default_log_verbosity<TOPIC>();
+    log_level_t log_level = get_default_log_verbosity<TOPIC>();  // 日志电平
     if (var_val) {
-        unsigned long num = strtoul(var_val, nullptr, 10);
+        unsigned long num = strtoul(var_val, nullptr, 10);  // 编号
         log_level = (log_level_t)num;
     }
 
@@ -293,20 +296,20 @@ void send_to_stream(TStream&& stream, T&& value, Ts&&... values) {
 }*/
 
 
-Logger* get_logger(); // defined in logging.cpp
+Logger* get_logger(); // defined in logging.cpp  // 获取日志记录器
 
-template<typename TOPIC, log_level_t LEVEL>
-Logger::Entry make_log_entry(const char *filename, size_t line_no, const char *funcname) {
+template<typename TOPIC, log_level_t LEVEL>  // 电平
+Logger::Entry make_log_entry(const char *filename, size_t line_no, const char *funcname) {  // 创建日志条目，filename 表示文件名，line_no 表示行无，funcname 表示函数名
     if (get_current_log_verbosity<TOPIC>() < LEVEL) {
         return {};
     } else {
-        Logger* logger = get_logger();
+        Logger* logger = get_logger();  // 日志记录器
         return { std::cerr, LEVEL, TOPIC::get_label(), filename, line_no, funcname, logger->mutex_ };
     }
 }
 
 template<typename TFilepath>
-constexpr const char * get_file_name(TFilepath file_path) {
+constexpr const char * get_file_name(TFilepath file_path) {  // 获取文件名称，file_path 表示文件路径
     return (file_path /*file_path.after_last_index_of('/')*/).c_str(); // TODO: extract file name (without path)
 }
 
@@ -314,11 +317,11 @@ constexpr const char * get_file_name(TFilepath file_path) {
 
 
 namespace std {
-static inline std::ostream& operator<<(std::ostream& stream, const sys_err&) {
+static inline std::ostream& operator<<(std::ostream& stream, const sys_err&) {  // 执行operator，stream 表示数据流
 #if defined(_WIN32) || defined(_WIN64)
-    auto error_code = GetLastError();
+    auto error_code = GetLastError();  // 错误代码
 #else
-    auto error_code = errno;
+    auto error_code = errno;  // 错误代码
 #endif
     return stream << strerror(error_code) << " (" << error_code << ")";
 }
@@ -327,14 +330,14 @@ static inline std::ostream& operator<<(std::ostream& stream, const sys_err&) {
 
 #else
 
-#define DEFINE_LOG_TOPIC(topic)
-#define USE_LOG_TOPIC(topic)
+#define DEFINE_LOG_TOPIC(topic)  // 定义日志主题
+#define USE_LOG_TOPIC(topic)  // 使用日志主题
 
 struct NullStream {
-    template<typename T> NullStream& operator<<(T val) { return *this; }
+    template<typename T> NullStream& operator<<(T val) { return *this; }  // 执行operator，val 表示数值
 };
 
-#define FIBRE_LOG(level) NullStream()
+#define FIBRE_LOG(level) NullStream()  // Fibre日志
 
 #endif // FIBRE_MAX_LOG_VERBOSITY
 

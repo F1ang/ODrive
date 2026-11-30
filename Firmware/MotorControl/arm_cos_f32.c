@@ -69,14 +69,16 @@
  * @return cos(x).
  */
 
+// 将输入平移四分之一周期后查正弦表求余弦
 float32_t our_arm_cos_f32(
+  // 输入角度，以弧度表示
   float32_t x)
 {
-  float32_t cosVal, fract, in;                   /* Temporary variables for input, output */
-  uint16_t index;                                /* Index variable */
-  float32_t a, b;                                /* Two nearest output values */
-  int32_t n;
-  float32_t findex;
+  float32_t cosVal, fract, in;                   /* Temporary variables for input, output */ // cosVal 表示线性插值得到的余弦值，fract 表示相邻采样点之间的插值比例，in 表示换算成圈数的相位
+  uint16_t index;                                /* Index variable */ // 相位对应的查表下标
+  float32_t a, b;                                /* Two nearest output values */ // a 表示左侧表项的正弦值，b 表示右侧相邻表项的正弦值
+  int32_t n; // 归一化之前需要减去的整周期数
+  float32_t findex; // 尚未取整的查表位置
 
   /* input x is in radians */
   /* Scale the input to [0 1] range from [0 2*PI] , divide input by 2*pi, add 0.25 (pi/2) to read sine table */

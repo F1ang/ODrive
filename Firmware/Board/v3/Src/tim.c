@@ -56,21 +56,21 @@
 
 /* USER CODE END 0 */
 
-TIM_HandleTypeDef htim1;
-TIM_HandleTypeDef htim2;
-TIM_HandleTypeDef htim3;
-TIM_HandleTypeDef htim4;
-TIM_HandleTypeDef htim5;
-TIM_HandleTypeDef htim8;
-TIM_HandleTypeDef htim13;
+TIM_HandleTypeDef htim1;  // TIM1外设句柄
+TIM_HandleTypeDef htim2;  // TIM2外设句柄
+TIM_HandleTypeDef htim3;  // TIM3外设句柄
+TIM_HandleTypeDef htim4;  // TIM4外设句柄
+TIM_HandleTypeDef htim5;  // TIM5外设句柄
+TIM_HandleTypeDef htim8;  // TIM8外设句柄
+TIM_HandleTypeDef htim13;  // TIM13外设句柄
 
 /* TIM1 init function */
-void MX_TIM1_Init(void)
+void MX_TIM1_Init(void)  // 初始化TIM1外设配置
 {
-  TIM_ClockConfigTypeDef sClockSourceConfig;
-  TIM_MasterConfigTypeDef sMasterConfig;
-  TIM_OC_InitTypeDef sConfigOC;
-  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig;
+  TIM_ClockConfigTypeDef sClockSourceConfig;  // s时钟来源配置
+  TIM_MasterConfigTypeDef sMasterConfig;  // 定时器主模式配置
+  TIM_OC_InitTypeDef sConfigOC;  // s配置输出比较
+  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig;  // s刹车死区时间配置
 
   htim1.Instance = TIM1;
   htim1.Init.Prescaler = 0;
@@ -150,10 +150,10 @@ void MX_TIM1_Init(void)
 
 }
 /* TIM2 init function */
-void MX_TIM2_Init(void)
+void MX_TIM2_Init(void)  // 初始化TIM2外设配置
 {
-  TIM_MasterConfigTypeDef sMasterConfig;
-  TIM_OC_InitTypeDef sConfigOC;
+  TIM_MasterConfigTypeDef sMasterConfig;  // 定时器主模式配置
+  TIM_OC_InitTypeDef sConfigOC;  // s配置输出比较
 
   htim2.Instance = TIM2;
   htim2.Init.Prescaler = 0;
@@ -192,10 +192,10 @@ void MX_TIM2_Init(void)
 
 }
 /* TIM3 init function */
-void MX_TIM3_Init(void)
+void MX_TIM3_Init(void)  // 初始化TIM3外设配置
 {
-  TIM_Encoder_InitTypeDef sConfig;
-  TIM_MasterConfigTypeDef sMasterConfig;
+  TIM_Encoder_InitTypeDef sConfig;  // s配置
+  TIM_MasterConfigTypeDef sMasterConfig;  // 定时器主模式配置
 
   htim3.Instance = TIM3;
   htim3.Init.Prescaler = 0;
@@ -225,10 +225,10 @@ void MX_TIM3_Init(void)
 
 }
 /* TIM4 init function */
-void MX_TIM4_Init(void)
+void MX_TIM4_Init(void)  // 初始化TIM4外设配置
 {
-  TIM_Encoder_InitTypeDef sConfig;
-  TIM_MasterConfigTypeDef sMasterConfig;
+  TIM_Encoder_InitTypeDef sConfig;  // s配置
+  TIM_MasterConfigTypeDef sMasterConfig;  // 定时器主模式配置
 
   htim4.Instance = TIM4;
   htim4.Init.Prescaler = 0;
@@ -258,10 +258,10 @@ void MX_TIM4_Init(void)
 
 }
 /* TIM5 init function */
-void MX_TIM5_Init(void)
+void MX_TIM5_Init(void)  // 初始化TIM5外设配置
 {
-  TIM_MasterConfigTypeDef sMasterConfig;
-  TIM_IC_InitTypeDef sConfigIC;
+  TIM_MasterConfigTypeDef sMasterConfig;  // 定时器主模式配置
+  TIM_IC_InitTypeDef sConfigIC;  // s配置输入捕获
 
   htim5.Instance = TIM5;
   htim5.Init.Prescaler = 0;
@@ -296,11 +296,11 @@ void MX_TIM5_Init(void)
 
 }
 /* TIM8 init function */
-void MX_TIM8_Init(void)
+void MX_TIM8_Init(void)  // 初始化TIM8外设配置
 {
-  TIM_MasterConfigTypeDef sMasterConfig;
-  TIM_OC_InitTypeDef sConfigOC;
-  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig;
+  TIM_MasterConfigTypeDef sMasterConfig;  // 定时器主模式配置
+  TIM_OC_InitTypeDef sConfigOC;  // s配置输出比较
+  TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig;  // s刹车死区时间配置
 
   htim8.Instance = TIM8;
   htim8.Init.Prescaler = 0;
@@ -358,7 +358,7 @@ void MX_TIM8_Init(void)
 
 }
 /* TIM13 init function */
-void MX_TIM13_Init(void)
+void MX_TIM13_Init(void)  // 初始化TIM13外设配置
 {
 
   htim13.Instance = TIM13;
@@ -373,7 +373,7 @@ void MX_TIM13_Init(void)
 
 }
 
-void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)
+void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)  // 配置TIM_Base外设所需的底层硬件资源，tim_baseHandle 表示定时器基准句柄
 {
 
   if(tim_baseHandle->Instance==TIM1)
@@ -400,7 +400,7 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)
   }
 }
 
-void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef* tim_pwmHandle)
+void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef* tim_pwmHandle)  // 配置TIM_PWM外设所需的底层硬件资源，tim_pwmHandle 表示定时器PWM句柄
 {
 
   if(tim_pwmHandle->Instance==TIM2)
@@ -427,7 +427,7 @@ void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef* tim_pwmHandle)
   }
 }
 
-void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef* tim_encoderHandle)
+void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef* tim_encoderHandle)  // 配置TIM_Encoder外设所需的底层硬件资源，tim_encoderHandle 表示定时器编码器句柄
 {
 
   if(tim_encoderHandle->Instance==TIM3)
@@ -456,7 +456,7 @@ void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef* tim_encoderHandle)
   }
 }
 
-void HAL_TIM_IC_MspInit(TIM_HandleTypeDef* tim_icHandle)
+void HAL_TIM_IC_MspInit(TIM_HandleTypeDef* tim_icHandle)  // 配置TIM_IC外设所需的底层硬件资源，tim_icHandle 表示定时器输入捕获句柄
 {
 
   if(tim_icHandle->Instance==TIM5)
@@ -475,10 +475,10 @@ void HAL_TIM_IC_MspInit(TIM_HandleTypeDef* tim_icHandle)
   /* USER CODE END TIM5_MspInit 1 */
   }
 }
-void HAL_TIM_MspPostInit(TIM_HandleTypeDef* timHandle)
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef* timHandle)  // HAL定时器底层外设Post初始化，timHandle 表示定时器句柄
 {
 
-  GPIO_InitTypeDef GPIO_InitStruct;
+  GPIO_InitTypeDef GPIO_InitStruct;  // GPIO的引脚、模式及上下拉配置
   if(timHandle->Instance==TIM1)
   {
   /* USER CODE BEGIN TIM1_MspPostInit 0 */
@@ -573,7 +573,7 @@ void HAL_TIM_MspPostInit(TIM_HandleTypeDef* timHandle)
 
 }
 
-void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
+void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)  // 释放TIM_Base外设所需的底层硬件资源，tim_baseHandle 表示定时器基准句柄
 {
 
   if(tim_baseHandle->Instance==TIM1)
@@ -612,7 +612,7 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
   }
 }
 
-void HAL_TIM_PWM_MspDeInit(TIM_HandleTypeDef* tim_pwmHandle)
+void HAL_TIM_PWM_MspDeInit(TIM_HandleTypeDef* tim_pwmHandle)  // 释放TIM_PWM外设所需的底层硬件资源，tim_pwmHandle 表示定时器PWM句柄
 {
 
   if(tim_pwmHandle->Instance==TIM2)
@@ -648,7 +648,7 @@ void HAL_TIM_PWM_MspDeInit(TIM_HandleTypeDef* tim_pwmHandle)
   }
 }
 
-void HAL_TIM_Encoder_MspDeInit(TIM_HandleTypeDef* tim_encoderHandle)
+void HAL_TIM_Encoder_MspDeInit(TIM_HandleTypeDef* tim_encoderHandle)  // 释放TIM_Encoder外设所需的底层硬件资源，tim_encoderHandle 表示定时器编码器句柄
 {
 
   if(tim_encoderHandle->Instance==TIM3)
@@ -689,7 +689,7 @@ void HAL_TIM_Encoder_MspDeInit(TIM_HandleTypeDef* tim_encoderHandle)
   }
 }
 
-void HAL_TIM_IC_MspDeInit(TIM_HandleTypeDef* tim_icHandle)
+void HAL_TIM_IC_MspDeInit(TIM_HandleTypeDef* tim_icHandle)  // 释放TIM_IC外设所需的底层硬件资源，tim_icHandle 表示定时器输入捕获句柄
 {
 
   if(tim_icHandle->Instance==TIM5)
