@@ -112,7 +112,7 @@ public:
 
     // 发起异步写入，buffer 表示缓冲区，handle 表示句柄，completer 表示完成回调
     void start_write(cbufptr_t buffer, TransferHandle* handle, Callback<void, WriteResult> completer) final {
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < NSlots; ++i) {
             auto& [slot_in_use, slot_buf, slot_completer] = slots_[i]; // slot_in_use 表示槽位in使用，slot_buf 表示槽位缓冲区，slot_completer 表示槽位完成回调
             if (!__atomic_exchange_n(&slot_in_use, true, __ATOMIC_SEQ_CST)) {
@@ -168,7 +168,7 @@ private:
 
         // Select new slot before announcing completion of the old
         size_t active_slot = 0; // 生效槽位
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < NSlots; ++i) {
             auto& [slot_in_use, slot_buf, slot_completer] = slots_[i]; // slot_in_use 表示槽位in使用，slot_buf 表示槽位缓冲区，slot_completer 表示槽位完成回调
             (void) slot_buf;

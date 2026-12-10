@@ -52,7 +52,7 @@ void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ...
 
     if (include_checksum) {
         uint8_t checksum = 0; // 校验和
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < len; ++i)
             checksum ^= tx_buf[i];
         len += snprintf(tx_buf + len, sizeof(tx_buf) - len, "*%u\r\n", checksum);
@@ -78,7 +78,7 @@ void AsciiProtocol::process_line(cbufptr_t buffer) {
     // scan line to find beginning of checksum and prune comment
     uint8_t checksum = 0; // 校验和
     size_t checksum_start = SIZE_MAX; // 校验和启动
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < buffer.size(); ++i) {
         if (buffer.begin()[i] == ';') { // ';' is the comment start char
             buffer = buffer.take(i);

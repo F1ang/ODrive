@@ -101,7 +101,7 @@ public:
 private:
     // 获取直接子项，name 表示名称，length 表示长度
     Introspectable get_direct_child(const char * name, size_t length) const {
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < type_info_->property_table_length_; ++i) {
             if (!strncmp(name, type_info_->property_table_[i].name, length) && (length == strlen(type_info_->property_table_[i].name))) {
                 Introspectable result; // 操作结果

@@ -46,7 +46,7 @@ private:
     template<size_t I, size_t ... Is>
     // 启动同步实现，timers 表示定时器，counters 表示计数器
     static void start_synchronously_impl(std::array<TIM_HandleTypeDef*, I> timers, std::array<size_t, I> counters, std::index_sequence<Is...>) {
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < I; ++i) {
             TIM_HandleTypeDef* htim = timers[i]; // 定时器外设句柄
 
@@ -65,7 +65,7 @@ private:
 
         register volatile uint32_t* cr_addr[I]; // cr地址
         register uint32_t cr_val[I]; // cr数值
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < I; ++i) {
             cr_addr[i] = &timers[i]->Instance->CR1;
             cr_val[i] = timers[i]->Instance->CR1 | TIM_CR1_CEN;

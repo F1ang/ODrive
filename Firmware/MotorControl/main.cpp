@@ -86,13 +86,12 @@ void StatusLedController::update() {
 #endif
 }
 
-// 配置读取全部
+// 加载flash里的配置参数
 static bool config_read_all() {
-    // 操作是否成功
     bool success = board_read_config() &&
            config_manager.read(&odrv.config_) && // odrive/can
            config_manager.read(&odrv.can_.config_); // 从非易失存储中读取所有配置到 RAM
-    // 当前迭代的索引
+
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
         success = config_manager.read(&encoders[i].config_) &&
                   config_manager.read(&axes[i].sensorless_estimator_.config_) &&
@@ -109,13 +108,12 @@ static bool config_read_all() {
     return success;
 }
 
-// 配置写入全部
+// 配置存下flash
 static bool config_write_all() {
-    // 操作是否成功
     bool success = board_write_config() &&
            config_manager.write(&odrv.config_) &&
            config_manager.write(&odrv.can_.config_);
-    // 当前迭代的索引
+
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
         success = config_manager.write(&encoders[i].config_) &&
                   config_manager.write(&axes[i].sensorless_estimator_.config_) &&
@@ -132,11 +130,11 @@ static bool config_write_all() {
     return success;
 }
 
-// 配置清除全部
+// 清配置
 static void config_clear_all() {
     odrv.config_ = {};
     odrv.can_.config_ = {};
-    // 当前迭代的索引
+
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         encoders[i].config_ = {};
         axes[i].sensorless_estimator_.config_ = {};
@@ -156,7 +154,6 @@ static void config_clear_all() {
 // 配置应用全部
 static bool config_apply_all() {
     bool success = odrv.can_.apply_config(); // 操作是否成功
-    // 当前迭代的索引
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
         success = encoders[i].apply_config(motors[i].config_.motor_type)
                && axes[i].controller_.apply_config()
@@ -169,14 +166,12 @@ static bool config_apply_all() {
     return success;
 }
 
-// 将当前配置写入非易失存储
+// 将配置写入flash
 bool ODrive::save_configuration(void) {
-    bool success; // 操作是否成功
+    bool success;
 
     CRITICAL_SECTION() {
-        // 任一已使能
         bool any_armed = std::any_of(axes.begin(), axes.end(),
-            // 轴
             [](auto& axis){ return axis.motor_.is_armed_; });
         if (any_armed) {
             return false;
@@ -230,10 +225,9 @@ void ODrive::enter_dfu_mode() {
     }
 }
 
-// 任一错误
+// 所有错误判断
 bool ODrive::any_error() {
     return error_ != ODrive::ERROR_NONE
-        // 轴
         || std::any_of(axes.begin(), axes.end(), [](Axis& axis){
             return axis.error_ != Axis::ERROR_NONE
                 || axis.motor_.error_ != Motor::ERROR_NONE
@@ -243,7 +237,7 @@ bool ODrive::any_error() {
         });
 }
 
-// 获取驱动故障
+// 驱动故障码
 uint64_t ODrive::get_drv_fault() {
 #if AXIS_COUNT == 1
     return motors[0].gate_driver_.get_error();
@@ -256,7 +250,6 @@ uint64_t ODrive::get_drv_fault() {
 
 // 清除已记录的故障
 void ODrive::clear_errors() {
-    // 轴
     for (auto& axis: axes) {
         axis.motor_.error_ = Motor::ERROR_NONE;
         axis.controller_.error_ = Controller::ERROR_NONE;
@@ -275,7 +268,6 @@ extern "C" {
 
 // 处理FreeRTOS任务栈溢出，pxTask 为px任务，pcTaskName 表示程序计数器任务名称
 void vApplicationStackOverflowHook(xTaskHandle *pxTask, signed portCHAR *pcTaskName) {
-    // 轴
     for(auto& axis: axes){
         axis.motor_.disarm();
     }
@@ -290,7 +282,6 @@ void vApplicationIdleHook(void) {
         odrv.system_stats_.min_heap_space = xPortGetMinimumEverFreeHeapSize();
 
         uint32_t min_stack_space[AXIS_COUNT]; // 最小栈空间
-        // 轴
         std::transform(axes.begin(), axes.end(), std::begin(min_stack_space), [](auto& axis) { return uxTaskGetStackHighWaterMark(axis.thread_id_) * sizeof(StackType_t); });
         odrv.system_stats_.max_stack_usage_axis = axes[0].stack_size_ - *std::min_element(std::begin(min_stack_space), std::end(min_stack_space));
         odrv.system_stats_.max_stack_usage_usb = stack_size_usb_thread - uxTaskGetStackHighWaterMark(usb_thread) * sizeof(StackType_t);
@@ -324,8 +315,7 @@ void vApplicationIdleHook(void) {
  * This function is called after every current measurement of every motor.
  * It should finish as quickly as possible.
  */
-// 执行快速检查项 电压
-void ODrive::do_fast_checks() {
+void ODrive::do_fast_checks() { // 母线电压等快速安全检查
     if (!(vbus_voltage >= config_.dc_bus_undervoltage_trip_level))
         disarm_with_error(ERROR_DC_BUS_UNDER_VOLTAGE);
     if (!(vbus_voltage <= config_.dc_bus_overvoltage_trip_level))
@@ -338,10 +328,9 @@ void ODrive::do_fast_checks() {
  * This should be called if a system level exception ocurred that makes it
  * unsafe to run power through the system in general.
  */
-// 记录故障并关闭功率输出，error 表示错误
+// 记录故障并关闭功率输出
 void ODrive::disarm_with_error(Error error) {
-    CRITICAL_SECTION() {
-        // 轴
+    CRITICAL_SECTION() { 
         for (auto& axis: axes) {
             axis.motor_.disarm_with_error(Motor::ERROR_SYSTEM_LEVEL);
         }
@@ -589,7 +578,7 @@ uint32_t ODrive::get_dma_status(uint8_t stream_num) {
 uint32_t ODrive::get_gpio_states() {
     // TODO: get values that were sampled synchronously with the control loop
     uint32_t val = 0; // 数值
-    // 当前迭代的索引
+
     for (size_t i = 0; i < GPIO_COUNT; ++i) {
         val |= ((gpios[i].read() ? 1UL : 0UL) << i);
     }
@@ -599,11 +588,9 @@ uint32_t ODrive::get_gpio_states() {
 /**
  * @brief Main thread started from main().
  */
-// 实时系统
 static void rtos_main(void*) {
     // Init USB device
     MX_USB_DEVICE_Init();
-
 
     // Start ADC for temperature measurements and user measurements
     start_general_purpose_adc();
@@ -614,10 +601,9 @@ static void rtos_main(void*) {
 
     // Start pwm-in compare modules
     // must happen after communication is initialized
-    pwm0_input.init();
+    pwm0_input.init(); // PWM 输入比较
 
     // Set up the CS pins for absolute encoders (TODO: move to GPIO init switch statement)
-    // 	初始化绝对编码器片选引脚
     for(auto& axis : axes){
         if(axis.encoder_.config_.mode & Encoder::MODE_FLAG_ABS){
             axis.encoder_.abs_spi_cs_pin_init();
@@ -627,12 +613,12 @@ static void rtos_main(void*) {
     // Try to initialized gate drivers for fault-free startup.
     // If this does not succeed, a fault will be raised and the idle loop will
     // periodically attempt to reinit the gate driver.
-    // 初始化电机及栅极驱动器
+    // 栅极参数与初始温度估计
     for(auto& axis: axes){
         axis.motor_.setup();
     }
 
-    // 初始化编码器
+    // 编码器硬件bsp
     for(auto& axis: axes){
         axis.encoder_.setup();
     }
@@ -650,7 +636,7 @@ static void rtos_main(void*) {
     // startup. This delay gives the current sensor calibration time to
     // converge. If the DRV chip is unpowered, the motor will not become ready
     // but we still enter idle state.
-    // 当前迭代的索引
+
     for (size_t i = 0; i < 2000; ++i) {
         // motors_ready 表示电机就绪，axis 表示轴
         bool motors_ready = std::all_of(axes.begin(), axes.end(), [](auto& axis) {
@@ -662,7 +648,6 @@ static void rtos_main(void*) {
         osDelay(1);
     }
 
-    // 轴
     for (auto& axis: axes) {
         axis.sensorless_estimator_.error_ &= ~SensorlessEstimator::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
     }
@@ -670,7 +655,7 @@ static void rtos_main(void*) {
     // Start state machine threads. Each thread will go through various calibration
     // procedures and then run the actual controller loops.
     // TODO: generalize for AXIS_COUNT != 2
-    // 当前迭代的索引
+
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         axes[i].start_thread();
     }
@@ -686,8 +671,7 @@ static void rtos_main(void*) {
  * initializers.
  * This function gets called from the startup assembly code.
  */
-// 提前启动检查项
-extern "C" void early_start_checks(void) {
+extern "C" void early_start_checks(void) { // boodloader->app
     if(_reboot_cookie == 0xDEADFE75) { // 延时后请求进入 DFU
         /* The STM DFU bootloader enables internal pull-up resistors on PB10 (AUX_H)
         * and PB11 (AUX_L), thereby causing shoot-through on the brake resistor
@@ -704,7 +688,7 @@ extern "C" void early_start_checks(void) {
         * This loop takes 5 cycles per iteration and at this point the system runs
         * on the internal 16MHz RC oscillator so the delay is about 2 seconds.
         */
-        // 当前迭代的索引
+    
         for (size_t i = 0; i < (16000000UL / 5UL * 2UL); ++i) {
             __NOP();
         }
@@ -734,7 +718,6 @@ extern "C" void early_start_checks(void) {
 /**
  * @brief Main entry point called from assembly startup code.
  */
-// 程序入口
 extern "C" int main(void) {
     // This procedure of building a USB serial number should be identical
     // to the way the STM's built-in USB bootloader does it. This means
@@ -746,7 +729,6 @@ extern "C" int main(void) {
     serial_number = ((uint64_t)uuid_mixed_part << 16) | (uint64_t)(uuid1 >> 16);
 
     uint64_t val = serial_number; // 数值
-    // 当前迭代的索引
     for (size_t i = 0; i < 12; ++i) {
         serial_number_str[i] = "0123456789ABCDEF"[(val >> (48-4)) & 0xf];
         val <<= 4;
@@ -759,14 +741,14 @@ extern "C" int main(void) {
     // Load configuration from NVM. This needs to happen after system_init()
     // since the flash interface must be initialized and before board_init()
     // since board initialization can depend on the config.
-    size_t config_size = 0; // 配置大小
+    size_t config_size = 0;
     bool success = config_manager.start_load()
             && config_read_all()
             && config_manager.finish_load(&config_size)
-            && config_apply_all();
+            && config_apply_all(); // 加载flash配置参数
     if (success) {
         odrv.user_config_loaded_ = config_size;
-    } else { // 加载失败恢复默认配置
+    } else { // 失败->默认配置
         config_clear_all();
         config_apply_all();
     }
@@ -782,7 +764,6 @@ extern "C" int main(void) {
     }
 
     // Init GPIOs according to their configured mode
-    // GPIO 模式及复用配置
     for (size_t i = 0; i < GPIO_COUNT; ++i) {
         // Skip unavailable GPIOs
         if (!get_gpio(i)) {
@@ -803,10 +784,8 @@ extern "C" int main(void) {
             mode == ODriveIntf::GPIO_MODE_ANALOG_IN) {
             GPIO_InitStruct.Alternate = 0;
         } else {
-            // 迭代器
             auto it = std::find_if(
                     alternate_functions[i].begin(), alternate_functions[i].end(),
-                    // 正在检查的引脚复用配置项
                     [mode](auto a) { return a.mode == mode; });
 
             if (it == alternate_functions[i].end()) {

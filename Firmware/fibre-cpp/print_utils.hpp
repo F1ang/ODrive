@@ -42,7 +42,7 @@ bool hex_string_to_int(const char * str, size_t length, TInt* output) {
     TInt result = 0; // 操作结果
     if (length > N_DIGITS)
         length = N_DIGITS;
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < length && str[i]; i++) {
         uint8_t digit = 0; // 数位
         if (!hex_digit_to_byte(str[i], &digit))
@@ -65,7 +65,7 @@ bool hex_string_to_int(const char * str, TInt* output) {
 template<typename TInt, size_t ICount>
 // 十六进制字符串到int自动重装载值，str 表示字符串，length 表示长度，output 表示输出
 bool hex_string_to_int_arr(const char * str, size_t length, TInt (&output)[ICount]) {
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < ICount; i++) {
         if (!hex_string_to_int<TInt>(&str[i * hex_digits<TInt>()], &output[i]))
             return false;
@@ -94,7 +94,7 @@ public:
         }
         str[prefix_length + hex_digits<T>()] = '\0';
         
-        // 当前迭代的索引
+        
         for (size_t i = 0; i < hex_digits<T>(); ++i) {
             str[prefix_length + hex_digits<T>() - i - 1] = digits[val & 0xf];
             val >>= 4;
@@ -104,7 +104,7 @@ public:
     std::string to_string() const { return str; }
     // 到字符串，buf 表示缓冲区
     void to_string(char* buf) const {
-        // 当前迭代的索引
+        
         for (size_t i = 0; (i < sizeof(str)) && str[i]; ++i)
             buf[i] = str[i];
     }

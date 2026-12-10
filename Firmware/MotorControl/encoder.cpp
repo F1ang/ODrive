@@ -38,7 +38,7 @@ bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
     return true;
 }
 
-// 初始化编码器硬件与采样方式
+// 编码器硬件与采样方式
 void Encoder::setup() {
     HAL_TIM_Encoder_Start(timer_, TIM_CHANNEL_ALL);
     set_idx_subscribe();
@@ -72,7 +72,7 @@ void Encoder::setup() {
     }
 }
 
-// 记录故障状态，error 表示错误
+// 记录故障状态
 void Encoder::set_error(Error error) {
     vel_estimate_valid_ = false;
     pos_estimate_valid_ = false;
@@ -531,7 +531,7 @@ void Encoder::sample_now() {
     }
 
     // Sample all GPIO digital input data registers, used for HALL sensors for example.
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < sizeof(ports_to_sample) / sizeof(ports_to_sample[0]); ++i) {
         port_samples_[i] = ports_to_sample[i]->IDR;
     }
@@ -539,7 +539,7 @@ void Encoder::sample_now() {
 
 // 从已锁存的GPIO输入中读取引脚状态，gpio 表示本次操作使用的GPIO引脚
 bool Encoder::read_sampled_gpio(Stm32Gpio gpio) {
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < sizeof(ports_to_sample) / sizeof(ports_to_sample[0]); ++i) {
         if (ports_to_sample[i] == gpio.port_) {
             return port_samples_[i] & gpio.pin_mask_;
@@ -646,7 +646,7 @@ done:
     Stm32SpiArbiter::release_task(&spi_task_);
 }
 
-// 绝对值SPI片选引脚初始化
+// SPI CS
 void Encoder::abs_spi_cs_pin_init(){
     // Decode and init cs pin
 #if HW_VERSION_MAJOR == 4

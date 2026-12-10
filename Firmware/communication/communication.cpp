@@ -35,7 +35,7 @@ char serial_number_str[13]; // 串口编号字符串 | 12 digits + null terminat
 /* Private function prototypes -----------------------------------------------*/
 /* Function implementations --------------------------------------------------*/
 
-// 初始化通信
+// uart、usb、i2c、can
 void init_communication(void) {
     //printf("hi!\r\n");
 

@@ -180,8 +180,7 @@ class ODrive : public ODriveIntf {
 public:
     bool save_configuration() override; // 将当前配置写入非易失存储
     void erase_configuration() override; // 擦除已保存的配置
-    // 重启
-    void reboot() override { NVIC_SystemReset(); }
+    void reboot() override { NVIC_SystemReset(); } // 重启
     void enter_dfu_mode() override; // 进入DFU模式
     bool any_error(); // 任一错误
     void clear_errors() override; // 清除已记录的故障
@@ -197,7 +196,7 @@ public:
         return cnt += delta;
     }
 
-    void do_fast_checks(); // 执行快速检查项
+    void do_fast_checks(); // 母线电压等快速安全检查
     void sampling_cb(); // 采样回调
     void control_loop_cb(uint32_t timestamp); // 控制循环回调
 

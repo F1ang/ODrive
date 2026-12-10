@@ -292,8 +292,7 @@ void Motor::apply_pwm_timings(uint16_t timings[3], bool tentative) {
  * motor phases are floating and will not be enabled again until
  * arm() is called.
  */
-// 禁用电机功率输出(回收制动->失能)
-bool Motor::disarm(bool* p_was_armed) {
+bool Motor::disarm(bool* p_was_armed) { // 禁用电机功率输出(回收制动->失能)
     bool was_armed; // was已使能
     
     CRITICAL_SECTION() {
@@ -327,12 +326,12 @@ bool Motor::disarm(bool* p_was_armed) {
 // 更新电流控制器增益
 void Motor::update_current_controller_gains() {
     // Calculate current control gains
-    float p_gain = config_.current_control_bandwidth * config_.phase_inductance; // 比例增益
-    float plant_pole = config_.phase_resistance / config_.phase_inductance; // 被控对象极
+    float p_gain = config_.current_control_bandwidth * config_.phase_inductance;
+    float plant_pole = config_.phase_resistance / config_.phase_inductance;
     current_control_.pi_gains_ = {p_gain, plant_pole * p_gain};
 }
 
-// 应用当前模块的配置
+// 应用配置
 bool Motor::apply_config() {
     config_.parent = this;
     is_calibrated_ = config_.pre_calibrated;
@@ -341,14 +340,10 @@ bool Motor::apply_config() {
 }
 
 // @brief Set up the gate drivers
-// 初始化电机
-// 尝试初始化 Gate Driver。
-// 如果初始化失败，记录相应故障。
-// 进入空闲状态后，周期性重新尝试初始化。
-// 等待外部请求新的 Axis 状态。
 bool Motor::setup() {
-    fet_thermistor_.update();
-    motor_thermistor_.update();
+    // 栅极参数与初始温度估计
+    fet_thermistor_.update(); // MOS温度估计
+    motor_thermistor_.update(); // 电机温度估计
 
     // Solve for exact gain, then snap down to have equal or larger range as requested
     // or largest possible range otherwise
@@ -374,7 +369,7 @@ bool Motor::setup() {
     return true;
 }
 
-// 记录故障并关闭功率输出，error 表示错误
+// 记录故障并关闭功率输出
 void Motor::disarm_with_error(Motor::Error error){
     error_ |= error;
     axis_->error_ |= Axis::ERROR_MOTOR_FAILED;
@@ -463,7 +458,7 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
 
     arm(&control_law);
 
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < 3000; ++i) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
@@ -505,7 +500,7 @@ bool Motor::measure_phase_inductance(float test_voltage) {
 
     arm(&control_law);
 
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < 1250; ++i) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
@@ -569,9 +564,9 @@ void Motor::update(uint32_t timestamp) {
     float torque = direction_ * *maybe_torque; // 转矩
 
     // Load setpoints from previous iteration.
-    // id 为d轴电流，iq 为q轴电流
     auto [id, iq] = Idq_setpoint_.previous()
                      .value_or(float2D{0.0f, 0.0f});
+
     // Load effective current limit
     float ilim = axis_->motor_.effective_current_lim_; // 电流限值
 
@@ -628,7 +623,8 @@ void Motor::update(uint32_t timestamp) {
         vq += config_.phase_resistance * iq;
     }
 
-    if (config_.bEMF_FF_enable) { // 反电动势前馈补偿
+    // 反电动势前馈补偿
+    if (config_.bEMF_FF_enable){ 
         if (!phase_vel.has_value()) {
             error_ |= ERROR_UNKNOWN_PHASE_VEL;
             return;

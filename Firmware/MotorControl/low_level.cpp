@@ -77,10 +77,9 @@ osThreadId analog_thread = 0; // 模拟量线程
 
 
 // @brief Arms the brake resistor
-// 在临界区内启用制动电阻输出
 void safety_critical_arm_brake_resistor() {
+    // 制动电阻
     CRITICAL_SECTION() {
-        // 当前迭代的索引
         for (size_t i = 0; i < AXIS_COUNT; ++i) {
             axes[i].motor_.I_bus_ = 0.0f;
         }
@@ -142,14 +141,13 @@ void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t hig
 
 /* Function implementations --------------------------------------------------*/
 
-// 启动ADCPWM
+// 启动ADC PWM
 void start_adc_pwm() {
     // Disarm motors
     for (auto& axis: axes) {
         axis.motor_.disarm();
     }
 
-    // 初始化三相 PWM 占空比
     for (Motor& motor: motors) {
         // Init PWM
         int half_load = TIM_1_8_PERIOD_CLOCKS / 2; // 半周期加载
@@ -173,7 +171,7 @@ void start_adc_pwm() {
     // Warp field stabilize.
     osDelay(2);
 
-    start_timers();
+    start_timers(); // 时间片时序与ADC触发采样
 
     // Start brake resistor PWM in floating output configuration
 #if HW_VERSION_MAJOR == 3
@@ -200,9 +198,9 @@ uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = { 0 }; // ADC测量结果
 //
 // The injected (high priority) channel of ADC1 is used to sample vbus_voltage.
 // This conversion is triggered by TIM1 at the frequency of the motor control loop.
-// 启动通用用途ADC
+// 配置ADC DMA
 void start_general_purpose_adc() {
-    ADC_ChannelConfTypeDef sConfig; // s配置
+    ADC_ChannelConfTypeDef sConfig;
 
     // Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
     hadc1.Instance = ADC1;
@@ -224,7 +222,6 @@ void start_general_purpose_adc() {
 
     // Set up sampling sequence (channel 0 ... channel 15)
     sConfig.SamplingTime = ADC_SAMPLETIME_15CYCLES;
-    // 通道
     for (uint32_t channel = 0; channel < ADC_CHANNEL_COUNT; ++channel) {
         sConfig.Channel = channel << ADC_CR1_AWDCH_Pos;
         sConfig.Rank = channel + 1; // rank numbering starts at 1
@@ -330,8 +327,7 @@ void vbus_sense_adc_cb(uint32_t adc_value) {
 
 // @brief Sums up the Ibus contribution of each motor and updates the
 // brake resistor PWM accordingly.
-// 再生制动：制动 MOSFET 不断导通和关断，通过占空比控制电阻消耗的平均功率
-void update_brake_current() {
+void update_brake_current() { // 再生制动
     float Ibus_sum = 0.0f; // 母线电流总和
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         if (axes[i].motor_.is_armed_) {
@@ -415,7 +411,6 @@ static void update_analog_endpoint(const struct PWMMapping_t *map, int gpio)
 static void analog_polling_thread(void *)
 {
     while (true) {
-        // 当前迭代的索引
         for (int i = 0; i < GPIO_COUNT; i++) {
             struct PWMMapping_t *map = &odrv.config_.analog_mappings[i]; // 映射
 

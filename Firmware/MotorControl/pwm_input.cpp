@@ -12,7 +12,7 @@ void PwmInput::init() {
 
     uint32_t channels[] = {TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3, TIM_CHANNEL_4}; // 通道
 
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < 4; ++i) {
         if (!fibre::is_endpoint_ref_valid(odrv.config_.pwm_mappings[i].endpoint))
             continue;

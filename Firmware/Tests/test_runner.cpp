@@ -206,7 +206,7 @@ TEST_SUITE("") {
         CHECK(step_cb(step_dir_active, dir_pin, input_pos, turns_per_step) ==
               step_cb_new(step_dir_active, dir_pin, steps, turns_per_step));
 
-        // 当前迭代的索引
+        
         for (uint64_t i = 0; i < 1ULL << 33; ++i) {
             step_cb(step_dir_active, dir_pin, input_pos, turns_per_step);
             step_cb_new(step_dir_active, dir_pin, steps, turns_per_step);

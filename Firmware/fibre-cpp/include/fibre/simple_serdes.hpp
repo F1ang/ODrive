@@ -29,7 +29,7 @@ struct SimpleSerializer<T, BigEndian, typename std::enable_if_t<std::is_integral
     static std::optional<T> read(TIterator* begin, TIterator end = nullptr) {
         T result = 0; // 操作结果
         if (BigEndian) {
-            // 当前迭代的索引
+            
             for (size_t i = BYTE_WIDTH; i > 0; (i++, (*begin)++)) {
                 if (end && !(*begin < end))
                     return std::nullopt;
@@ -37,7 +37,7 @@ struct SimpleSerializer<T, BigEndian, typename std::enable_if_t<std::is_integral
                 result |= static_cast<T>(byte) << ((i - 1) << 3);
             }
         } else {
-            // 当前迭代的索引
+            
             for (size_t i = 0; i < BYTE_WIDTH; (i++, (*begin)++)) {
                 if (end && !(*begin < end))
                     return std::nullopt;
@@ -52,7 +52,7 @@ struct SimpleSerializer<T, BigEndian, typename std::enable_if_t<std::is_integral
     // 写入，value 表示值，begin 表示起点，end 表示结束
     static bool write(T value, TIterator* begin, TIterator end = nullptr) {
         if (BigEndian) {
-            // 当前迭代的索引
+            
             for (size_t i = BYTE_WIDTH; i > 0; (i--, (*begin)++)) {
                 if (end && !(*begin < end))
                     return false;
@@ -60,7 +60,7 @@ struct SimpleSerializer<T, BigEndian, typename std::enable_if_t<std::is_integral
                 **begin = byte;
             }
         } else {
-            // 当前迭代的索引
+            
             for (size_t i = 0; i < BYTE_WIDTH; (i++, (*begin)++)) {
                 if (end && !(*begin < end))
                     return false;

@@ -250,8 +250,7 @@ size_t scan_allocation_table(sector_t *sector, size_t max_index, field_state_t r
 // If this function fails subsequent calls to NVM functions (other than NVM_init or NVM_erase)
 // cause undefined behavior.
 // @returns 0 on success or a non-zero error code otherwise
-// 非易失存储初始化
-int NVM_init(void) {
+int NVM_init(void) { // 非易失存储初始化
     field_state_t sector0_state, sector1_state; // sector0_state 表示扇区0状态，sector1_state 表示扇区1状态
     sectors[0].index = scan_allocation_table(&sectors[0], sectors[0].n_data,
                 ERASED, &sector0_state);
@@ -269,7 +268,6 @@ int NVM_init(void) {
     // count the number of valid fields
     sector_t *read_sector = &sectors[read_sector_]; // 读取指定的闪存扇区
     uint8_t first_nonvalid_state; // 首个nonvalid状态
-    // 最小有效索引
     size_t min_valid_index = scan_allocation_table(read_sector, read_sector->index,
         VALID, &first_nonvalid_state);
     n_valid_ = read_sector->index - min_valid_index;
@@ -502,7 +500,7 @@ void NVM_demo(void) {
 
     // store new bytes in NVM (data based on seed)
     printf("write 0x%02x, ..., 0x%02x to NVM\r\n", seed, seed + len - 1); osDelay(5);
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < len; i++)
         data[i] = seed++;
     if (progress++, NVM_start_write(len) != 0)

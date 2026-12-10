@@ -62,7 +62,7 @@ bool EpollEventLoop::start(Callback<void> on_started) {
         }
 
         // Handle events
-        // 当前迭代的索引
+        
         for (int i = 0; i < n_triggered_events_; ++i) {
             EventContext* ctx = (EventContext*)triggered_events_[i].data.ptr; // 调用方传递的上下文
             if (ctx) {
@@ -170,7 +170,7 @@ bool EpollEventLoop::deregister_event(int event_fd) {
         return false;
     }
 
-    // 当前迭代的索引
+    
     for (int i = 0; i < n_triggered_events_; ++i) {
         if ((EventContext*)(triggered_events_[i].data.ptr) == it->second) {
             triggered_events_[i].data.ptr = nullptr;

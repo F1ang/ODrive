@@ -6,7 +6,7 @@
 
 // 初始化CAN简单
 bool CANSimple::init() {
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         if (!renew_subscription(i)) {
             return false;
@@ -429,7 +429,7 @@ uint32_t CANSimple::service_stack() {
     uint32_t now = HAL_GetTick(); // 当前时刻
 
     // TODO: remove this polling loop and replace with protocol hook
-    // 当前迭代的索引
+    
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         bool node_id_changed = (axes[i].config_.can.node_id != node_ids_[i]) || (axes[i].config_.can.is_extended != extended_node_ids_[i]); // 节点标识符已改变
         if (node_id_changed) {

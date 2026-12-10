@@ -56,7 +56,6 @@ public:
      * @brief Starts a load operation. This can be called at any time, even half
      * way through a previous load operation.
      */
-    // 启动加载
     bool start_load() {
         if (NVM_init() != 0) {
             return (load_state = kLoadStateFailed), false;
@@ -73,7 +72,7 @@ public:
      * will know the final verdict by the return value of finish_load().
      */
     template<typename T>
-    // 读取，val 表示数值
+    // 读取flash数据
     bool read(T* val) {
         if (load_state != 1) {
             return (load_state = kLoadStateFailed), false;
@@ -91,7 +90,7 @@ public:
      * If this function returns false, it is possible that previous read()
      * operations actually returned garbage.
      */
-    // 完成加载，occupied_size 表示已占用大小
+    // 校验flash数据
     bool finish_load(size_t* occupied_size) {
         if (occupied_size) {
             *occupied_size = load_offset + 2;

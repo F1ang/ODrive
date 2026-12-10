@@ -91,7 +91,7 @@ bool LibusbDiscoverer::init(EventLoop* event_loop) {
             return deinit(2), false;
         }
 
-        // 当前迭代的索引
+        
         for (size_t i = 0; pollfds[i]; ++i) {
             on_add_pollfd(pollfds[i]->fd, pollfds[i]->events);
         }
@@ -162,7 +162,7 @@ bool LibusbDiscoverer::deinit(int stage) {
         // Deregister libusb events from our event loop.
         const struct libusb_pollfd** pollfds = libusb_get_pollfds(libusb_ctx_); // 轮询描述符列表
         if (pollfds) {
-            // 当前迭代的索引
+            
             for (size_t i = 0; pollfds[i]; ++i) {
                 on_remove_pollfd(pollfds[i]->fd);
             }
@@ -398,7 +398,7 @@ void LibusbDiscoverer::poll_devices_now() {
     if (n_devices < 0) {
         FIBRE_LOG(W) << "libusb_get_device_list() failed.";
     } else {
-        // 当前迭代的索引
+        
         for (ssize_t i = 0; i < n_devices; ++i) {
             uint8_t bus_number = libusb_get_bus_number(list[i]); // 总线编号
             uint8_t dev_number = libusb_get_device_address(list[i]); // 设备编号
@@ -483,9 +483,9 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
     if (libusb_get_active_config_descriptor(device, &config_desc) != LIBUSB_SUCCESS) {
         FIBRE_LOG(E) << "Failed to get active config descriptor: " << sys_err();
     } else {
-        // 当前迭代的索引
+        
         for (uint8_t i = 0; i < config_desc->bNumInterfaces; ++i) {
-            // 当前迭代的索引
+            
             for (int j = 0; j < config_desc->interface[i].num_altsetting; ++j) {
                 // TODO: probably we should only chose one alt setting
                 const struct libusb_interface_descriptor* intf_desc = &(config_desc->interface[i].altsetting[j]); // 接口描述符
@@ -500,7 +500,7 @@ void LibusbDiscoverer::consider_device(struct libusb_device *device, MyChannelDi
                 // We found a matching interface. Now find one bulk IN and one bulk OUT endpoint.
                 const libusb_endpoint_descriptor* libusb_ep_in = nullptr; // libusb端点in
                 const libusb_endpoint_descriptor* libusb_ep_out = nullptr; // libusb端点输出
-                // 当前迭代的索引
+                
                 for (uint8_t k = 0; k < intf_desc->bNumEndpoints; ++k) {
                     if ((intf_desc->endpoint[k].bmAttributes & 0x03) == LIBUSB_TRANSFER_TYPE_BULK
                         && (intf_desc->endpoint[k].bEndpointAddress & 0x80) == LIBUSB_ENDPOINT_IN) {
@@ -686,7 +686,7 @@ void LibusbBulkEndpoint<TRes>::on_transfer_finished() {
         ssize_t n_devices = libusb_get_device_list(parent_->libusb_ctx_, &list); // n设备列表
 
         if (n_devices >= 0) {
-            // 当前迭代的索引
+            
             for (size_t i = 0; i < (size_t)n_devices; ++i) {
                 if (list[i] == dev) {
                     // found = true;
