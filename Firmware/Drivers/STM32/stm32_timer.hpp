@@ -44,7 +44,7 @@ private:
 
     // 编译期索引
     template<size_t I, size_t ... Is>
-    // 启动同步实现，timers 表示定时器，counters 表示计数器
+    // 启动同步实现
     static void start_synchronously_impl(std::array<TIM_HandleTypeDef*, I> timers, std::array<size_t, I> counters, std::index_sequence<Is...>) {
         
         for (size_t i = 0; i < I; ++i) {

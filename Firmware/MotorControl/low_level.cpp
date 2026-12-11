@@ -118,9 +118,9 @@ void safety_critical_disarm_brake_resistor() {
 
 // @brief Updates the brake resistor PWM timings unless
 // the brake resistor is disarmed.
-// 将制动电阻的开关时刻写入定时器，low_off 表示低关闭，high_on 表示高处理
+// 将制动电阻的开关时刻写入定时器
 void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t high_on) {
-    if (high_on - low_off < TIM_APB1_DEADTIME_CLOCKS) {
+    if (high_on - low_off < TIM_APB1_DEADTIME_CLOCKS) { // 死区时间检查
         odrv.disarm_with_error(ODrive::ERROR_BRAKE_DEADTIME_VIOLATION);
     }
 
@@ -133,7 +133,7 @@ void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t hig
             htim2.Instance->CCR3 = 0;
             htim2.Instance->CCR4 = TIM_APB1_PERIOD_CLOCKS + 1;
             htim2.Instance->CCR3 = low_off;
-            htim2.Instance->CCR4 = high_on;
+            htim2.Instance->CCR4 = high_on; // 制动电阻 PWM 输出安全
 #endif
         }
     }
@@ -327,8 +327,8 @@ void vbus_sense_adc_cb(uint32_t adc_value) {
 
 // @brief Sums up the Ibus contribution of each motor and updates the
 // brake resistor PWM accordingly.
-void update_brake_current() { // 再生制动
-    float Ibus_sum = 0.0f; // 母线电流总和
+void update_brake_current() { // 再生制动(占空比->pwm)
+    float Ibus_sum = 0.0f;
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         if (axes[i].motor_.is_armed_) {
             Ibus_sum += axes[i].motor_.I_bus_;
@@ -359,6 +359,7 @@ void update_brake_current() { // 再生制动
             return;
         }
 
+        // 制动电阻是否饱和
         if (brake_duty >= 0.95f) {
             brake_resistor_saturated = true;
         }
@@ -390,13 +391,12 @@ void update_brake_current() { // 再生制动
         return;
     }
     
-    // 计算两个 PWM 开关比较时刻
-    int high_on = (int)(TIM_APB1_PERIOD_CLOCKS * (1.0f - brake_duty)); // 高处理
-    int low_off = high_on - TIM_APB1_DEADTIME_CLOCKS; // 低关闭
+    // 计算两个 PWM 开关(制动占空比越大， high_on  越靠近计数周期起点)
+    int high_on = (int)(TIM_APB1_PERIOD_CLOCKS * (1.0f - brake_duty)); // T_h = T_s*(1-T_brake)
+    int low_off = high_on - TIM_APB1_DEADTIME_CLOCKS; // T_low = T_h - T_deadtime
     if (low_off < 0) low_off = 0;
     safety_critical_apply_brake_resistor_timings(low_off, high_on);
 }
-
 
 /* Analog speed control input */
 // 更新模拟量端点，map 表示映射，gpio 表示本次操作使用的GPIO引脚

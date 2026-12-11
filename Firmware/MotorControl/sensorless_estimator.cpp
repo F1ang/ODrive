@@ -61,6 +61,7 @@ bool SensorlessEstimator::update() {
     float eta[2]; // 扣除电感磁链后的永磁体磁链估计矢量
     for (int i = 0; i <= 1; ++i) {
         // y is the total flux-driving voltage (see paper eqn 4)
+        // y = Vαβ - R × Iαβ
         float y = -axis_->motor_.config_.phase_resistance * I_alpha_beta[i] + V_alpha_beta_memory_[i]; // 扣除电阻压降后的电压分量
         // flux dynamics (prediction)
         float x_dot = y; // 用于修正磁链观测状态的导数项
@@ -68,6 +69,7 @@ bool SensorlessEstimator::update() {
         flux_state_[i] += x_dot * current_meas_period;
 
         // eta is the estimated permanent magnet flux (see paper eqn 6)
+        // 扣除电感磁链
         eta[i] = flux_state_[i] - axis_->motor_.config_.phase_inductance * I_alpha_beta[i];
     }
 
@@ -96,7 +98,7 @@ bool SensorlessEstimator::update() {
     // predict PLL phase with velocity
     pll_pos_ = wrap_pm_pi(pll_pos_ + current_meas_period * phase_vel);
     // update PLL phase with observer permanent magnet phase
-    float phase = fast_atan2(eta[1], eta[0]); // 相位
+    float phase = fast_atan2(eta[1], eta[0]); // 电角度
     float delta_phase = wrap_pm_pi(phase - pll_pos_); // 增量相位
     pll_pos_ = wrap_pm_pi(pll_pos_ + current_meas_period * pll_kp * delta_phase);
     // update PLL velocity
@@ -105,7 +107,7 @@ bool SensorlessEstimator::update() {
     // set outputs
     phase_ = phase;
     phase_vel_ = phase_vel;
-    vel_estimate_ = phase_vel / (std::max((float)axis_->motor_.config_.pole_pairs, 1.0f) * 2.0f * M_PI);
+    vel_estimate_ = phase_vel / (std::max((float)axis_->motor_.config_.pole_pairs, 1.0f) * 2.0f * M_PI); // 机械速度 turn/s
 
     return true;
 };

@@ -331,9 +331,10 @@ bool Encoder::run_hall_phase_calibration() {
         // Normalize edge timing to 1st edge in sequence, and change units to counts
         float offset = config_.hall_edge_phcnt[0]; // 偏移
 
+        // TODO:HALL归一化(0~5，如65°=1.033)
         for (int i = 0; i < 6; i++) {
             float& phcnt = config_.hall_edge_phcnt[i]; // 取自 config_.hall_edge_phcnt[i]
-            phcnt = fmodf_pos((6.0f / (2.0f * M_PI)) * (phcnt - offset), 6.0f); // HALL计数准确化
+            phcnt = fmodf_pos((6.0f / (2.0f * M_PI)) * (phcnt - offset), 6.0f); // 6/(2*pi)(θ_i-θ_0),θ_i=360°,θ_0=0°
         }
     } else {
         config_.hall_edge_phcnt = hall_edge_defaults;
@@ -486,7 +487,7 @@ bool Encoder::run_offset_calibration() {
     return true;
 }
 
-// 解码霍尔，hall_state 表示霍尔状态，hall_cnt 表示霍尔计数
+// 霍尔映射0~5
 static bool decode_hall(uint8_t hall_state, int32_t* hall_cnt) {
     switch (hall_state) {
         case 0b001: *hall_cnt = 0; return true;
@@ -548,7 +549,7 @@ bool Encoder::read_sampled_gpio(Stm32Gpio gpio) {
     return false;
 }
 
-// 解码霍尔样本
+// 霍尔值
 void Encoder::decode_hall_samples() {
     hall_state_ = (read_sampled_gpio(hallA_gpio_) ? 1 : 0)
                 | (read_sampled_gpio(hallB_gpio_) ? 2 : 0)
@@ -663,7 +664,7 @@ void Encoder::abs_spi_cs_pin_init(){
 }
 
 // Note that this may return counts +1 or -1 without any wrapping
-// 霍尔模型，internal_pos 表示内部位置
+// 霍尔模型：标定扇区边界
 int32_t Encoder::hall_model(float internal_pos) {
     int32_t base_cnt = (int32_t)std::floor(internal_pos); // 基准计数
 
@@ -688,30 +689,29 @@ int32_t Encoder::hall_model(float internal_pos) {
 // 更新编码器计数、位置、速度和电角度估计
 bool Encoder::update() {
     // update internal encoder state.
-    int32_t delta_enc = 0; // 增量编码器
-    int32_t pos_abs_latched = pos_abs_; // 位置绝对值锁存 | LATCH
+    int32_t delta_enc = 0; // 正->正向
+    int32_t pos_abs_latched = pos_abs_; // 绝对值位置
 
     switch (mode_) {
-        case MODE_INCREMENTAL: {
+        case MODE_INCREMENTAL: { // 增量编码器
             //TODO: use count_in_cpr_ instead as shadow_count_ can overflow
             //or use 64 bit
-            // 增量编码器16
-            int16_t delta_enc_16 = (int16_t)tim_cnt_sample_ - (int16_t)shadow_count_;
+            int16_t delta_enc_16 = (int16_t)tim_cnt_sample_ - (int16_t)shadow_count_; // s16
             delta_enc = (int32_t)delta_enc_16; //sign extend
         } break;
 
         case MODE_HALL: {
-            decode_hall_samples();
+            decode_hall_samples(); // 霍尔值(插值0~1 = 0~60°)
             if (sample_hall_states_) {
                 states_seen_count_[hall_state_]++;
             }
             if (config_.hall_polarity_calibrated) {
-                int32_t hall_cnt; // 霍尔计数
-                if (decode_hall((hall_state_ ^ config_.hall_polarity), &hall_cnt)) {
-                    if (calibrate_hall_phase_) {
+                int32_t hall_cnt;
+                if (decode_hall((hall_state_ ^ config_.hall_polarity), &hall_cnt)) { // 霍尔映射0~5(含极性修正)
+                    if (calibrate_hall_phase_) { // Hall边沿相位处理
                         if (sample_hall_phase_ && last_hall_cnt_.has_value()) {
-                            int mod_hall_cnt = mod(hall_cnt - last_hall_cnt_.value(), 6); // 调制量霍尔计数
-                            size_t edge_idx; // 边沿索引
+                            int mod_hall_cnt = mod(hall_cnt - last_hall_cnt_.value(), 6);
+                            size_t edge_idx;
                             if (mod_hall_cnt == 0) { goto skip; } // no count - do nothing
                             else if (mod_hall_cnt == 1) { // counted up
                                 edge_idx = hall_cnt;
@@ -722,12 +722,12 @@ bool Encoder::update() {
                                 return false;
                             }
 
-                            auto maybe_phase = axis_->open_loop_controller_.phase_.any(); // 尝试相位
-                            if (maybe_phase) {
-                                float phase = maybe_phase.value(); // 相位
+                            auto maybe_phase = axis_->open_loop_controller_.phase_.any(); // hall标定->开环边沿相位
+                            if (maybe_phase) { // 霍尔边沿递推平均 θ(n)=θ(n-1)+[θ(n)-θ(n-1)]/n
+                                float phase = maybe_phase.value();
                                 // Early increment to get the right divisor in recursive average
                                 hall_phase_calib_seen_count_[edge_idx]++;
-                                float& edge_phase = config_.hall_edge_phcnt[edge_idx]; // 边沿相位
+                                float& edge_phase = config_.hall_edge_phcnt[edge_idx]; // 边沿相位(归一化(0~5))
                                 if (hall_phase_calib_seen_count_[edge_idx] == 1)
                                     edge_phase = phase;
                                 else {
@@ -737,12 +737,12 @@ bool Encoder::update() {
                                 }
                             }
                         }
-                    skip:
+                    skip: // 标定过程中跳过 PLL
                         last_hall_cnt_ = hall_cnt;
-
                         return true; // Skip all velocity and phase estimation
                     }
 
+                    // 正常运行时计算霍尔增量(扇区)
                     delta_enc = hall_cnt - count_in_cpr_;
                     delta_enc = mod(delta_enc, 6);
                     if (delta_enc > 3)
@@ -756,7 +756,7 @@ bool Encoder::update() {
             }
         } break;
 
-        case MODE_SINCOS: {
+        case MODE_SINCOS: { // 正余弦编码器
             float phase = fast_atan2(sincos_sample_s_, sincos_sample_c_); // 相位
             int fake_count = (int)(1000.0f * phase); // 模拟计数
             //CPR = 6283 = 2pi * 1k
@@ -772,8 +772,9 @@ bool Encoder::update() {
         case MODE_SPI_ABS_CUI: 
         case MODE_SPI_ABS_AEAT:
         case MODE_SPI_ABS_MA732: {
-            if (abs_spi_pos_updated_ == false) {
+            if (abs_spi_pos_updated_ == false) { // 通信异常率统计
                 // Low pass filter the error
+                // 使用一阶低通滤波统计 SPI 数据未更新的情况
                 spi_error_rate_ += current_meas_period * (1.0f - spi_error_rate_);
                 if (spi_error_rate_ > 0.05f) {
                     set_error(ERROR_ABS_SPI_COM_FAIL);
@@ -785,7 +786,7 @@ bool Encoder::update() {
             }
 
             abs_spi_pos_updated_ = false;
-            delta_enc = pos_abs_latched - count_in_cpr_; //LATCH
+            delta_enc = pos_abs_latched - count_in_cpr_;
             delta_enc = mod(delta_enc, config_.cpr);
             if (delta_enc > config_.cpr/2) {
                 delta_enc -= config_.cpr;
@@ -798,72 +799,79 @@ bool Encoder::update() {
         } break;
     }
 
-    shadow_count_ += delta_enc; // 多圈位置
-    count_in_cpr_ += delta_enc; // 单圈位置
-    count_in_cpr_ = mod(count_in_cpr_, config_.cpr);
+    shadow_count_ += delta_enc; // 多圈计数
+    count_in_cpr_ += delta_enc;
+    count_in_cpr_ = mod(count_in_cpr_, config_.cpr); // 单圈计数
 
-    if(mode_ & MODE_FLAG_ABS)
+    if(mode_ & MODE_FLAG_ABS) // 绝对值编码器锁存
         count_in_cpr_ = pos_abs_latched;
 
     // Memory for pos_circular
-    float pos_cpr_counts_last = pos_cpr_counts_; // 位置每转计数计数上次
+    float pos_cpr_counts_last = pos_cpr_counts_; // 圈计数
 
-    //// run pll (for now pll is in units of encoder counts)
+    /* ------------------------------- PLL 位置与速度估算 ------------------------------ */
+    // 实际位置大于估算位置：增加估算速
+    // 实际位置小于估算位置：降低估算速度
+    // 实际位置与估算位置一致：不再修正速度
+    // run pll (for now pll is in units of encoder counts)
     // Predict current pos
-    pos_estimate_counts_ += current_meas_period * vel_estimate_counts_;
+    pos_estimate_counts_ += current_meas_period * vel_estimate_counts_; // X(k)=X(k-1)+T*V(k-1)
     pos_cpr_counts_      += current_meas_period * vel_estimate_counts_;
+
     // Encoder model
-    // encoder_model 表示编码器模型，internal_pos 表示内部位置
     auto encoder_model = [this](float internal_pos)->int32_t {
         if (config_.mode == MODE_HALL)
             return hall_model(internal_pos);
         else
             return (int32_t)std::floor(internal_pos);
     };
-    // discrete phase detector
-    float delta_pos_counts = (float)(shadow_count_ - encoder_model(pos_estimate_counts_)); // 增量位置计数
-    float delta_pos_cpr_counts = (float)(count_in_cpr_ - encoder_model(pos_cpr_counts_)); // 增量位置每转计数计数
-    delta_pos_cpr_counts = wrap_pm(delta_pos_cpr_counts, (float)(config_.cpr));
-    delta_pos_cpr_counts_ += 0.1f * (delta_pos_cpr_counts - delta_pos_cpr_counts_); // for debug
-    // pll feedback
-    pos_estimate_counts_ += current_meas_period * pll_kp_ * delta_pos_counts;
-    pos_cpr_counts_ += current_meas_period * pll_kp_ * delta_pos_cpr_counts;
-    pos_cpr_counts_ = fmodf_pos(pos_cpr_counts_, (float)(config_.cpr));
-    vel_estimate_counts_ += current_meas_period * pll_ki_ * delta_pos_cpr_counts;
 
-    bool snap_to_zero_vel = false; // 对齐到零点速度
+    // discrete phase detector
+    float delta_pos_counts = (float)(shadow_count_ - encoder_model(pos_estimate_counts_)); // 多圈位置误差
+    float delta_pos_cpr_counts = (float)(count_in_cpr_ - encoder_model(pos_cpr_counts_)); // 单圈位置误差
+    delta_pos_cpr_counts = wrap_pm(delta_pos_cpr_counts, (float)(config_.cpr)); // 单圈误差进行环绕
+    delta_pos_cpr_counts_ += 0.1f * (delta_pos_cpr_counts - delta_pos_cpr_counts_); // 一阶低通滤波器
+
+    // pll feedback
+    pos_estimate_counts_ += current_meas_period * pll_kp_ * delta_pos_counts; // X(k)_est=X(k-1)+T*V(k-1)+T*Kp*e(k)
+    pos_cpr_counts_ += current_meas_period * pll_kp_ * delta_pos_cpr_counts;
+    pos_cpr_counts_ = fmodf_pos(pos_cpr_counts_, (float)(config_.cpr)); // 单圈估算位置限制到合法范围
+    vel_estimate_counts_ += current_meas_period * pll_ki_ * delta_pos_cpr_counts; // 速度积分修正后值
+
+    bool snap_to_zero_vel = false; // 低速
     if (std::abs(vel_estimate_counts_) < 0.5f * current_meas_period * pll_ki_) {
         vel_estimate_counts_ = 0.0f;  //align delta-sigma on zero to prevent jitter
         snap_to_zero_vel = true;
     }
 
     // Outputs from Encoder for Controller
-    pos_estimate_ = pos_estimate_counts_ / (float)config_.cpr;
+    // turn 和 turn/s，而 FOC 使用 rad 和 rad/s
+    pos_estimate_ = pos_estimate_counts_ / (float)config_.cpr; // 机械位置和速度
     vel_estimate_ = vel_estimate_counts_ / (float)config_.cpr;
     
     // TODO: we should strictly require that this value is from the previous iteration
     // to avoid spinout scenarios. However that requires a proper way to reset
     // the encoder from error states.
-    float pos_circular = pos_circular_.any().value_or(0.0f); // 位置周期性
-    pos_circular +=  wrap_pm((pos_cpr_counts_ - pos_cpr_counts_last) / (float)config_.cpr, 1.0f);
-    pos_circular = fmodf_pos(pos_circular, axis_->controller_.config_.circular_setpoint_range);
+    float pos_circular = pos_circular_.any().value_or(0.0f);
+    pos_circular +=  wrap_pm((pos_cpr_counts_ - pos_cpr_counts_last) / (float)config_.cpr, 1.0f); // 本周期位置变化量
+    pos_circular = fmodf_pos(pos_circular, axis_->controller_.config_.circular_setpoint_range); // 累加并限制周期范围
     pos_circular_ = pos_circular;
 
-    //// run encoder count interpolation
-    // 编码器计数插值
-    int32_t corrected_enc = count_in_cpr_ - config_.phase_offset;
+    // run encoder count interpolation
+    // 编码器计数插值->HALL(插值0~1 = 0~60°)
+    int32_t corrected_enc = count_in_cpr_ - config_.phase_offset; // 电角度零偏(单圈-整数零偏)
     // if we are stopped, make sure we don't randomly drift
-    if (snap_to_zero_vel || !config_.enable_phase_interpolation) {
-        interpolation_ = 0.5f;
+    if (snap_to_zero_vel || !config_.enable_phase_interpolation) { // 静止
+        interpolation_ = 0.5f; 
     // reset interpolation if encoder edge comes
     // TODO: This isn't correct. At high velocities the first phase in this count may very well not be at the edge.
-    } else if (delta_enc > 0) {
+    } else if (delta_enc > 0) { // 正向
         interpolation_ = 0.0f;
-    } else if (delta_enc < 0) {
+    } else if (delta_enc < 0) { // 反向
         interpolation_ = 1.0f;
-    } else {
+    } else { // 位置预测(PLL的速度估算)
         // Interpolate (predict) between encoder counts using vel_estimate,
-        interpolation_ += current_meas_period * vel_estimate_counts_;
+        interpolation_ += current_meas_period * vel_estimate_counts_; // a(k)=a(k-1)+T*V(k)_est
         // don't allow interpolation indicated position outside of [enc, enc+1)
         if (interpolation_ > 1.0f) interpolation_ = 1.0f;
         if (interpolation_ < 0.0f) interpolation_ = 0.0f;
@@ -872,13 +880,15 @@ bool Encoder::update() {
 
     //// compute electrical phase
     //TODO avoid recomputing elec_rad_per_enc every time
-    // 电角度弧度每编码器
+    // 电角度=Ke=2*pi/CPR
     float elec_rad_per_enc = axis_->motor_.config_.pole_pairs * 2 * M_PI * (1.0f / (float)(config_.cpr));
-    float ph = elec_rad_per_enc * (interpolated_enc - config_.phase_offset_float); // 霍尔状态对应的相位区间
+    
+    // 电角度补偿后=>单圈计数-整数零偏+编码器计数插值-小数零偏
+    float ph = elec_rad_per_enc * (interpolated_enc - config_.phase_offset_float);
     
     if (is_ready_) {
-        phase_ = wrap_pm_pi(ph) * config_.direction;
-        phase_vel_ = (2*M_PI) * *vel_estimate_.present() * axis_->motor_.config_.pole_pairs * config_.direction;
+        phase_ = wrap_pm_pi(ph) * config_.direction; // 电角度
+        phase_vel_ = (2*M_PI) * *vel_estimate_.present() * axis_->motor_.config_.pole_pairs * config_.direction; // 电角速度
     }
 
     return true;

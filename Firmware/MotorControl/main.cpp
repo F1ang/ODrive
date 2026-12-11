@@ -38,7 +38,7 @@ public:
 
 StatusLedController status_led_controller; // 状态指示灯控制器
 
-// 更新主状态
+// 更新状态(指示灯)
 void StatusLedController::update() {
 #if HW_VERSION_MAJOR == 4
     uint32_t t = HAL_GetTick(); // 取自 HAL_GetTick()
@@ -389,9 +389,9 @@ constexpr auto axis_component_list(Updates... updates) {
 // Run this list for every axis before any controller consumes encoder estimates.
 constexpr auto update_axis_feedback = axis_component_list(
     [](Axis& axis, uint32_t) {
-        MEASURE_TIME(axis.task_times_.thermistor_update) { // 调用同一基类函数
-            axis.motor_.fet_thermistor_.update(); // MOS温度
-            axis.motor_.motor_thermistor_.update(); // 电机温度
+        MEASURE_TIME(axis.task_times_.thermistor_update) { // lambda函数
+            axis.motor_.fet_thermistor_.update(); // MOS温度滤波值
+            axis.motor_.motor_thermistor_.update(); // 电机温度滤波值
         }
     },
     [](Axis& axis, uint32_t) {
@@ -407,24 +407,24 @@ constexpr auto update_axis_control = axis_component_list(
     },
     [](Axis& axis, uint32_t) {
         MEASURE_TIME(axis.task_times_.controller_update) {
-            if (!axis.controller_.update()) { // 位置环、速度环、力矩控制
+            if (!axis.controller_.update()) { // 转矩计算(位置、速度、转矩前馈T=J*a、转矩补偿T_cog)
                 axis.error_ |= Axis::ERROR_CONTROLLER_FAILED;
             }
         }
     },
     [](Axis& axis, uint32_t timestamp) {
         MEASURE_TIME(axis.task_times_.open_loop_controller_update)
-            axis.open_loop_controller_.update(timestamp); // 开环电流、电压及角度生成
+            axis.open_loop_controller_.update(timestamp); // 开环拖动(相位、目标Ud,Id值、电角速度)
     },
     [](Axis& axis, uint32_t timestamp) {
         // Uses the controller torque and encoder phase velocity.
         MEASURE_TIME(axis.task_times_.motor_update)
-            axis.motor_.update(timestamp); // 目标力矩 → dq 轴电流目标
+            axis.motor_.update(timestamp); // 目标力矩->dq 轴电流目标
     },
     [](Axis& axis, uint32_t timestamp) {
         // Consumes the setpoints and phase estimates produced earlier in the loop.
         MEASURE_TIME(axis.task_times_.current_controller_update)
-            axis.motor_.current_control_.update(timestamp); // 更新电流控制器输入及状态
+            axis.motor_.current_control_.update(timestamp); // 更新FOC核心控制量
     });
 
 } // namespace
@@ -444,7 +444,7 @@ constexpr auto update_axis_control = axis_component_list(
  */
 // 控制循环回调
 void ODrive::control_loop_cb(uint32_t timestamp) {
-    last_update_timestamp_ = timestamp; // 1. 记录时间戳、清除输出端口
+    last_update_timestamp_ = timestamp;
     n_evt_control_loop_++;
 
     MEASURE_TIME(task_times_.control_loop_misc) {
@@ -454,8 +454,7 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
         // this safety check doesn't work.
         // TODO: maybe we should add a check to output ports that prevents
         // double-setting the value.
-        // 数据复位
-        for (auto& axis: axes) {
+        for (auto& axis: axes) { // 数据复位
             reset_outputs(
                 axis.acim_estimator_.slip_vel_, // 转差速度、定子相位及速度
                 axis.acim_estimator_.stator_phase_vel_,
@@ -478,12 +477,12 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
                 axis.sensorless_estimator_.vel_estimate_);
         }
 
-        // 2. 通信轮询与示波器数据更新
+        // 通信轮询与示波器数据更新
         uart_poll();
-        odrv.oscilloscope_.update(); 
+        odrv.oscilloscope_.update();  // 事件触发捕获
     }
 
-    // 3. 限位开关更新
+    // 更新状态(指示灯)
     for (auto& axis : axes) {
         MEASURE_TIME(axis.task_times_.endstop_update) { 
             axis.min_endstop_.update();
@@ -491,7 +490,7 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
         }
     }
 
-    // 4. 故障及看门狗检查
+    // 检查栅极驱动、MOS/PCB温度故障、看门狗
     MEASURE_TIME(task_times_.control_loop_checks) {
         for (auto& axis: axes) {
             // look for errors at axis level and also all subcomponents
@@ -506,27 +505,26 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
         }
     }
 
-    // 5. 温度与编码器更新
+    // 温度与编码器更新
     for (auto& axis : axes) {
         update_axis_feedback(axis, timestamp);
     }
 
     // Controller of either axis might use the encoder estimate of the other
     // axis so we process both encoders before we continue.
-
     for (auto& axis : axes) {
         update_axis_control(axis, timestamp);
     }
 
     // Tell the axis threads that the control loop has finished
-    // 6. 通知轴状态机任务
+    // 状态机任务
     for (auto& axis: axes) {
         if (axis.thread_id_) {
             osSignalSet(axis.thread_id_, 0x0001);
         }
     }
 
-    // 7. 更新故障 GPIO
+    // 更新故障 GPIO
     get_gpio(odrv.config_.error_gpio_pin).write(odrv.any_error());
 }
 

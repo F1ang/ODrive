@@ -4,7 +4,7 @@
 // if you use the oscilloscope feature you can bump up this value
 #define OSCILLOSCOPE_SIZE 4096  // 示波器大小
 
-// 根据触发条件将输入值写入采样缓冲区
+// 事件触发捕获
 void Oscilloscope::update() {
     float trigger_data = trigger_src_ ? *trigger_src_ : 0.0f; // 触发数据
     float trigger_threshold = trigger_threshold_; // 触发阈值

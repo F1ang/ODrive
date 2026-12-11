@@ -31,7 +31,7 @@ Motor::Error AlphaBetaFrameController::get_output(
             // 母线电流
             std::optional<float>* ibus) {
     std::optional<float2D> mod_alpha_beta; // 静止坐标系中的α、β轴调制量
-    Motor::Error status = get_alpha_beta_output(output_timestamp, &mod_alpha_beta, ibus); // 状态
+    Motor::Error status = get_alpha_beta_output(output_timestamp, &mod_alpha_beta, ibus);
     
     // 调制量有效性检查
     if (status != Motor::ERROR_NONE) {
@@ -202,7 +202,7 @@ ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
 
 // Motor::update()->FieldOrientedController::update()
 void FieldOrientedController::update(uint32_t timestamp) {
-    CRITICAL_SECTION() { // 根据数据来源锁存数据
+    CRITICAL_SECTION() { // 更新FOC核心控制量
         ctrl_timestamp_ = timestamp;
         enable_current_control_ = enable_current_control_src_;
         Idq_setpoint_ = Idq_setpoint_src_.present();

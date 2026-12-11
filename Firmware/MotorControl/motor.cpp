@@ -260,8 +260,8 @@ void Motor::apply_pwm_timings(uint16_t timings[3], bool tentative) {
             disarm_with_error(ERROR_BRAKE_RESISTOR_DISARMED);
         }
 
-        TIM_HandleTypeDef* htim = timer_; // 定时器外设句柄
-        TIM_TypeDef* tim = htim->Instance; // 定时器
+        TIM_HandleTypeDef* htim = timer_;
+        TIM_TypeDef* tim = htim->Instance;
         tim->CCR1 = timings[0];
         tim->CCR2 = timings[1];
         tim->CCR3 = timings[2];
@@ -377,7 +377,7 @@ void Motor::disarm_with_error(Motor::Error error){
     disarm();
 }
 
-// 检查运行条件并记录故障，
+// 检查栅极驱动、MOS/PCB温度
 bool Motor::do_checks(uint32_t timestamp) {
     gate_driver_.do_checks();
 
@@ -556,7 +556,7 @@ bool Motor::run_calibration() {
 // Controller::update()->Motor::update()
 void Motor::update(uint32_t timestamp) {
     // Load torque setpoint, convert to motor direction
-    std::optional<float> maybe_torque = torque_setpoint_src_.present(); // 目标力矩
+    std::optional<float> maybe_torque = torque_setpoint_src_.present();
     if (!maybe_torque.has_value()) {
         error_ |= ERROR_UNKNOWN_TORQUE;
         return;
@@ -570,10 +570,10 @@ void Motor::update(uint32_t timestamp) {
     // Load effective current limit
     float ilim = axis_->motor_.effective_current_lim_; // 电流限值
 
-    // ACIM 感应电机自动励磁
+    // ACIM 感应电机自动励磁(增益自适应)
     // Autoflux tracks old Iq (that may be 2-norm clamped last cycle) to make sure we are chasing a feasable current.
     if ((axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) && config_.acim_autoflux_enable) {
-        float abs_iq = std::abs(iq); // 绝对值q轴电流
+        float abs_iq = std::abs(iq);
         float gain = abs_iq > id ? config_.acim_autoflux_attack_gain : config_.acim_autoflux_decay_gain; // 增益
         id += gain * (abs_iq - id) * current_meas_period;
         id = std::clamp(id, config_.acim_autoflux_min_Id, 0.9f * ilim); // 10% space reserved for Iq
@@ -589,8 +589,9 @@ void Motor::update(uint32_t timestamp) {
     }
 
     // 2-norm clamping where Id takes priority
-    float iq_lim_sqr = SQ(ilim) - SQ(id); // q轴电流限值平方
-    float Iq_lim = (iq_lim_sqr <= 0.0f) ? 0.0f : sqrt(iq_lim_sqr); // q轴电流限值
+    // Id优先->Iq
+    float iq_lim_sqr = SQ(ilim) - SQ(id);
+    float Iq_lim = (iq_lim_sqr <= 0.0f) ? 0.0f : sqrt(iq_lim_sqr);
     iq = std::clamp(iq, -Iq_lim, Iq_lim);
 
     if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_GIMBAL) {
@@ -608,7 +609,7 @@ void Motor::update(uint32_t timestamp) {
     float vd = 0.0f; // d轴电压
     float vq = 0.0f; // q轴电压
 
-    std::optional<float> phase_vel = phase_vel_src_.present(); // 估算或给定的电角速度
+    std::optional<float> phase_vel = phase_vel_src_.present(); // 目标电角速度
 
     // dq 轴电压前馈补偿
     if (config_.R_wL_FF_enable) {
@@ -677,7 +678,7 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
     // The motor might be disarmed in this function. In this case the
     // handler will continue to run until the end but it won't have an
     // effect on the PWM.
-    odrv.do_fast_checks(); // 执行快速检查项 电压
+    odrv.do_fast_checks(); // 母线电压等快速安全检查
 
     if (current_meas_.has_value()) { // 过流保护Is
         // Check for violation of current limit
@@ -743,7 +744,7 @@ void Motor::pwm_update_cb(uint32_t output_timestamp) {
 
     Error control_law_status = ERROR_CONTROLLER_FAILED; // 控制律状态
     float pwm_timings[3] = {NAN, NAN, NAN}; // 三相PWM边沿的归一化时刻
-    std::optional<float> i_bus; // i总线
+    std::optional<float> i_bus;
 
     if (control_law_) { // SVPWM
         control_law_status = control_law_->get_output(
@@ -785,5 +786,5 @@ void Motor::pwm_update_cb(uint32_t output_timestamp) {
         disarm_with_error(ERROR_I_BUS_OUT_OF_RANGE);
     }
 
-    update_brake_current(); // 更新制动电阻控制
+    update_brake_current(); // 再生制动
 }

@@ -40,7 +40,7 @@ public:
         bool ignore_illegal_hall_state = false; // 忽略非法霍尔状态 | dont error on bad states like 000 or 111
         uint8_t hall_polarity = 0; // 霍尔极性
         bool hall_polarity_calibrated = false; // 霍尔极性已校准
-        std::array<float, 6> hall_edge_phcnt = hall_edge_defaults; // 霍尔边沿phcnt
+        std::array<float, 6> hall_edge_phcnt = hall_edge_defaults; // 霍尔边沿角度(归一化6/(2*pi)(θ_i-θ_0),θ_i=360°,θ_0=0°)
         uint16_t abs_spi_cs_gpio_pin = 1; // 绝对值SPI片选GPIO引脚
         uint16_t sincos_gpio_pin_sin = 3; // 正余弦GPIO引脚正弦
         uint16_t sincos_gpio_pin_cos = 4; // 正余弦GPIO引脚余弦
@@ -105,8 +105,8 @@ public:
     Error error_ = ERROR_NONE; // 错误
     bool index_found_ = false; // 索引已发现
     bool is_ready_ = false; // 是否已就绪
-    int32_t shadow_count_ = 0; // 编码器累计计数
-    int32_t count_in_cpr_ = 0; // 单圈内的编码器计数
+    int32_t shadow_count_ = 0; // 多圈计数
+    int32_t count_in_cpr_ = 0; // 单圈计数
     float interpolation_ = 0.0f; // 插值
     OutputPort<float> phase_ = 0.0f; // 相位 [rad]
     OutputPort<float> phase_vel_ = 0.0f; // 估算或给定的电角速度 [rad/s]
@@ -134,10 +134,10 @@ public:
     uint8_t hall_state_ = 0x0; // 霍尔状态 | bit[0] = HallA, .., bit[2] = HallC
     std::optional<uint8_t> last_hall_cnt_ = std::nullopt; // 上次霍尔计数 | Used to find hall edges for calibration
     bool calibrate_hall_phase_ = false; // 校准霍尔相位
-    bool sample_hall_states_ = false; // 采样霍尔各状态
-    bool sample_hall_phase_ = false; // 采样霍尔相位
-    std::array<int, 8> states_seen_count_; // 各状态已出现计数 | for hall polarity calibration
-    std::array<int, 6> hall_phase_calib_seen_count_; // 霍尔相位校准已出现计数
+    bool sample_hall_states_ = false; // 霍尔状态
+    bool sample_hall_phase_ = false; // 霍尔相位
+    std::array<int, 8> states_seen_count_; // 各状态出现计数统计->标定用
+    std::array<int, 6> hall_phase_calib_seen_count_; // 霍尔相位校准计数
 
     float sincos_sample_s_ = 0.0f; // 正余弦采样s
     float sincos_sample_c_ = 0.0f; // 正余弦采样c

@@ -2,7 +2,7 @@
 #include "acim_estimator.hpp"
 #include <board.h>
 
-// 根据转子相位和dq轴电流估算定子相位及转差
+// Acim相位估计
 void AcimEstimator::update(uint32_t timestamp)  {
     std::optional<float> rotor_phase = rotor_phase_src_.present(); // 转子相位
     std::optional<float> rotor_phase_vel = rotor_phase_vel_src_.present(); // 转子相位速度

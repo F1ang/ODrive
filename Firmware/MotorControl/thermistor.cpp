@@ -24,7 +24,7 @@ ThermistorCurrentLimiter::ThermistorCurrentLimiter(uint16_t adc_channel,
 {
 }
 
-// 将温度输入换算成当前温度估计
+// MOS温度滤波
 void ThermistorCurrentLimiter::update() {
     const float normalized_voltage = get_adc_relative_voltage_ch(adc_channel_); // 归一化电压
     float raw_temperature_ = horner_poly_eval(normalized_voltage, coefficients_, num_coeffs_); // 原始温度

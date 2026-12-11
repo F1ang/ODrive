@@ -29,7 +29,7 @@ public:
         // float vel_gain = 0.2f / 200.0f,       // [Nm/(rad/s)] <sensorless example>
         float vel_integrator_gain = 2.0f / 6.0f; // 速度环积分增益 [Nm/(turn/s * s)]
         float vel_limit = 2.0f; // 速度上限 [turn/s] Infinity to disable.
-        float vel_limit_tolerance = 1.2f; // 触发超速保护的速度与配置速度上限之比 | ratio to vel_lim. Infinity to disable.
+        float vel_limit_tolerance = 1.2f; // 超速保护阈值的线性比例
         float vel_integrator_limit = INFINITY; // 速度环积分项的限幅值 | Vel. integrator clamping value. Infinity to disable.
         float vel_ramp_rate = 1.0f; // 速度设定值每秒允许的最大变化量 [(turn/s) / s]
         float torque_ramp_rate = 0.01f; // 转矩斜坡速率 | Nm / sec
@@ -80,7 +80,7 @@ public:
     bool select_encoder(size_t encoder_num); // 选择编码器，encoder_num 表示编码器编号
 
     // Trajectory-Planned control
-    void move_to_pos(float goal_point); // 规划到指定位置的运动，goal_point 表示目标点
+    void move_to_pos(float goal_point); // 目标位置更新
     void move_incremental(float displacement, bool from_goal_point); // 根据相对位移更新轨迹目标，displacement 表示位移，from_goal_point 表示从目标点
     
     // TODO: make this more similar to other calibration loops
