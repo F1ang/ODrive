@@ -5,7 +5,7 @@ class Controller : public ODriveIntf::ControllerIntf {
 public:
     struct Anticogging_t {
         uint32_t index = 0; // 索引
-        float cogging_map[3600]; // 按转子位置索引的补偿转矩表(齿槽转矩补偿表)
+        float cogging_map[3600]; // 齿槽转矩补偿表
         bool pre_calibrated = false; // 预先已校准
         bool calib_anticogging = false; // 校准齿槽转矩补偿
         float calib_pos_threshold = 1.0f; // 校准位置阈值

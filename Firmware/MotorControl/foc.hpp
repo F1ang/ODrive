@@ -47,7 +47,7 @@ public:
 
     // These values are set atomically by the update() function and read by the
     // calculate() function in an interrupt context.
-    uint32_t ctrl_timestamp_; // 控制时间戳 [HCLK ticks]
+    uint32_t ctrl_timestamp_; // 控制数据参考时刻
     bool enable_current_control_ = false; // 启用电流控制 | true: FOC runs in current control mode using I{dq}_setpoint, false: FOC runs in voltage control mode using V{dq}_setpoint
     std::optional<float2D> Idq_setpoint_; // d、q轴电流设定值 [A] only used if enable_current_control_ == true
     std::optional<float2D> Vdq_setpoint_; // d、q轴电压设定值 [V] feed-forward voltage term (or standalone setpoint if enable_current_control_ == false)
@@ -55,7 +55,7 @@ public:
     std::optional<float> phase_vel_; // 估算或给定的电角速度 [rad/s]
 
     // These values (or some of them) are updated inside on_measurement() and get_alpha_beta_output()
-    uint32_t i_timestamp_; // i时间戳
+    uint32_t i_timestamp_; // 电流采样时刻
     std::optional<float> vbus_voltage_measured_; // 母线电压实测值 [V]
     std::optional<float2D> Ialpha_beta_measured_; // α轴电流β实测值 [A, A]
     float Id_measured_; // 标识符实测值 [A]

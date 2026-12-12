@@ -15,24 +15,22 @@ static constexpr auto CURRENT_ADC_UPPER_BOUND =        (uint32_t)((float)(1 << 1
  * 
  * TODO: this might as well be implemented using the FieldOrientedController.
  */
-struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
+struct ResistanceMeasurementControlLaw : AlphaBetaFrameController { // Rs测量
     // 复位电机状态
     void reset() final {
         test_voltage_ = 0.0f;
         test_mod_ = std::nullopt;
     }
 
-    // 接收本次电流与母线电压采样
+    // 电流与母线电压采样(电阻)--响应
     ODriveIntf::MotorIntf::Error on_measurement(
-            // 直流母线电压
             std::optional<float> vbus_voltage,
-            // 静止坐标系中的α、β轴电流
             std::optional<float2D> Ialpha_beta,
-            // 输入采样对应的定时器计数
             uint32_t input_timestamp) final {
-
         if (Ialpha_beta.has_value()) {
             actual_current_ = Ialpha_beta->first;
+
+            // 纯积分方式调节测试电压 U_test=U_alpha,U_beta=0
             test_voltage_ += (kI * current_meas_period) * (target_current_ - actual_current_);
             I_beta_ += (kIBetaFilt * current_meas_period) * (Ialpha_beta->second - I_beta_);
         } else {
@@ -52,7 +50,7 @@ struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
         }
     }
 
-    // 计算静止坐标系下的调制量和母线电流
+    // alpha_beta-调制量和母线电流
     ODriveIntf::MotorIntf::Error get_alpha_beta_output(
             // 预期输出生效时的定时器计数
             uint32_t output_timestamp,
@@ -96,19 +94,15 @@ struct ResistanceMeasurementControlLaw : AlphaBetaFrameController {
  * 
  * TODO: this method assumes a certain synchronization between current measurement and output application
  */
-struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
-    // 复位电机状态
+struct InductanceMeasurementControlLaw : AlphaBetaFrameController { // 电感Ls
     void reset() final {
         attached_ = false;
     }
 
-    // 接收本次电流与母线电压采样
+    // 电流与母线电压采样(电感)
     ODriveIntf::MotorIntf::Error on_measurement(
-            // 直流母线电压
             std::optional<float> vbus_voltage,
-            // 静止坐标系中的α、β轴电流
             std::optional<float2D> Ialpha_beta,
-            // 输入采样对应的定时器计数
             uint32_t input_timestamp) final
     {
         if (!Ialpha_beta.has_value()) {
@@ -118,8 +112,8 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
         float Ialpha = Ialpha_beta->first; // α轴电流
 
         if (attached_) {
-            float sign = test_voltage_ >= 0.0f ? 1.0f : -1.0f; // 返回输入的符号
-            deltaI_ += -sign * (Ialpha - last_Ialpha_);
+            float sign = test_voltage_ >= 0.0f ? 1.0f : -1.0f;
+            deltaI_ += -sign * (Ialpha - last_Ialpha_); // 电流变化量
         } else {
             start_timestamp_ = input_timestamp;
             attached_ = true;
@@ -131,7 +125,7 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
         return Motor::ERROR_NONE;
     }
 
-    // 计算静止坐标系下的调制量和母线电流
+    // alpha_beta调制量和母线电流
     ODriveIntf::MotorIntf::Error get_alpha_beta_output(
             // output_timestamp 表示预期输出生效时的定时器计数，mod_alpha_beta 表示静止坐标系中的α、β轴调制量
             uint32_t output_timestamp, std::optional<float2D>* mod_alpha_beta,
@@ -167,8 +161,7 @@ struct InductanceMeasurementControlLaw : AlphaBetaFrameController {
     float deltaI_ = 0.0f; // 增量I
 };
 
-
-// 电机，timer 表示定时器
+// 电机参数初始化配置
 Motor::Motor(TIM_HandleTypeDef* timer,
              // 电流传感器掩码
              uint8_t current_sensor_mask,
@@ -182,7 +175,7 @@ Motor::Motor(TIM_HandleTypeDef* timer,
              OnboardThermistorCurrentLimiter& fet_thermistor,
              // 电机热敏电阻
              OffboardThermistorCurrentLimiter& motor_thermistor) :
-        timer_(timer),
+        timer_(timer), // timer 初始化类成员变量 timer_
         current_sensor_mask_(current_sensor_mask),
         shunt_conductance_(shunt_conductance),
         gate_driver_(gate_driver),
@@ -219,12 +212,16 @@ Motor::Motor(TIM_HandleTypeDef* timer,
  *        timer update event.
  * @returns: True on success, false otherwise
  */
-// 为接下来的PWM输出启用控制律
-bool Motor::arm(PhaseControlLaw<3>* control_law) {
+bool Motor::arm(PhaseControlLaw<3>* control_law) { // 控制器使能
     axis_->mechanical_brake_.release();
 
     CRITICAL_SECTION() {
-        control_law_ = control_law;
+        // 相电阻标定	ResistanceMeasurementControlLaw
+        // 相电感标定	InductanceMeasurementControlLaw
+        // 开环强拖	current_control_
+        // 有感闭环	current_control_
+        // 无感闭环	current_control_
+        control_law_ = control_law; // 对象控制
 
         // Reset controller states, integrators, setpoints, etc.
         axis_->controller_.reset();
@@ -233,6 +230,8 @@ bool Motor::arm(PhaseControlLaw<3>* control_law) {
             control_law_->reset();
         }
 
+        // 制动电阻与控制器使能
+        // mechanical_brake_：机械抱闸，锁定电机轴  brake_resistor：电气制动电阻，消耗再生能量
         if (!odrv.config_.enable_brake_resistor || brake_resistor_armed) {
             armed_state_ = 1;
             is_armed_ = true;
@@ -253,8 +252,8 @@ bool Motor::arm(PhaseControlLaw<3>* control_law) {
  * 
  * @param tentative: If true, the update is not counted as "refresh".
  */
-// CCR更新
 void Motor::apply_pwm_timings(uint16_t timings[3], bool tentative) {
+    // CCR更新
     CRITICAL_SECTION() {
         if (odrv.config_.enable_brake_resistor && !brake_resistor_armed) {
             disarm_with_error(ERROR_BRAKE_RESISTOR_DISARMED);
@@ -340,8 +339,8 @@ bool Motor::apply_config() {
 }
 
 // @brief Set up the gate drivers
+// 栅极参数与初始温度估计
 bool Motor::setup() {
-    // 栅极参数与初始温度估计
     fet_thermistor_.update(); // MOS温度估计
     motor_thermistor_.update(); // 电机温度估计
 
@@ -450,15 +449,15 @@ std::optional<float> Motor::phase_current_from_adcval(uint32_t ADCValue) {
 //--------------------------------
 
 // TODO check Ibeta balance to verify good motor connection
-// 测量相位电阻
+// 测量相电阻(恒定电流注入α轴)
 bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
-    ResistanceMeasurementControlLaw control_law; // 控制律
+    // Motor::current_meas_cb()-> control_law_->on_measurement()
+    ResistanceMeasurementControlLaw control_law;
     control_law.target_current_ = test_current;
     control_law.max_voltage_ = max_voltage;
 
-    arm(&control_law);
+    arm(&control_law); // 使能电阻标定
 
-    
     for (size_t i = 0; i < 3000; ++i) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
@@ -492,15 +491,13 @@ bool Motor::measure_phase_resistance(float test_current, float max_voltage) {
     return success;
 }
 
-
-// 测量相位电感
+// 测量相电感(高频正负交替电压注入)
 bool Motor::measure_phase_inductance(float test_voltage) {
     InductanceMeasurementControlLaw control_law; // 控制律
     control_law.test_voltage_ = test_voltage;
 
     arm(&control_law);
 
-    
     for (size_t i = 0; i < 1250; ++i) {
         if (!((axis_->requested_state_ == Axis::AXIS_STATE_UNDEFINED) && axis_->motor_.is_armed_)) {
             break;
@@ -526,7 +523,6 @@ bool Motor::measure_phase_inductance(float test_voltage) {
 
     return success;
 }
-
 
 // TODO: motor calibration should only be a utility function that's called from
 // the UI on explicit user request. It should take its parameters as input
@@ -554,6 +550,7 @@ bool Motor::run_calibration() {
 }
 
 // Controller::update()->Motor::update()
+// 矩转电流、电流矢量限幅、电阻压降前馈、D/Q 轴交叉耦合补偿、反电动势前馈
 void Motor::update(uint32_t timestamp) {
     // Load torque setpoint, convert to motor direction
     std::optional<float> maybe_torque = torque_setpoint_src_.present();
@@ -643,7 +640,6 @@ void Motor::update(uint32_t timestamp) {
     }
 }
 
-
 /**
  * @brief Called when the underlying hardware timer triggers an update event.
  */
@@ -703,7 +699,7 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
     }
 
     if (control_law_) { // 将电流数据传递给 FOC
-    // Motor::current_meas_cb()-> control_law_->on_measurement()-> FieldOrientedController::on_measurement()
+    // Motor::current_meas_cb()-> control_law_->on_measurement()
         Error err = control_law_->on_measurement(vbus_voltage,
                             current_meas_.has_value() ?
                                 std::make_optional(std::array<float, 3>{current_meas_->phA, current_meas_->phB, current_meas_->phC})

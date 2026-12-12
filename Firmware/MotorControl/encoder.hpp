@@ -26,7 +26,7 @@ public:
         int32_t phase_offset = 0; // 定子与转子电角度的偏移 | Offset between encoder count and rotor electrical phase
         float phase_offset_float = 0.0f; // 相位偏移浮点数 | Sub-count phase alignment offset
         int32_t cpr = (2048 * 4); // 每转计数 | Default resolution of CUI-AMT102 encoder,
-        float index_offset = 0.0f; // 索引偏移
+        float index_offset = 0.0f; // 机械位置偏移
         bool use_index = false; // 使用索引
         bool pre_calibrated = false; // 预先已校准 | If true, this means the offset stored in
                                     // configuration is valid and does not need
@@ -73,12 +73,11 @@ public:
     bool do_checks(); // 检查运行条件并记录故障
 
     void enc_index_cb(); // 编码器索引回调
-    void set_idx_subscribe(bool override_enable = false); // 设置是否响应编码器索引脉冲，override_enable 表示覆盖启用
-    void update_pll_gains(); // 根据带宽更新锁相环增益
+    void set_idx_subscribe(bool override_enable = false); // 编码器Z相响应
     void check_pre_calibrated(); // 检查预先已校准
 
     void set_linear_count(int32_t count); // 设置线性计数，count 表示计数
-    void set_circular_count(int32_t count, bool update_offset); // 设置周期性计数，count 表示计数，update_offset 表示更新偏移
+    void set_circular_count(int32_t count, bool update_offset); // 设置周期性计数
     bool calib_enc_offset(float voltage_magnitude); // 校准编码器偏移，voltage_magnitude 表示电压幅值
 
     bool run_index_search(); // 运行索引搜索

@@ -357,7 +357,6 @@ void ODrive::disarm_with_error(Error error) {
  * Time consuming and undeterministic logic/arithmetic should live on
  * control_loop_cb() instead.
  */
-// 编码器采样回调
 void ODrive::sampling_cb() {
     // 增量编码器：读取 TIM CNT。
     // 霍尔编码器：数字 GPIO 状态已经由 GPIO 捕获逻辑记录。

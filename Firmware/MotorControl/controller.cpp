@@ -84,14 +84,18 @@ float Controller::remove_anticogging_bias()
  * 
  * This holding current is added as a feedforward term in the control loop.
  */
-// 齿槽转矩补偿校准，pos_estimate 表示估算位置，vel_estimate 表示估算速度
-bool Controller::anticogging_calibration(float pos_estimate, float vel_estimate) {
+bool Controller::anticogging_calibration(float pos_estimate, float vel_estimate) { // 齿槽转矩补偿校准
+    // Ja=Te+T_cog-Bw-T_l
+    // 位置误差和速度误差接近零，维持电机静止的转矩主要由速度环积分项提供=>T_int = -T_cog
     float pos_err = input_pos_ - pos_estimate; // 目标位置与估算位置之差
+    
+    // 电机必须非常接近目标位置，并且基本处于静止状态，才允许记录补偿转矩
     if (std::abs(pos_err) <= config_.anticogging.calib_pos_threshold / (float)axis_->encoder_.config_.cpr &&
         std::abs(vel_estimate) < config_.anticogging.calib_vel_threshold / (float)axis_->encoder_.config_.cpr) {
+        // 记录积分转矩(维持静止所需的转矩)
         config_.anticogging.cogging_map[std::clamp<uint32_t>(config_.anticogging.index++, 0, 3600)] = vel_integrator_torque_;
     }
-    if (config_.anticogging.index < 3600) {
+    if (config_.anticogging.index < 3600) { // 更新下一个标定位置
         config_.control_mode = CONTROL_MODE_POSITION_CONTROL;
         input_pos_ = config_.anticogging.index * axis_->encoder_.getCoggingRatio();
         input_vel_ = 0.0f;
@@ -105,19 +109,19 @@ bool Controller::anticogging_calibration(float pos_estimate, float vel_estimate)
         input_vel_ = 0.0f;
         input_torque_ = 0.0f;
         input_pos_updated();
-        anticogging_valid_ = true;
+        anticogging_valid_ = true; // 标记补偿表有效
         config_.anticogging.calib_anticogging = false;
         return true;
     }
 }
 
-// 更新的位置信息->斜坡step
+// 斜坡step
 void Controller::set_input_pos_and_steps(float const pos) {
     input_pos_ = pos;
-    if (config_.circular_setpoints) {
+    if (config_.circular_setpoints) { // 循环(0~1  R=2.0 turn,S=3600=>最终step在0~3600间)
         float const range = config_.circular_setpoint_range;
         axis_->steps_ = (int64_t)(fmodf_pos(pos, range) / range * config_.steps_per_circular_range);
-    } else {
+    } else { // 线性
         axis_->steps_ = (int64_t)(pos * config_.steps_per_circular_range);
     }
 }
@@ -141,16 +145,16 @@ bool Controller::control_mode_updated() {
 
 // 更新滤波增益
 void Controller::update_filter_gains() {
+    // Ki=2*Wn,Kp=Wn^2
     float bandwidth = std::min(config_.input_filter_bandwidth, 0.25f * current_meas_hz); // 带宽
     input_filter_ki_ = 2.0f * bandwidth;  // basic conversion to discrete time
     input_filter_kp_ = 0.25f * (input_filter_ki_ * input_filter_ki_); // Critically damped
 }
 
-// 根据速度反馈和速度上限约束转矩，vel_limit 表示速度上限，vel_estimate 表示估算速度
-// vel_gain 表示速度环比例增益，torque 表示转矩
+// 根据速度反馈和估算速度上限约束转矩
 static float limitVel(const float vel_limit, const float vel_estimate, const float vel_gain, const float torque) {
-    float Tmax = (vel_limit - vel_estimate) * vel_gain; // 时间上限
-    float Tmin = (-vel_limit - vel_estimate) * vel_gain; // 时间下限
+    float Tmax = (vel_limit - vel_estimate) * vel_gain;
+    float Tmin = (-vel_limit - vel_estimate) * vel_gain;
     return std::clamp(torque, Tmin, Tmax);
 }
 
