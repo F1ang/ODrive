@@ -133,7 +133,7 @@ public:
     float phase_current_rev_gain_ = 0.0f; // 相位电流反向增益 | Reverse gain for ADC to Amps (to be set by DRV8301_setup)
     FieldOrientedController current_control_; // 电流环
     float effective_current_lim_ = 10.0f; // 计算考虑硬件和温度约束后的电流限值 [A]
-    float max_allowed_current_ = 0.0f; // 最大允许电流 [A] set in setup()
+    float max_allowed_current_ = 0.0f; // 硬件限流
     float max_dc_calib_ = 0.0f; // 最大直流校准 [A] set in setup()
 
     InputPort<float> torque_setpoint_src_; // 转矩设定值的信号来源 | Usually points to the Controller object's output

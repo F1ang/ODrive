@@ -395,18 +395,20 @@ bool Motor::do_checks(uint32_t timestamp) {
     return true;
 }
 
-// 计算考虑硬件和温度约束后的电流限值
+// 温度降额电流(区分普通PMSM模式、云台电机模式)
 float Motor::effective_current_lim() {
     // Configured limit
     float current_lim = config_.current_lim; // 电流限值
+
     // Hardware limit
-    if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_GIMBAL) {
-        current_lim = std::min(current_lim, 0.98f*one_by_sqrt3*vbus_voltage); //gimbal motor is voltage control
-    } else {
+    if (axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_GIMBAL) { // GIMBAL 云台电机模式
+        current_lim = std::min(current_lim, 0.98f*one_by_sqrt3*vbus_voltage); // min(U_eff,U_lim)
+    } else { // 普通PMSM模式
         current_lim = std::min(current_lim, axis_->motor_.max_allowed_current_);
     }
 
     // Apply thermistor current limiters
+    // 温度降额电流(比例降额)
     current_lim = std::min(current_lim, motor_thermistor_.get_current_limit(config_.current_lim));
     current_lim = std::min(current_lim, fet_thermistor_.get_current_limit(config_.current_lim));
     effective_current_lim_ = current_lim;
@@ -418,7 +420,7 @@ float Motor::effective_current_lim() {
 //Note - for ACIM motors, available torque is allowed to be 0.
 // 最大可用转矩
 float Motor::max_available_torque() {
-    if (config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
+    if (config_.motor_type == Motor::MOTOR_TYPE_ACIM) { // ACIM电机
         float max_torque = effective_current_lim_ * config_.torque_constant * axis_->acim_estimator_.rotor_flux_; // 最大转矩
         max_torque = std::clamp(max_torque, 0.0f, config_.torque_lim);
         return max_torque;
@@ -676,7 +678,7 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
     // effect on the PWM.
     odrv.do_fast_checks(); // 母线电压等快速安全检查
 
-    if (current_meas_.has_value()) { // 过流保护Is
+    if (current_meas_.has_value()) { // 过流保护 Is
         // Check for violation of current limit
         // If Ia + Ib + Ic == 0 holds then we have:
         // Inorm^2 = Id^2 + Iq^2 = Ialpha^2 + Ibeta^2 = 2/3 * (Ia^2 + Ib^2 + Ic^2)

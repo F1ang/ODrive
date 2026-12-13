@@ -3,7 +3,6 @@
 #include "utils.hpp"
 
 // A sign function where input 0 has positive sign (not 0)
-// 返回符号，零按正向处理，val 表示数值
 float sign_hard(float val) {
     return (std::signbit(val)) ? -1.0f : 1.0f;
 }
@@ -15,41 +14,40 @@ float sign_hard(float val) {
 // s                          Direction (sign) of the trajectory
 // Vmax, Amax, Dmax and jmax  Kinematic bounds
 // Ar, Dr and Vr              Reached values of acceleration and velocity
-
-// 根据起止位置、初速度和运动约束规划轨迹，Xf 表示目标位置，Xi 表示起始位置，Vi 表示初速度
+// 位置、速度、加速度=>规划轨迹 Xf 目标位置，Xi 当前位置，Vi 当前速度
 bool TrapezoidalTrajectory::planTrapezoidal(float Xf, float Xi, float Vi,
                                             // Vmax 表示速度上限，Amax 表示加速度上限，Dmax 表示减速度幅值上限
                                             float Vmax, float Amax, float Dmax) {
-    float dX = Xf - Xi; // 起点到目标的位移 | Distance to travel
-    float stop_dist = (Vi * Vi) / (2.0f * Dmax); // 从初速度制动至零所需的距离 | Minimum stopping distance
-    float dXstop = std::copysign(stop_dist, Vi); // 按初速度方向制动所需的位移 | Minimum stopping displacement
-    float s = sign_hard(dX - dXstop); // 巡航速度的方向符号 | Sign of coast velocity (if any)
-    Ar_ = s * Amax;  // Maximum Acceleration (signed)
-    Dr_ = -s * Dmax; // Maximum Deceleration (signed)
-    Vr_ = s * Vmax;  // Maximum Velocity (signed)
+    float dX = Xf - Xi;
+    float stop_dist = (Vi * Vi) / (2.0f * Dmax); // 制动的距离
+    float dXstop = std::copysign(stop_dist, Vi);
+    float s = sign_hard(dX - dXstop);
+    Ar_ = s * Amax;
+    Dr_ = -s * Dmax;
+    Vr_ = s * Vmax;
 
     // If we start with a speed faster than cruising, then we need to decel instead of accel
     // aka "double deceleration move" in the paper
-    if ((s * Vi) > (s * Vr_)) {
+    if ((s * Vi) > (s * Vr_)) { // 超速
         Ar_ = -s * Amax;
     }
 
     // Time to accel/decel to/from Vr (cruise speed)
-    Ta_ = (Vr_ - Vi) / Ar_;
+    Ta_ = (Vr_ - Vi) / Ar_; // 加速与减速时间
     Td_ = -Vr_ / Dr_;
 
     // Integral of velocity ramps over the full accel and decel times to get
     // minimum displacement required to reach cuising speed
-    float dXmin = 0.5f*Ta_*(Vr_ + Vi) + 0.5f*Td_*Vr_; // 达到巡航速度再制动所需的位移
+    float dXmin = 0.5f*Ta_*(Vr_ + Vi) + 0.5f*Td_*Vr_; // 达到巡航速度所需的最小位移(加速位移+减速位移)
 
     // Are we displacing enough to reach cruising speed?
-    if (s*dX < s*dXmin) {
+    if (s*dX < s*dXmin) {  // 三角形轨迹
         // Short move (triangle profile)
-        Vr_ = s * std::sqrt(std::max((Dr_*SQ(Vi) + 2*Ar_*Dr_*dX) / (Dr_ - Ar_), 0.0f));
+        Vr_ = s * std::sqrt(std::max((Dr_*SQ(Vi) + 2*Ar_*Dr_*dX) / (Dr_ - Ar_), 0.0f)); // 加速位移+减速位移=>实际规划巡航速度
         Ta_ = std::max(0.0f, (Vr_ - Vi) / Ar_);
         Td_ = std::max(0.0f, -Vr_ / Dr_);
         Tv_ = 0.0f;
-    } else {
+    } else { // 梯形轨迹
         // Long move (trapezoidal profile)
         Tv_ = (dX - dXmin) / Vr_;
     }
@@ -64,7 +62,7 @@ bool TrapezoidalTrajectory::planTrapezoidal(float Xf, float Xi, float Vi,
     return true;
 }
 
-// 按经过时间计算轨迹的位置、速度和加速度，t 表示相对轨迹起点的时间
+// 轨迹运动规划值
 TrapezoidalTrajectory::Step_t TrapezoidalTrajectory::eval(float t) {
     Step_t trajStep; // 当前时刻对应的轨迹状态
     if (t < 0.0f) {  // Initial Condition

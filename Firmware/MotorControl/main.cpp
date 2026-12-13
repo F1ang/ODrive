@@ -225,7 +225,7 @@ void ODrive::enter_dfu_mode() {
     }
 }
 
-// 所有错误判断
+// 系统错误汇总
 bool ODrive::any_error() {
     return error_ != ODrive::ERROR_NONE
         || std::any_of(axes.begin(), axes.end(), [](Axis& axis){
@@ -315,7 +315,7 @@ void vApplicationIdleHook(void) {
  * This function is called after every current measurement of every motor.
  * It should finish as quickly as possible.
  */
-void ODrive::do_fast_checks() { // 母线电压等快速安全检查
+void ODrive::do_fast_checks() { // 严重过压/欠压处理
     if (!(vbus_voltage >= config_.dc_bus_undervoltage_trip_level))
         disarm_with_error(ERROR_DC_BUS_UNDER_VOLTAGE);
     if (!(vbus_voltage <= config_.dc_bus_overvoltage_trip_level))

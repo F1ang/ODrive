@@ -95,9 +95,9 @@ void safety_critical_arm_brake_resistor() {
 // all motor PWM outputs.
 // After calling this, the brake resistor can only be armed again
 // by calling safety_critical_arm_brake_resistor().
-// 安全关闭制动电阻输出
+// 关闭制动电阻输出
 void safety_critical_disarm_brake_resistor() {
-    bool brake_resistor_was_armed = brake_resistor_armed; // 制动电阻器was已使能
+    bool brake_resistor_was_armed = brake_resistor_armed; // 制动电阻器已使能
 
     CRITICAL_SECTION() {
         brake_resistor_armed = false;
@@ -109,7 +109,6 @@ void safety_critical_disarm_brake_resistor() {
 
     // Check necessary to prevent infinite recursion
     if (brake_resistor_was_armed) {
-        // 轴
         for (auto& axis: axes) {
             axis.motor_.disarm();
         }

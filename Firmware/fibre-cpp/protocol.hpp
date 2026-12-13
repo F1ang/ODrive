@@ -302,7 +302,7 @@ bool set_from_float(float value, T* property) {
 
 
 template<typename T>
-struct Property {
+struct Property { // 对应yaml属性=>可读写float32
     // 初始化属性实例，读取函数，设置函数，ctx 表示调用方传递的上下文
     Property(void* ctx, T(*getter)(void*), void(*setter)(void*, T))
         : ctx_(ctx), getter_(getter), setter_(setter) {}
@@ -318,7 +318,7 @@ struct Property {
         return (*getter_)(ctx_);
     }
 
-    // 交换，value 表示值
+    // 更新属性
     T exchange(std::optional<T> value) const {
         T old_value = (*getter_)(ctx_); // 原有值
         if (value.has_value()) {
@@ -329,11 +329,11 @@ struct Property {
     
     void* ctx_; // 调用方传递的上下文
     T(*getter_)(void*); // 读取函数
-    void(*setter_)(void*, T); // 设置函数
+    void(*setter_)(void*, T); // 设置函数(可读可写属性)
 };
 
 template<typename T>
-struct Property<const T> {
+struct Property<const T> { // 对应yaml属性=>只读readonly float32
     // 初始化属性实例，读取函数，ctx 表示调用方传递的上下文
     Property(void* ctx, T(*getter)(void*))
         : ctx_(ctx), getter_(getter) {}
@@ -351,6 +351,8 @@ struct Property<const T> {
 
     void* ctx_; // 调用方传递的上下文
     T(*getter_)(void*); // 读取函数
+
+     // TODO：仅支持读取，没有 setter
 };
 
 

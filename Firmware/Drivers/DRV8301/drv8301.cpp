@@ -122,7 +122,7 @@ bool Drv8301::init() {
     return state_ == kStateReady;
 }
 
-// 检查运行条件并记录故障
+// 驱动器故障
 void Drv8301::do_checks() {
     if (state_ != kStateUninitialized && !nfault_gpio_.read()) {
         state_ = kStateUninitialized;

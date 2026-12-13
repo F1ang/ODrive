@@ -31,7 +31,7 @@ void Controller::set_error(Error error) {
 //--------------------------------
 
 
-// 规划到指定位置的运动，goal_point 表示目标点
+// 轨迹规划运动(规划轨迹=>位置、速度、加速度)
 void Controller::move_to_pos(float goal_point) {
     axis_->trap_traj_.planTrapezoidal(goal_point, pos_setpoint_, vel_setpoint_,
                                  axis_->trap_traj_.config_.vel_limit,
@@ -41,7 +41,7 @@ void Controller::move_to_pos(float goal_point) {
     trajectory_done_ = false;
 }
 
-// 根据相对位移更新轨迹目标，displacement 表示位移，from_input_pos 表示从输入位置
+// 更新轨迹位置目标
 void Controller::move_incremental(float displacement, bool from_input_pos = true){
     if(from_input_pos){
         input_pos_ += displacement;
@@ -60,7 +60,7 @@ void Controller::start_anticogging_calibration() {
     }
 }
 
-// 移除齿槽转矩补偿偏置
+// 去除补偿表平均偏置
 float Controller::remove_anticogging_bias()
 {
     auto& cogmap = config_.anticogging.cogging_map; // 齿槽转矩补偿表
@@ -141,7 +141,6 @@ bool Controller::control_mode_updated() {
     }
     return true;
 }
-
 
 // 更新滤波增益
 void Controller::update_filter_gains() {

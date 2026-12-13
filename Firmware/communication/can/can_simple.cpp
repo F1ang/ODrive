@@ -4,7 +4,7 @@
 #include <odrive_main.h>
 #include <functional>
 
-// 初始化CAN简单
+// 协议初始化
 bool CANSimple::init() {
     
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
@@ -16,7 +16,7 @@ bool CANSimple::init() {
     return true;
 }
 
-// 续期订阅，i 表示当前迭代的索引
+// 更新接收订阅(过滤器、回调函数)
 bool CANSimple::renew_subscription(size_t i) {
     Axis& axis = axes[i]; // 轴
 
@@ -39,21 +39,19 @@ bool CANSimple::renew_subscription(size_t i) {
     }
 
     return canbus_->subscribe(
-        // ctx 表示调用方传递的上下文，msg 表示报文
         filter, [](void* ctx, const can_Message_t& msg) {
             ((CANSimple*)ctx)->handle_can_message(msg);
         },
         this, &subscription_handles_[i]);
 }
 
-// 处理CAN消息，msg 表示报文
+// CAN 消息接收处理
 void CANSimple::handle_can_message(const can_Message_t& msg) {
     //     Frame
     // nodeID | CMD
     // 6 bits | 5 bits
-    uint32_t nodeID = get_node_id(msg.id); // 节点标识符
+    uint32_t nodeID = get_node_id(msg.id);
 
-    // 轴
     for (auto& axis : axes) {
         if ((axis.config_.can.node_id == nodeID) && (axis.config_.can.is_extended == msg.isExt)) {
             do_command(axis, msg);
@@ -62,10 +60,11 @@ void CANSimple::handle_can_message(const can_Message_t& msg) {
     }
 }
 
-// 执行命令，axis 表示轴，msg 表示报文
+// 命令解析与分发(均为引用式参数)
 void CANSimple::do_command(Axis& axis, const can_Message_t& msg) {
     const uint32_t cmd = get_cmd_id(msg.id); // 命令
     axis.watchdog_feed();
+
     switch (cmd) {
         case MSG_CO_NMT_CTRL:
             break;
@@ -75,113 +74,113 @@ void CANSimple::do_command(Axis& axis, const can_Message_t& msg) {
             // We don't currently do anything to respond to ODrive heartbeat messages
             break;
         case MSG_ODRIVE_ESTOP:
-            estop_callback(axis, msg);
+            estop_callback(axis, msg); // 急停回调函数
             break;
         case MSG_GET_MOTOR_ERROR:
             if (msg.rtr || msg.len == 0)
-                get_motor_error_callback(axis);
+                get_motor_error_callback(axis); // 获取电机错误码
             break;
         case MSG_GET_ENCODER_ERROR:
             if (msg.rtr || msg.len == 0)
-                get_encoder_error_callback(axis);
+                get_encoder_error_callback(axis); // 获取编码器错误回调
             break;
         case MSG_GET_SENSORLESS_ERROR:
             if (msg.rtr || msg.len == 0)
-                get_sensorless_error_callback(axis);
+                get_sensorless_error_callback(axis); // 获取无传感器错误回调
             break;
         case MSG_SET_AXIS_NODE_ID:
-            set_axis_nodeid_callback(axis, msg);
+            set_axis_nodeid_callback(axis, msg); // 设置 CAN 节点 ID
             break;
         case MSG_SET_AXIS_REQUESTED_STATE:
-            set_axis_requested_state_callback(axis, msg);
+            set_axis_requested_state_callback(axis, msg); // 请求轴状态切换
             break;
         case MSG_SET_AXIS_STARTUP_CONFIG:
-            set_axis_startup_config_callback(axis, msg);
+            set_axis_startup_config_callback(axis, msg); // 设置上电启动配置
             break;
         case MSG_GET_ENCODER_ESTIMATES:
             if (msg.rtr || msg.len == 0)
-                get_encoder_estimates_callback(axis);
+                get_encoder_estimates_callback(axis); // 获取位置、速度估计值
             break;
         case MSG_GET_ENCODER_COUNT:
             if (msg.rtr || msg.len == 0)
-                get_encoder_count_callback(axis);
+                get_encoder_count_callback(axis); // 获取编码器计数
             break;
         case MSG_SET_INPUT_POS:
-            set_input_pos_callback(axis, msg);
+            set_input_pos_callback(axis, msg); // 设置目标位置
             break;
         case MSG_SET_INPUT_VEL:
-            set_input_vel_callback(axis, msg);
+            set_input_vel_callback(axis, msg); // 设置目标速度
             break;
         case MSG_SET_INPUT_TORQUE:
-            set_input_torque_callback(axis, msg);
+            set_input_torque_callback(axis, msg); // 设置目标转矩
             break;
         case MSG_SET_CONTROLLER_MODES:
-            set_controller_modes_callback(axis, msg);
+            set_controller_modes_callback(axis, msg); // 设置控制模式、输入模式
             break;
         case MSG_SET_LIMITS:
-            set_limits_callback(axis, msg);
+            set_limits_callback(axis, msg); // 设置速度、电流限制
             break;
         case MSG_START_ANTICOGGING:
-            start_anticogging_callback(axis, msg);
+            start_anticogging_callback(axis, msg); // 启动齿槽转矩标定
             break;
         case MSG_SET_TRAJ_INERTIA:
-            set_traj_inertia_callback(axis, msg);
+            set_traj_inertia_callback(axis, msg); // 设置惯量前馈系数
             break;
         case MSG_SET_TRAJ_ACCEL_LIMITS:
-            set_traj_accel_limits_callback(axis, msg);
+            set_traj_accel_limits_callback(axis, msg); // 设置加减速度限制
             break;
         case MSG_SET_TRAJ_VEL_LIMIT:
-            set_traj_vel_limit_callback(axis, msg);
+            set_traj_vel_limit_callback(axis, msg); // 设置轨迹速度限制
             break;
         case MSG_GET_IQ:
             if (msg.rtr || msg.len == 0)
-                get_iq_callback(axis);
+                get_iq_callback(axis); // 获取目标及实际 Iq
             break;
         case MSG_GET_SENSORLESS_ESTIMATES:
             if (msg.rtr || msg.len == 0)
-                get_sensorless_estimates_callback(axis);
+                get_sensorless_estimates_callback(axis); // 获取无感估算数据
             break;
         case MSG_RESET_ODRIVE:
             NVIC_SystemReset();
             break;
         case MSG_GET_BUS_VOLTAGE_CURRENT:
             if (msg.rtr || msg.len == 0)
-                get_bus_voltage_current_callback(axis);
+                get_bus_voltage_current_callback(axis); // 获取母线电压、电流
             break;
         case MSG_CLEAR_ERRORS:
             clear_errors_callback(axis, msg);
             break;
         case MSG_SET_LINEAR_COUNT:
-            set_linear_count_callback(axis, msg);
+            set_linear_count_callback(axis, msg); // 设置多圈位置计数
             break;
         case MSG_SET_POS_GAIN:
-            set_pos_gain_callback(axis, msg);
+            set_pos_gain_callback(axis, msg); // 设置位置环 P 增益
             break;
         case MSG_SET_VEL_GAINS:
-            set_vel_gains_callback(axis, msg);
+            set_vel_gains_callback(axis, msg); // 设置速度环 PI 增益
             break;
         case MSG_GET_ADC_VOLTAGE:
-            get_adc_voltage_callback(axis, msg);
+            get_adc_voltage_callback(axis, msg); // 获取 ADC 电压
             break;
         case MSG_GET_CONTROLLER_ERROR:
-            get_controller_error_callback(axis);
+            get_controller_error_callback(axis); // 获取控制器故障
             break;
         default:
             break;
     }
 }
 
-// nmt回调函数，axis 表示轴，msg 表示报文
+// nmt回调函数
 void CANSimple::nmt_callback(const Axis& axis, const can_Message_t& msg) {
     // Not implemented
 }
 
-// 急停回调函数，axis 表示轴，msg 表示报文
+// 急停回调函数
 void CANSimple::estop_callback(Axis& axis, const can_Message_t& msg) {
     axis.error_ |= Axis::ERROR_ESTOP_REQUESTED;
 }
 
-// 获取电机错误回调，axis 表示轴
+// 获取电机错误回调
 bool CANSimple::get_motor_error_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -194,7 +193,7 @@ bool CANSimple::get_motor_error_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取编码器错误回调，axis 表示轴
+// 获取编码器错误回调
 bool CANSimple::get_encoder_error_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -207,7 +206,7 @@ bool CANSimple::get_encoder_error_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取无传感器错误回调，axis 表示轴
+// 获取无传感器错误回调
 bool CANSimple::get_sensorless_error_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -220,7 +219,7 @@ bool CANSimple::get_sensorless_error_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取控制器错误回调，axis 表示轴
+// 获取控制器错误回调
 bool CANSimple::get_controller_error_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -233,22 +232,22 @@ bool CANSimple::get_controller_error_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 设置轴节点编号回调，axis 表示轴，msg 表示报文
+// 	设置 CAN 节点 ID
 void CANSimple::set_axis_nodeid_callback(Axis& axis, const can_Message_t& msg) {
     axis.config_.can.node_id = can_getSignal<uint32_t>(msg, 0, 32, true);
 }
 
-// 设置轴请求的状态回调，axis 表示轴，msg 表示报文
+// 请求轴状态切换
 void CANSimple::set_axis_requested_state_callback(Axis& axis, const can_Message_t& msg) {
     axis.requested_state_ = static_cast<Axis::AxisState>(can_getSignal<int32_t>(msg, 0, 32, true));
 }
 
-// 设置轴启动配置回调，axis 表示轴，msg 表示报文
+// 设置上电启动配置
 void CANSimple::set_axis_startup_config_callback(Axis& axis, const can_Message_t& msg) {
     // Not Implemented
 }
 
-// 获取编码器估计值回调，axis 表示轴
+// 获取位置、速度估计值
 bool CANSimple::get_encoder_estimates_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -262,7 +261,7 @@ bool CANSimple::get_encoder_estimates_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取无传感器估计值回调，axis 表示轴
+// 获取无感估算数据
 bool CANSimple::get_sensorless_estimates_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -278,7 +277,7 @@ bool CANSimple::get_sensorless_estimates_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取编码器计数回调，axis 表示轴
+// 获取编码器计数
 bool CANSimple::get_encoder_count_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -291,7 +290,7 @@ bool CANSimple::get_encoder_count_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 设置输入位置回调，axis 表示轴，msg 表示报文
+// 设置目标位置
 void CANSimple::set_input_pos_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.set_input_pos_and_steps(can_getSignal<float>(msg, 0, 32, true));
     axis.controller_.input_vel_ = can_getSignal<int16_t>(msg, 32, 16, true, 0.001f, 0);
@@ -299,18 +298,18 @@ void CANSimple::set_input_pos_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.input_pos_updated();
 }
 
-// 设置输入速度回调，axis 表示轴，msg 表示报文
+// 设置目标速度
 void CANSimple::set_input_vel_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.input_vel_ = can_getSignal<float>(msg, 0, 32, true);
     axis.controller_.input_torque_ = can_getSignal<float>(msg, 32, 32, true);
 }
 
-// 设置输入转矩回调，axis 表示轴，msg 表示报文
+// 设置目标转矩
 void CANSimple::set_input_torque_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.input_torque_ = can_getSignal<float>(msg, 0, 32, true);
 }
 
-// 设置控制器模式回调，axis 表示轴，msg 表示报文
+// 设置控制模式、输入模式
 void CANSimple::set_controller_modes_callback(Axis& axis, const can_Message_t& msg) {
     Controller::ControlMode const mode = static_cast<Controller::ControlMode>(can_getSignal<int32_t>(msg, 0, 32, true)); // 模式
     axis.controller_.config_.control_mode = static_cast<Controller::ControlMode>(mode);
@@ -318,50 +317,50 @@ void CANSimple::set_controller_modes_callback(Axis& axis, const can_Message_t& m
     axis.controller_.control_mode_updated();
 }
 
-// 设置限值回调，axis 表示轴，msg 表示报文
+// 设置速度、电流限制
 void CANSimple::set_limits_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.config_.vel_limit = can_getSignal<float>(msg, 0, 32, true);
     axis.motor_.config_.current_lim = can_getSignal<float>(msg, 32, 32, true);
 }
 
-// 启动齿槽转矩补偿回调函数，axis 表示轴，msg 表示报文
+// 启动齿槽转矩标定
 void CANSimple::start_anticogging_callback(const Axis& axis, const can_Message_t& msg) {
     axis.controller_.start_anticogging_calibration();
 }
 
-// 设置轨迹速度限值回调，axis 表示轴，msg 表示报文
+// 设置轨迹速度限制
 void CANSimple::set_traj_vel_limit_callback(Axis& axis, const can_Message_t& msg) {
     axis.trap_traj_.config_.vel_limit = can_getSignal<float>(msg, 0, 32, true);
 }
 
-// 设置轨迹加速度限值回调，axis 表示轴，msg 表示报文
+// 设置加减速度限制
 void CANSimple::set_traj_accel_limits_callback(Axis& axis, const can_Message_t& msg) {
     axis.trap_traj_.config_.accel_limit = can_getSignal<float>(msg, 0, 32, true);
     axis.trap_traj_.config_.decel_limit = can_getSignal<float>(msg, 32, 32, true);
 }
 
-// 设置轨迹转动惯量回调，axis 表示轴，msg 表示报文
+// 设置惯量前馈系数
 void CANSimple::set_traj_inertia_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.config_.inertia = can_getSignal<float>(msg, 0, 32, true);
 }
 
-// 设置线性计数回调，axis 表示轴，msg 表示报文
+// 设置多圈位置计数
 void CANSimple::set_linear_count_callback(Axis& axis, const can_Message_t& msg) {
     axis.encoder_.set_linear_count(can_getSignal<int32_t>(msg, 0, 32, true));
 }
 
-// 设置位置增益回调，axis 表示轴，msg 表示报文
+// 设置位置环 P 增益
 void CANSimple::set_pos_gain_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.config_.pos_gain = can_getSignal<float>(msg, 0, 32, true);
 }
 
-// 设置速度增益回调，axis 表示轴，msg 表示报文
+// 设置速度环 PI 增益
 void CANSimple::set_vel_gains_callback(Axis& axis, const can_Message_t& msg) {
     axis.controller_.config_.vel_gain = can_getSignal<float>(msg, 0, 32, true);
     axis.controller_.config_.vel_integrator_gain = can_getSignal<float>(msg, 32, 32, true);
 }
 
-// 获取q轴电流回调，axis 表示轴
+// 获取目标及实际 Iq
 bool CANSimple::get_iq_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;
@@ -382,7 +381,7 @@ bool CANSimple::get_iq_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取总线电压电流回调，axis 表示轴
+// 获取母线电压、电流
 bool CANSimple::get_bus_voltage_current_callback(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
 
@@ -399,7 +398,7 @@ bool CANSimple::get_bus_voltage_current_callback(const Axis& axis) {
     return canbus_->send_message(txmsg);
 }
 
-// 获取ADC电压回调，axis 表示轴，msg 表示报文
+// 获取 ADC 电压
 bool CANSimple::get_adc_voltage_callback(const Axis& axis, const can_Message_t& msg) {
     can_Message_t txmsg; // 待发送报文
 
@@ -418,12 +417,12 @@ bool CANSimple::get_adc_voltage_callback(const Axis& axis, const can_Message_t& 
     }
 }
 
-// 清除错误回调，axis 表示轴，msg 表示报文
+// 清除错误回调
 void CANSimple::clear_errors_callback(Axis& axis, const can_Message_t& msg) {
     odrv.clear_errors();  // TODO: might want to clear axis errors only
 }
 
-// 服务栈
+// 协议任务及周期消息
 uint32_t CANSimple::service_stack() {
     uint32_t nextServiceTime = UINT32_MAX; // 下一项服务时间
     uint32_t now = HAL_GetTick(); // 当前时刻
@@ -440,7 +439,7 @@ uint32_t CANSimple::service_stack() {
     struct periodic {
         const uint32_t& rate; // 速率
         uint32_t& last_time; // 上次时间
-        bool (CANSimple::* callback)(const Axis& axis); // 回调函数，axis 表示轴
+        bool (CANSimple::* callback)(const Axis& axis); // 回调函数
     };
 
     // 轴
@@ -479,7 +478,7 @@ uint32_t CANSimple::service_stack() {
     return nextServiceTime;
 }
 
-// 发送心跳，axis 表示轴
+// 发送心跳
 bool CANSimple::send_heartbeat(const Axis& axis) {
     can_Message_t txmsg; // 待发送报文
     txmsg.id = axis.config_.can.node_id << NUM_CMD_ID_BITS;

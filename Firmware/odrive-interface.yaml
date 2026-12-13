@@ -18,7 +18,7 @@ interfaces:
     doc: |
       The odrv0, odrv1, ... objects that appear in odrivetool implement this
       toplevel interface.
-    attributes:
+    attributes: # 对外开放的属性
       # 错误
       error:
         nullflag: NONE
@@ -92,7 +92,7 @@ interfaces:
         
       # 直流母线电压
       vbus_voltage:
-        type: readonly float32
+        type: readonly float32 # readonly float32 只读 、float32 可读可写=>protocol.hpp
         unit: V
         brief: Voltage on the DC bus as measured by the ODrive.
       # 母线电流
@@ -109,7 +109,7 @@ interfaces:
           `config.brake_resistance`.
       # 母线电流报告滤波k
       ibus_report_filter_k:
-          type: float32
+          type: float32 # 单精度浮点类型
           doc: |
             Filter gain for the reported `ibus`. Set to a value below 1.0 to get a smoother
             line when plotting `ibus`. Set to 1.0 to disable. This filter is only applied to
@@ -263,7 +263,7 @@ interfaces:
       # 一次性可编程存储有效
       otp_valid: readonly bool
         
-    functions:
+    functions: # 对外开放的函数
       # test_function 为测试函数，delta 为增量，cnt 为计数
       test_function: {in: {delta: int32},out: {cnt: int32}}
       # 将ADC采样值换算为引脚电压
@@ -536,7 +536,7 @@ interfaces:
         c_is_class: False
         attributes:
           # 总线波特率
-          baud_rate: {type: uint32, c_setter: 'set_baud_rate'}
+          baud_rate: {type: uint32, c_setter: 'set_baud_rate'} # 写入属性时调用的设置函数
           # 协议
           protocol:
             type: Protocol

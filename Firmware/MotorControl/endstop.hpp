@@ -28,17 +28,18 @@ class Endstop {
     bool apply_config(); // 应用当前模块的配置
 
     void update(); // 采样并消抖限位输入，更新触发状态
+
     // 获取状态
     constexpr bool get_state(){
         return endstop_state_;
     }
 
-    // 是否刚检测到触发边沿
+    // 限位上升沿
     constexpr bool rose(){
         return (endstop_state_ != last_state_) && endstop_state_;
     }
 
-    // 是否刚检测到释放边沿
+    // 限位下降沿
     constexpr bool fell(){
         return (endstop_state_ != last_state_) && !endstop_state_;
     }

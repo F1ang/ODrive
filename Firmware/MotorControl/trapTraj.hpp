@@ -28,9 +28,9 @@ public:
     float Xf_; // 目标位置
     float Vi_; // 初速度
 
-    float Ar_; // 加速段采用的有符号加速度
-    float Vr_; // 匀速段的有符号速度
-    float Dr_; // 减速段采用的有符号加速度
+    float Ar_; // 第一阶段加速度（带方向）
+    float Vr_; // 实际规划巡航速度
+    float Dr_; // 最终减速阶段加速度（带方向）
 
     float Ta_; // 加速段持续时间
     float Tv_; // 匀速段持续时间

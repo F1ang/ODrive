@@ -41,7 +41,7 @@ static Introspectable root_obj = ODrive4TypeInfo<ODrive>::make_introspectable(od
 
 // @brief Sends a line on the specified output.
 template<typename ... TArgs>
-// 应答，include_checksum 表示包含校验和，fmt 表示格式
+// 应答
 void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ... args) {
     char tx_buf[64]; // 待发送数据缓冲区
 
@@ -67,17 +67,16 @@ void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ...
     sink_.maybe_start_async_write();
 }
 
-
 // @brief Executes an ASCII protocol command
 // @param buffer buffer of ASCII encoded characters
 // @param len size of the buffer
-// 处理行，buffer 表示缓冲区
+// 命令解析与校验
 void AsciiProtocol::process_line(cbufptr_t buffer) {
     static_assert(sizeof(char) == sizeof(uint8_t));
     
     // scan line to find beginning of checksum and prune comment
     uint8_t checksum = 0; // 校验和
-    size_t checksum_start = SIZE_MAX; // 校验和启动
+    size_t checksum_start = SIZE_MAX;
     
     for (size_t i = 0; i < buffer.size(); ++i) {
         if (buffer.begin()[i] == ';') { // ';' is the comment start char
@@ -110,7 +109,6 @@ void AsciiProtocol::process_line(cbufptr_t buffer) {
         cmd[len] = 0; // null-terminate
     }
 
-
     // check incoming packet type
     switch(cmd[0]) {
         case 'p': cmd_set_position(cmd, use_checksum);                break;  // position control
@@ -134,11 +132,10 @@ void AsciiProtocol::process_line(cbufptr_t buffer) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令设置位置，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 位置控制＋速度、转矩前馈
 void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
-    // pos_setpoint 表示位置设定值，vel_feed_forward 表示速度供给正向
-    // torque_feed_forward 表示转矩供给正向
+    unsigned motor_number;
+    // pos_setpoint 目标位置， vel_feed_forward 速度前馈， torque_feed_forward 转矩前馈
     float pos_setpoint, vel_feed_forward, torque_feed_forward;
 
     int numscan = sscanf(pStr, "p %u %f %f %f", &motor_number, &pos_setpoint, &vel_feed_forward, &torque_feed_forward); // 成功解析的命令字段数
@@ -147,7 +144,7 @@ void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; // 轴
+        Axis& axis = axes[motor_number]; 
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
         axis.controller_.input_pos_ = pos_setpoint;
         if (numscan >= 3)
@@ -163,9 +160,9 @@ void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令设置位置wl，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 位置控制＋速度、转矩限制
 void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
+    unsigned motor_number; 
     float pos_setpoint, vel_limit, torque_lim; // pos_setpoint 表示位置设定值，vel_limit 表示速度上限，torque_lim 表示转矩限值
 
     int numscan = sscanf(pStr, "q %u %f %f %f", &motor_number, &pos_setpoint, &vel_limit, &torque_lim); // 成功解析的命令字段数
@@ -174,7 +171,7 @@ void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; // 轴
+        Axis& axis = axes[motor_number]; 
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
         axis.controller_.input_pos_ = pos_setpoint;
         if (numscan >= 3)
@@ -190,9 +187,9 @@ void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令设置速度，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 速度控制＋转矩前馈
 void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
+    unsigned motor_number; 
     float vel_setpoint, torque_feed_forward; // vel_setpoint 表示速度设定值，torque_feed_forward 表示转矩供给正向
     int numscan = sscanf(pStr, "v %u %f %f", &motor_number, &vel_setpoint, &torque_feed_forward); // 成功解析的命令字段数
     if (numscan < 2) {
@@ -200,7 +197,7 @@ void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; // 轴
+        Axis& axis = axes[motor_number]; 
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_VELOCITY_CONTROL;
         axis.controller_.input_vel_ = vel_setpoint;
         if (numscan >= 3)
@@ -213,9 +210,9 @@ void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令设置转矩，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 转矩控制
 void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
+    unsigned motor_number; 
     float torque_setpoint; // 转矩设定值
 
     if (sscanf(pStr, "c %u %f", &motor_number, &torque_setpoint) < 2) {
@@ -223,7 +220,7 @@ void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; // 轴
+        Axis& axis = axes[motor_number]; 
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_TORQUE_CONTROL;
         axis.controller_.input_torque_ = torque_setpoint;
         axis.watchdog_feed();
@@ -234,20 +231,20 @@ void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令编码器，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 设置编码器多圈计数
 void AsciiProtocol::cmd_encoder(char * pStr, bool use_checksum) {
     if (pStr[1] == 's') {
         pStr += 2; // Substring two characters to the right (ok because we have guaranteed null termination after all chars)
 
-        unsigned motor_number; // 接收指令的轴编号
-        int encoder_count; // 编码器计数
+        unsigned motor_number; 
+        int encoder_count;
 
         if (sscanf(pStr, "l %u %i", &motor_number, &encoder_count) < 2) {
             respond(use_checksum, "invalid command format");
         } else if (motor_number >= AXIS_COUNT) {
             respond(use_checksum, "invalid motor %u", motor_number);
         } else {
-            Axis& axis = axes[motor_number]; // 轴
+            Axis& axis = axes[motor_number]; 
             axis.encoder_.set_linear_count(encoder_count);
             axis.watchdog_feed();
             respond(use_checksum, "encoder set to %u", encoder_count);
@@ -261,9 +258,9 @@ void AsciiProtocol::cmd_encoder(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令设置梯形轨迹轨迹，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 梯形轨迹位置控制
 void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
+    unsigned motor_number; 
     float goal_point; // 目标点
 
     if (sscanf(pStr, "t %u %f", &motor_number, &goal_point) < 2) {
@@ -271,7 +268,7 @@ void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) 
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; // 轴
+        Axis& axis = axes[motor_number]; 
         axis.controller_.config_.input_mode = Controller::INPUT_MODE_TRAP_TRAJ;
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
         axis.controller_.input_pos_ = goal_point;
@@ -284,16 +281,16 @@ void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) 
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令获取反馈，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 获取位置、速度
 void AsciiProtocol::cmd_get_feedback(char * pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
+    unsigned motor_number; 
 
     if (sscanf(pStr, "f %u", &motor_number) < 1) {
         respond(use_checksum, "invalid command format");
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; // 轴
+        Axis& axis = axes[motor_number]; 
         respond(use_checksum, "%f %f",
                 (double)axis.encoder_.pos_estimate_.any().value_or(0.0f),
                 (double)axis.encoder_.vel_estimate_.any().value_or(0.0f));
@@ -304,7 +301,7 @@ void AsciiProtocol::cmd_get_feedback(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令帮助，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 帮助
 void AsciiProtocol::cmd_help(char * pStr, bool use_checksum) {
     (void)pStr;
     respond(use_checksum, "Please see documentation for more details");
@@ -328,7 +325,7 @@ void AsciiProtocol::cmd_help(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令信息导出，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 获取软硬件版本、序列号
 void AsciiProtocol::cmd_info_dump(char * pStr, bool use_checksum) {
     // respond(use_checksum, "Signature: %#x", STM_ID_GetSignature());
     // respond(use_checksum, "Revision: %#x", STM_ID_GetRevision());
@@ -342,7 +339,7 @@ void AsciiProtocol::cmd_info_dump(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令系统控制，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 系统控制
 void AsciiProtocol::cmd_system_ctrl(char * pStr, bool use_checksum) {
     switch (pStr[1])
     {
@@ -358,7 +355,7 @@ void AsciiProtocol::cmd_system_ctrl(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令读取属性，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 读取属性
 void AsciiProtocol::cmd_read_property(char * pStr, bool use_checksum) {
     char name[MAX_LINE_LENGTH]; // 名称
 
@@ -370,8 +367,8 @@ void AsciiProtocol::cmd_read_property(char * pStr, bool use_checksum) {
         if (!type_info) {
             respond(use_checksum, "invalid property");
         } else {
-            char response[10]; // 响应
-            bool success = type_info->get_string(property, response, sizeof(response)); // 操作是否成功
+            char response[10];
+            bool success = type_info->get_string(property, response, sizeof(response));
             respond(use_checksum, success ? response : "not implemented");
         }
     }
@@ -381,7 +378,7 @@ void AsciiProtocol::cmd_read_property(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令写入属性，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 写入属性
 void AsciiProtocol::cmd_write_property(char * pStr, bool use_checksum) {
     char name[MAX_LINE_LENGTH]; // 名称
     char value[MAX_LINE_LENGTH]; // 值
@@ -390,11 +387,13 @@ void AsciiProtocol::cmd_write_property(char * pStr, bool use_checksum) {
         respond(use_checksum, "invalid command format");
     } else {
         Introspectable property = root_obj.get_child(name, sizeof(name)); // 属性
-        const StringConvertibleTypeInfo* type_info = dynamic_cast<const StringConvertibleTypeInfo*>(property.get_type_info()); // 类型信息
+
+        // 查找属性对象(实际指向的对象类型)=>对象type_info=> Property<float>或者Property<const float> => set_string()
+        const StringConvertibleTypeInfo* type_info = dynamic_cast<const StringConvertibleTypeInfo*>(property.get_type_info()); 
         if (!type_info) {
             respond(use_checksum, "invalid property");
         } else {
-            bool success = type_info->set_string(property, value, sizeof(value)); // 操作是否成功
+            bool success = type_info->set_string(property, value, sizeof(value)); // 基类实现(false),派生类(true)
             if (!success) {
                 respond(use_checksum, "not implemented");
             }
@@ -406,9 +405,9 @@ void AsciiProtocol::cmd_write_property(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令更新轴看门狗，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 命令更新轴看门狗
 void AsciiProtocol::cmd_update_axis_wdg(char * pStr, bool use_checksum) {
-    unsigned motor_number; // 接收指令的轴编号
+    unsigned motor_number; 
 
     if (sscanf(pStr, "u %u", &motor_number) < 1) {
         respond(use_checksum, "invalid command format");
@@ -423,7 +422,7 @@ void AsciiProtocol::cmd_update_axis_wdg(char * pStr, bool use_checksum) {
 // @param pStr buffer of ASCII encoded values
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
-// 命令未知，pStr 表示待处理的字符串，use_checksum 表示是否启用校验和
+// 命令未知
 void AsciiProtocol::cmd_unknown(char * pStr, bool use_checksum) {
     (void)pStr;
     respond(use_checksum, "unknown command");
@@ -436,7 +435,7 @@ void AsciiProtocol::on_read_finished(ReadResult result) {
     }
 
     for (;;) {
-        // end_of_line 表示结束的行，c 表示待判断是否为行结束符的字符
+        // 结束符
         uint8_t* end_of_line = std::find_if(rx_buf_, result.end, [](uint8_t c) {
             return c == '\r' || c == '\n' || c == '!';
         });
@@ -446,7 +445,7 @@ void AsciiProtocol::on_read_finished(ReadResult result) {
         }
 
         if (read_active_) {
-            process_line({rx_buf_, end_of_line});
+            process_line({rx_buf_, end_of_line}); // 命令解析与校验
         } else {
             // Ignoring this line cause it didn't start at a new-line character
             read_active_ = true;
@@ -470,7 +469,7 @@ void AsciiProtocol::on_read_finished(ReadResult result) {
     rx_channel_->start_read({result.end, rx_buf_ + sizeof(rx_buf_)}, &dummy, MEMBER_CB(this, on_read_finished));
 }
 
-// 启动ASCII协议
+// 启动异步读取->回调
 void AsciiProtocol::start() {
     TransferHandle dummy; // 占位值
     rx_channel_->start_read(rx_buf_, &dummy, MEMBER_CB(this, on_read_finished));

@@ -167,11 +167,11 @@ void Axis::set_step_dir_active(bool active) {
 
 // @brief Do axis level checks and call subcomponent do_checks
 // Returns true if everything is ok.
-// 检查运行条件并记录故障
+// 过温降额、MOS/PCB温度
 bool Axis::do_checks(uint32_t timestamp) {
     // Sub-components should use set_error which will propegate to this error_
-    motor_.effective_current_lim();
-    motor_.do_checks(timestamp);
+    motor_.effective_current_lim(); // 温度降额电流(区分普通PMSM模式、云台电机模式)
+    motor_.do_checks(timestamp); // 检查栅极驱动、MOS/PCB温度
 
     // Check for endstop presses
     if (min_endstop_.config_.enabled && min_endstop_.rose() && !(current_state_ == AXIS_STATE_HOMING)) {
@@ -189,7 +189,7 @@ void Axis::watchdog_feed() { // 计算喂狗时需要重装的计数
 }
 
 // @brief Check the watchdog timer for expiration. Also sets the watchdog error bit if expired.
-// 检查看门狗是否超时
+// 检查看门狗是否超时(超时后不会直接复位 MCU)
 bool Axis::watchdog_check() {
     if (!config_.enable_watchdog) return true;
 

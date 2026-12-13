@@ -1,7 +1,7 @@
 #include <odrive_main.h>
 
 
-// 采样并消抖限位输入，更新触发状态
+// 更新限位状态及消抖
 void Endstop::update() {
     debounceTimer_.update();
     last_state_ = endstop_state_;
@@ -21,7 +21,7 @@ void Endstop::update() {
     }
 }
 
-// 应用当前模块的配置
+// 应用限位配置
 bool Endstop::apply_config() {
     debounceTimer_.reset();
     if (config_.enabled) {

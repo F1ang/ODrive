@@ -2,17 +2,12 @@
 
 #include "low_level.h"
 
-// 热敏电阻电流限制器，adc_channel 为ADC通道
+// 热敏电阻电流限制器
 ThermistorCurrentLimiter::ThermistorCurrentLimiter(uint16_t adc_channel,
-                                                   // 系数
                                                    const float* const coefficients,
-                                                   // 编号系数
                                                    size_t num_coeffs,
-                                                   // 温度限值下限
                                                    const float& temp_limit_lower,
-                                                   // 温度限值上限
                                                    const float& temp_limit_upper,
-                                                   // 已启用
                                                    const bool& enabled) :
     adc_channel_(adc_channel),
     coefficients_(coefficients),
@@ -53,7 +48,7 @@ bool ThermistorCurrentLimiter::do_checks() {
     return true;
 }
 
-// 返回当前允许的电流上限，base_current_lim 表示基准电流限值
+// 温度降额电流(比例降额)
 float ThermistorCurrentLimiter::get_current_limit(float base_current_lim) const {
     if (!enabled_) {
         return base_current_lim;
@@ -69,7 +64,7 @@ float ThermistorCurrentLimiter::get_current_limit(float base_current_lim) const 
     return std::min(thermal_current_lim, base_current_lim);
 }
 
-// 板载热敏电阻电流限制器，adc_channel 为ADC通道，coefficients 表示系数，num_coeffs 表示编号系数
+// MOS温度传感器初始化
 OnboardThermistorCurrentLimiter::OnboardThermistorCurrentLimiter(uint16_t adc_channel, const float* const coefficients, size_t num_coeffs) :
     ThermistorCurrentLimiter(adc_channel,
                              coefficients,
@@ -80,7 +75,7 @@ OnboardThermistorCurrentLimiter::OnboardThermistorCurrentLimiter(uint16_t adc_ch
 {
 }
 
-// 板外热敏电阻电流限制器
+// PCB温度传感器初始化
 OffboardThermistorCurrentLimiter::OffboardThermistorCurrentLimiter() :
     ThermistorCurrentLimiter(UINT16_MAX,
                              &config_.thermistor_poly_coeffs[0],

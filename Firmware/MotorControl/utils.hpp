@@ -124,7 +124,7 @@ inline int round_int(float x) {
 // Wrap value to range.
 // With default rounding mode (round to nearest),
 // the result will be in range -y/2 to y/2
-// 折返模数范围，x 表示参与运算的输入值，y 表示模运算的周期
+// 对称区间环绕
 inline float wrap_pm(float x, float y) {
 #ifdef FPU_FPV4
     float intval = (float)round_int(x / y); // 整数值
@@ -135,14 +135,14 @@ inline float wrap_pm(float x, float y) {
 }
 
 // Same as fmodf but result is positive and y must be positive
-// fmodf位置，x 表示参与运算的输入值，y 表示模运算的周期
+// 正数取模
 inline float fmodf_pos(float x, float y) {
     float res = wrap_pm(x, y); // 结果
     if (res < 0) res += y;
     return res;
 }
 
-// 折返模数范围PI，x 表示参与运算的输入值
+// 电角度环绕
 inline float wrap_pm_pi(float x) {
     return wrap_pm(x, 2 * M_PI);
 }

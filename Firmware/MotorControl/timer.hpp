@@ -9,7 +9,7 @@ class Timer {
         timeout_ = timeout;
     }
 
-    // 设置递增，increment 表示递增
+    // 递增值
     void setIncrement(const T increment) {
         increment_ = increment;
     }

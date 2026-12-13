@@ -12,6 +12,7 @@ class TypeInfo;
 class Introspectable;
 using introspectable_storage_t = std::aligned_storage<4 * sizeof(uintptr_t), sizeof(uintptr_t)>::type;
 
+// yaml->属性表
 struct PropertyInfo {
     const char * name; // 名称
     const TypeInfo* type_info; // 类型信息
@@ -26,21 +27,20 @@ struct PropertyInfo {
  * Typically, for each combination of C++ type and Fibre interface implemented
  * by this type, one (static constant) TypeInfo object will exist.
  */
-class TypeInfo {
+class TypeInfo { // yaml->属性表
     friend class Introspectable;
 public:
-    // 初始化类型信息实例，property_table 表示属性表，property_table_length 表示属性表长度
     TypeInfo(const PropertyInfo* property_table, size_t property_table_length)
         : property_table_(property_table), property_table_length_(property_table_length) {}
 
-    virtual introspectable_storage_t get_child(introspectable_storage_t obj, size_t idx) const = 0; // 按名称查找子项，obj 表示对象，idx 表示索引
-    Introspectable get_child(const Introspectable& obj, const char * name, size_t length) const; // 按名称查找子项，obj 表示对象，name 表示名称，length 表示长度
+    virtual introspectable_storage_t get_child(introspectable_storage_t obj, size_t idx) const = 0; // 按名称查找子项
+    Introspectable get_child(const Introspectable& obj, const char * name, size_t length) const; // 按名称查找子项
 
 protected:
 
-    template<typename T> static T& as(Introspectable& obj); // 执行as，obj 表示对象
-    template<typename T> static const T& as(const Introspectable& obj); // 执行as，obj 表示对象
-    template<typename T> static Introspectable make_introspectable(T obj, const TypeInfo* type_info); // 创建支持自省，obj 表示对象，type_info 表示类型信息
+    template<typename T> static T& as(Introspectable& obj); // 执行as
+    template<typename T> static const T& as(const Introspectable& obj); // 执行as
+    template<typename T> static Introspectable make_introspectable(T obj, const TypeInfo* type_info); // 创建支持自省，type_info 表示类型信息
 
 private:
     const PropertyInfo* property_table_; // 属性表
@@ -99,9 +99,8 @@ public:
     }
 
 private:
-    // 获取直接子项，name 表示名称，length 表示长度
+    // 查找属性
     Introspectable get_direct_child(const char * name, size_t length) const {
-        
         for (size_t i = 0; i < type_info_->property_table_length_; ++i) {
             if (!strncmp(name, type_info_->property_table_[i].name, length) && (length == strlen(type_info_->property_table_[i].name))) {
                 Introspectable result; // 操作结果
@@ -122,17 +121,17 @@ public: // these should technically be protected but are public for optimization
     const TypeInfo* type_info_ = nullptr; // 类型信息
 };
 
-// 执行as，obj 表示对象
+// 执行as
 template<typename T> T& TypeInfo::as(Introspectable& obj) {
     static_assert(sizeof(T) <= sizeof(obj.storage_), "invalid size");
     return *(T*)&obj.storage_;
 }
-// 执行as，obj 表示对象
+// 执行as
 template<typename T> const T& TypeInfo::as(const Introspectable& obj) {
     static_assert(sizeof(T) <= sizeof(obj.storage_), "invalid size");
     return *(const T*)&obj.storage_;
 }
-// 创建支持自省，obj 表示对象，type_info 表示类型信息
+// 创建支持自省，type_info 表示类型信息
 template<typename T> Introspectable TypeInfo::make_introspectable(T obj, const TypeInfo* type_info) {
     Introspectable introspectable; // 支持自省
     as<T>(introspectable) = obj;
@@ -146,17 +145,18 @@ template<typename T> struct maybe_underlying_type<T, true> { typedef std::underl
 template<typename T> struct maybe_underlying_type<T, false> { typedef T type; };
 template<typename T> using maybe_underlying_type_t = typename maybe_underlying_type<T>::type;
 
-
+// 只读属性->虚函数可重构，基类的默认实现返回false
 struct StringConvertibleTypeInfo {
-    // 获取字符串，obj 表示对象，buffer 表示缓冲区，length 表示长度
+    // 获取字符串
     virtual bool get_string(const Introspectable& obj, char* buffer, size_t length) const { return false; }
-    // 设置字符串，obj 表示对象，buffer 表示缓冲区，length 表示长度
+
+    // 设置字符串
     virtual bool set_string(const Introspectable& obj, char* buffer, size_t length) const { return false; }
 };
 
 struct FloatSettableTypeInfo {
     //virtual bool get_float(const Introspectable& obj, float* val) const { return false; }
-    // 设置浮点数，obj 表示对象，val 表示数值
+    // 设置浮点数
     virtual bool set_float(const Introspectable& obj, float val) const { return false; }
 };
 
@@ -165,19 +165,20 @@ struct FloatSettableTypeInfo {
 template<typename T>
 struct FibrePropertyTypeInfo;
 
-// readonly property
+// 通过模板特化实现不同权限的属性
+// readonly property  只读属性
 template<typename T>
 struct FibrePropertyTypeInfo<Property<const T>> : StringConvertibleTypeInfo, TypeInfo {
     using TypeInfo::TypeInfo;
-    static const PropertyInfo property_table[]; // 属性表
-    static const FibrePropertyTypeInfo<Property<const T>> singleton; // 单例
+    static const PropertyInfo property_table[];
+    static const FibrePropertyTypeInfo<Property<const T>> singleton; // 只读属性
 
-    // 按名称查找子项，obj 表示对象，idx 表示索引
+    // 按名称查找子项
     introspectable_storage_t get_child(introspectable_storage_t obj, size_t idx) const override {
         return {};
     }
 
-    // 获取字符串，obj 表示对象，buffer 表示缓冲区，length 表示长度
+    // 获取字符串
     bool get_string(const Introspectable& obj, char* buffer, size_t length) const override {
         return to_string(static_cast<maybe_underlying_type_t<T>>(as<const Property<const T>>(obj).read()), buffer, length, 0);
     }
@@ -188,36 +189,36 @@ const PropertyInfo FibrePropertyTypeInfo<Property<const T>>::property_table[] = 
 template<typename T>
 const FibrePropertyTypeInfo<Property<const T>> FibrePropertyTypeInfo<Property<const T>>::singleton{FibrePropertyTypeInfo<Property<const T>>::property_table, sizeof(FibrePropertyTypeInfo<Property<const T>>::property_table) / sizeof(FibrePropertyTypeInfo<Property<const T>>::property_table[0])}; // 单例
 
-// readwrite property
+// readwrite property  可读可写属性
 template<typename T>
 struct FibrePropertyTypeInfo<Property<T>> : FloatSettableTypeInfo, StringConvertibleTypeInfo, TypeInfo {
     using TypeInfo::TypeInfo;
     static const PropertyInfo property_table[]; // 属性表
     static const FibrePropertyTypeInfo<Property<T>> singleton; // 单例
-    // 创建支持自省，obj 表示对象
+    // 创建支持自省
     static const Introspectable make_introspectable(Property<T> obj) { return TypeInfo::make_introspectable(obj, &singleton); }
 
-    // 按名称查找子项，obj 表示对象，idx 表示索引
+    // 按名称查找子项
     introspectable_storage_t get_child(introspectable_storage_t obj, size_t idx) const override {
         return {};
     }
 
-    // 获取字符串，obj 表示对象，buffer 表示缓冲区，length 表示长度
+    // 获取字符串
     bool get_string(const Introspectable& obj, char* buffer, size_t length) const override {
         return to_string(static_cast<maybe_underlying_type_t<T>>(as<const Property<T>>(obj).read()), buffer, length, 0);
     }
 
-    // 设置字符串，obj 表示对象，buffer 表示缓冲区，length 表示长度
+    // 设置字符串
     bool set_string(const Introspectable& obj, char* buffer, size_t length) const override {
         maybe_underlying_type_t<T> value{}; // 值
         if (!from_string(buffer, length, &value, 0)) {
             return false;
         }
-        as<const Property<T>>(obj).exchange(static_cast<T>(value));
+        as<const Property<T>>(obj).exchange(static_cast<T>(value)); // 更新属性
         return true;
     }
 
-    // 设置浮点数，obj 表示对象，val 表示数值
+    // 设置浮点数
     bool set_float(const Introspectable& obj, float val) const override {
         maybe_underlying_type_t<T> value{}; // 值
         if (!conversion::set_from_float(val, &value)) {
