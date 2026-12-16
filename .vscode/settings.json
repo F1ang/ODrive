@@ -1,0 +1,22 @@
+{
+    "C_Cpp.workspaceParsingPriority": "low",
+    "files.watcherExclude": {
+        "**/.git/objects/**": true,
+        "**/.git/subtree-cache/**": true,
+        "**/node_modules/**": true,
+        "**/__pycache__/**": true,
+        "**/.venv/**": true,
+        "**/.tup/**": true,
+        "**/dist_electron/**": true,
+        "**/_build/**": true
+    },
+    "todo-tree.filtering.excludeGlobs": [
+        "**/.git/**",
+        "**/node_modules/**",
+        "**/__pycache__/**",
+        "**/.venv/**",
+        "**/.tup/**",
+        "**/dist_electron/**",
+        "**/_build/**"
+    ]
+}

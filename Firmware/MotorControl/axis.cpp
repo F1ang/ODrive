@@ -16,33 +16,33 @@ Axis::Axis(int axis_num,
            // 线程优先级
            osPriority thread_priority,
            // 编码器
-           Encoder& encoder,
+           Encoder &encoder,
            // 无传感器估算器
-           SensorlessEstimator& sensorless_estimator,
+           SensorlessEstimator &sensorless_estimator,
            // 控制器
-           Controller& controller,
+           Controller &controller,
            // 电机
-           Motor& motor,
+           Motor &motor,
            // 梯形轨迹
-           TrapezoidalTrajectory& trap,
+           TrapezoidalTrajectory &trap,
            // 最小限位开关
-           Endstop& min_endstop,
+           Endstop &min_endstop,
            // 最大限位开关
-           Endstop& max_endstop,
+           Endstop &max_endstop,
            // 机械制动
-           MechanicalBrake& mechanical_brake)
-    : axis_num_(axis_num),
-      default_step_gpio_pin_(default_step_gpio_pin),
-      default_dir_gpio_pin_(default_dir_gpio_pin),
-      thread_priority_(thread_priority),
-      encoder_(encoder),
-      sensorless_estimator_(sensorless_estimator),
-      controller_(controller),
-      motor_(motor),
-      trap_traj_(trap),
-      min_endstop_(min_endstop),
-      max_endstop_(max_endstop),
-      mechanical_brake_(mechanical_brake)
+           MechanicalBrake &mechanical_brake)
+    : axis_num_(axis_num)
+    , default_step_gpio_pin_(default_step_gpio_pin)
+    , default_dir_gpio_pin_(default_dir_gpio_pin)
+    , thread_priority_(thread_priority)
+    , encoder_(encoder)
+    , sensorless_estimator_(sensorless_estimator)
+    , controller_(controller)
+    , motor_(motor)
+    , trap_traj_(trap)
+    , min_endstop_(min_endstop)
+    , max_endstop_(max_endstop)
+    , mechanical_brake_(mechanical_brake)
 {
     encoder_.axis_ = this;
     sensorless_estimator_.axis_ = this;
@@ -55,14 +55,15 @@ Axis::Axis(int axis_num,
 }
 
 // 默认配置
-Axis::LockinConfig_t Axis::default_calibration() {
+Axis::LockinConfig_t Axis::default_calibration()
+{
     Axis::LockinConfig_t config; // 配置
-    config.current = 10.0f;           // [A]
-    config.ramp_time = 0.4f;          // [s]
-    config.ramp_distance = 1 * M_PI;  // [rad]
-    config.accel = 20.0f;     // [rad/s^2]
+    config.current = 10.0f; // [A]
+    config.ramp_time = 0.4f; // [s]
+    config.ramp_distance = 1 * M_PI; // [rad]
+    config.accel = 20.0f; // [rad/s^2]
     config.vel = 40.0f; // [rad/s]
-    config.finish_distance = 100.0f * 2.0f * M_PI;  // [rad]
+    config.finish_distance = 100.0f * 2.0f * M_PI; // [rad]
     config.finish_on_vel = false;
     config.finish_on_distance = true;
     config.finish_on_enc_idx = true;
@@ -70,14 +71,15 @@ Axis::LockinConfig_t Axis::default_calibration() {
 }
 
 // 默认无感参数
-Axis::LockinConfig_t Axis::default_sensorless() {
+Axis::LockinConfig_t Axis::default_sensorless()
+{
     Axis::LockinConfig_t config; // 配置
-    config.current = 10.0f;           // [A]
-    config.ramp_time = 0.4f;          // [s]
-    config.ramp_distance = 1 * M_PI;  // [rad]
-    config.accel = 200.0f;     // [rad/s^2]
+    config.current = 10.0f; // [A]
+    config.ramp_time = 0.4f; // [s]
+    config.ramp_distance = 1 * M_PI; // [rad]
+    config.accel = 200.0f; // [rad/s^2]
     config.vel = 400.0f; // [rad/s]
-    config.finish_distance = 100.0f;  // [rad]
+    config.finish_distance = 100.0f; // [rad]
     config.finish_on_vel = true;
     config.finish_on_distance = false;
     config.finish_on_enc_idx = false;
@@ -85,20 +87,23 @@ Axis::LockinConfig_t Axis::default_sensorless() {
 }
 
 // 步进回调，ctx 表示调用方传递的上下文
-static void step_cb_wrapper(void* ctx) {
-    reinterpret_cast<Axis*>(ctx)->step_cb();
+static void step_cb_wrapper(void *ctx)
+{
+    reinterpret_cast<Axis *>(ctx)->step_cb();
 }
 
 // 应用当前模块的配置
-bool Axis::apply_config() {
+bool Axis::apply_config()
+{
     config_.parent = this;
     decode_step_dir_pins(); // 指定运动方向
-    watchdog_feed();// 喂狗
+    watchdog_feed(); // 喂狗
     return true;
 }
 
 // 清除配置
-void Axis::clear_config() {
+void Axis::clear_config()
+{
     config_ = {};
     config_.step_gpio_pin = default_step_gpio_pin_;
     config_.dir_gpio_pin = default_dir_gpio_pin_;
@@ -106,13 +111,15 @@ void Axis::clear_config() {
 }
 
 // 运行状态状态机循环包装器，ctx 表示调用方传递的上下文
-static void run_state_machine_loop_wrapper(void* ctx) {
-    reinterpret_cast<Axis*>(ctx)->run_state_machine_loop();
-    reinterpret_cast<Axis*>(ctx)->thread_id_valid_ = false;
+static void run_state_machine_loop_wrapper(void *ctx)
+{
+    reinterpret_cast<Axis *>(ctx)->run_state_machine_loop();
+    reinterpret_cast<Axis *>(ctx)->thread_id_valid_ = false;
 }
 
 // @brief Starts run_state_machine_loop in a new thread
-void Axis::start_thread() { // 状态机
+void Axis::start_thread()
+{ // 状态机
     osThreadDef(thread_def, run_state_machine_loop_wrapper, thread_priority_, 0, stack_size_ / sizeof(StackType_t));
     thread_id_ = osThreadCreate(osThread(thread_def), this);
     thread_id_valid_ = true;
@@ -121,7 +128,8 @@ void Axis::start_thread() { // 状态机
 /**
  * @brief Blocks until at least one complete control loop has been executed.
  */
-bool Axis::wait_for_control_iteration() { // 等待控制周期执行完成
+bool Axis::wait_for_control_iteration()
+{ // 等待控制周期执行完成
     osSignalWait(0x0001, osWaitForever); // this might return instantly
     osSignalWait(0x0001, osWaitForever); // this might be triggered at the
                                          // end of a control loop iteration
@@ -132,7 +140,8 @@ bool Axis::wait_for_control_iteration() { // 等待控制周期执行完成
 }
 
 // step/direction interface
-void Axis::step_cb() {
+void Axis::step_cb()
+{
     if (step_dir_active_) { // 步进
         dir_gpio_.read() ? ++steps_ : --steps_;
         controller_.input_pos_updated();
@@ -140,14 +149,16 @@ void Axis::step_cb() {
 }
 
 // 指定运动方向
-void Axis::decode_step_dir_pins() {
+void Axis::decode_step_dir_pins()
+{
     step_gpio_ = get_gpio(config_.step_gpio_pin);
     dir_gpio_ = get_gpio(config_.dir_gpio_pin);
 }
 
 // @brief (de)activates step/dir input
 // 通过 GPIO 边沿中断接收脉冲，并结合 DIR 引脚判断电机运动方向
-void Axis::set_step_dir_active(bool active) {
+void Axis::set_step_dir_active(bool active)
+{
     if (active) {
         // Subscribe to rising edges of the step GPIO (订阅上升沿，	不订阅下降沿，回调，this)
         if (!step_gpio_.subscribe(true, false, step_cb_wrapper, this)) {
@@ -168,7 +179,8 @@ void Axis::set_step_dir_active(bool active) {
 // @brief Do axis level checks and call subcomponent do_checks
 // Returns true if everything is ok.
 // 过温降额、MOS/PCB温度
-bool Axis::do_checks(uint32_t timestamp) {
+bool Axis::do_checks(uint32_t timestamp)
+{
     // Sub-components should use set_error which will propegate to this error_
     motor_.effective_current_lim(); // 温度降额电流(区分普通PMSM模式、云台电机模式)
     motor_.do_checks(timestamp); // 检查栅极驱动、MOS/PCB温度
@@ -184,14 +196,17 @@ bool Axis::do_checks(uint32_t timestamp) {
 }
 
 // @brief Feed the watchdog to prevent watchdog timeouts.
-void Axis::watchdog_feed() { // 计算喂狗时需要重装的计数
+void Axis::watchdog_feed()
+{ // 计算喂狗时需要重装的计数
     watchdog_current_value_ = get_watchdog_reset();
 }
 
 // @brief Check the watchdog timer for expiration. Also sets the watchdog error bit if expired.
 // 检查看门狗是否超时(超时后不会直接复位 MCU)
-bool Axis::watchdog_check() {
-    if (!config_.enable_watchdog) return true;
+bool Axis::watchdog_check()
+{
+    if (!config_.enable_watchdog)
+        return true;
 
     // explicit check here to ensure that we don't underflow back to UINT32_MAX
     if (watchdog_current_value_ > 0) {
@@ -205,9 +220,10 @@ bool Axis::watchdog_check() {
 
 // 配置开环参数run_lockin_spin() -> motor_.arm() ->OpenLoopController::update()
 // 参数:配置，成功结束后是否保持电机使能，开环运行期间执行的回调函数
-bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_armed,
-        std::function<bool(bool)> loop_cb) {
-    CRITICAL_SECTION() { // 清零开环控制器的运行状态
+bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_armed, std::function<bool(bool)> loop_cb)
+{
+    CRITICAL_SECTION()
+    { // 清零开环控制器的运行状态
         // Reset state variables
         open_loop_controller_.Idq_setpoint_ = {0.0f, 0.0f};
         open_loop_controller_.Vdq_setpoint_ = {0.0f, 0.0f};
@@ -228,7 +244,7 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
 
         motor_.current_control_.phase_src_.connect_to(&open_loop_controller_.phase_);
         acim_estimator_.rotor_phase_src_.connect_to(&open_loop_controller_.phase_);
-        
+
         motor_.phase_vel_src_.connect_to(&open_loop_controller_.phase_vel_);
         motor_.current_control_.phase_vel_src_.connect_to(&open_loop_controller_.phase_vel_);
         acim_estimator_.rotor_phase_vel_src_.connect_to(&open_loop_controller_.phase_vel_);
@@ -242,14 +258,15 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
     float dir = lockin_config.vel >= 0.0f ? 1.0f : -1.0f; // 方向
 
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_) {
-        bool reached_target_vel = std::abs(open_loop_controller_.phase_vel_.any().value_or(0.0f) - lockin_config.vel) <= std::numeric_limits<float>::epsilon(); // 判断是否到达目标速度
-        bool reached_target_dist = open_loop_controller_.total_distance_.any().value_or(0.0f) * dir >= lockin_config.finish_distance * dir; // 判断是否达到目标距离
+        bool reached_target_vel = std::abs(open_loop_controller_.phase_vel_.any().value_or(0.0f) - lockin_config.vel) <=
+                                  std::numeric_limits<float>::epsilon(); // 判断是否到达目标速度
+        bool reached_target_dist =
+            open_loop_controller_.total_distance_.any().value_or(0.0f) * dir >= lockin_config.finish_distance * dir; // 判断是否达到目标距离
 
         // Check if terminal condition is reached
         // 终止条件
-        bool terminal_condition = (reached_target_vel && lockin_config.finish_on_vel)
-                               || (reached_target_dist && lockin_config.finish_on_distance)
-                               || (encoder_.index_found_ && lockin_config.finish_on_enc_idx);
+        bool terminal_condition = (reached_target_vel && lockin_config.finish_on_vel) || (reached_target_dist && lockin_config.finish_on_distance) ||
+                                  (encoder_.index_found_ && lockin_config.finish_on_enc_idx);
         if (terminal_condition) {
             success = true;
             break;
@@ -263,11 +280,11 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
         }
 
         if (loop_cb) // 是否采用外部提供的函数
-            if (!loop_cb(reached_target_vel)) 
+            if (!loop_cb(reached_target_vel))
                 break;
 
         // TODO: use new sync function instead
-        asm volatile ("" ::: "memory");
+        asm volatile("" ::: "memory");
         osDelay(1);
     }
 
@@ -279,7 +296,8 @@ bool Axis::run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_arme
 }
 
 // 建立闭环数据通道，使能电机(强拖->无感运行切换处理)
-bool Axis::start_closed_loop_control() {
+bool Axis::start_closed_loop_control()
+{
     bool sensorless_mode = config_.enable_sensorless_mode; // 无感模式
 
     if (sensorless_mode) {
@@ -291,14 +309,15 @@ bool Axis::start_closed_loop_control() {
     }
 
     // Hook up the data paths between the components 编码器模式
-    CRITICAL_SECTION() {
+    CRITICAL_SECTION()
+    {
         if (sensorless_mode) { // 无感模式
             controller_.pos_estimate_linear_src_.disconnect(); // 断开编码器位置反馈
             controller_.pos_estimate_circular_src_.disconnect(); // 断开循环位置反馈
             controller_.pos_wrap_src_.disconnect();
             controller_.vel_estimate_src_.connect_to(&sensorless_estimator_.vel_estimate_); // 将速度反馈连接到无感估算器
         } else if (controller_.config_.load_encoder_axis < AXIS_COUNT) { // 编码器模式
-            Axis* ax = &axes[controller_.config_.load_encoder_axis]; // 允许其他轴的编码器作为负载侧位置、速度反馈
+            Axis *ax = &axes[controller_.config_.load_encoder_axis]; // 允许其他轴的编码器作为负载侧位置、速度反馈
             controller_.pos_estimate_circular_src_.connect_to(&ax->encoder_.pos_circular_); // 编码器位置
             controller_.pos_wrap_src_.connect_to(&controller_.config_.circular_setpoint_range);
             controller_.pos_estimate_linear_src_.connect_to(&ax->encoder_.pos_estimate_);
@@ -330,21 +349,22 @@ bool Axis::start_closed_loop_control() {
         bool is_acim = motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM; // 是否感应电机
 
         // phase
-        OutputPort<float>* phase_src = sensorless_mode ? &sensorless_estimator_.phase_ : &encoder_.phase_; // 相位的信号来源
+        OutputPort<float> *phase_src = sensorless_mode ? &sensorless_estimator_.phase_ : &encoder_.phase_; // 相位的信号来源
         acim_estimator_.rotor_phase_src_.connect_to(phase_src); // ACIM 转子角度估算
-        OutputPort<float>* stator_phase_src = is_acim ? &acim_estimator_.stator_phase_ : phase_src; // 定子相位的信号来源
+        OutputPort<float> *stator_phase_src = is_acim ? &acim_estimator_.stator_phase_ : phase_src; // 定子相位的信号来源
         motor_.current_control_.phase_src_.connect_to(stator_phase_src);
 
         // phase vel
         // PMSM：直接使用编码器或无感估算器的电角度，ACIM：使用 ACIM 估算器提供的定子磁场角度
-        OutputPort<float>* phase_vel_src = sensorless_mode ? &sensorless_estimator_.phase_vel_ : &encoder_.phase_vel_; // 估算或给定的电角速度的信号来源
+        OutputPort<float> *phase_vel_src =
+            sensorless_mode ? &sensorless_estimator_.phase_vel_ : &encoder_.phase_vel_; // 估算或给定的电角速度的信号来源
         acim_estimator_.rotor_phase_vel_src_.connect_to(phase_vel_src);
-        OutputPort<float>* stator_phase_vel_src = is_acim ? &acim_estimator_.stator_phase_vel_ : phase_vel_src; // 定子相位速度的信号来源
-        
+        OutputPort<float> *stator_phase_vel_src = is_acim ? &acim_estimator_.stator_phase_vel_ : phase_vel_src; // 定子相位速度的信号来源
+
         // 电角速度来源
         motor_.phase_vel_src_.connect_to(stator_phase_vel_src);
         motor_.current_control_.phase_vel_src_.connect_to(stator_phase_vel_src);
-        
+
         // 无感模式平滑切换(减少切换瞬间的速度突变)
         if (sensorless_mode) {
             // Make the final velocity of the loĉk-in spin the setpoint of the
@@ -365,13 +385,15 @@ bool Axis::start_closed_loop_control() {
 }
 
 // 停止闭环控制并解除输出
-bool Axis::stop_closed_loop_control() {
-    motor_.disarm(); 
+bool Axis::stop_closed_loop_control()
+{
+    motor_.disarm();
     return check_for_errors();
 }
 
 // 闭环->检查退出条件
-bool Axis::run_closed_loop_control_loop() {
+bool Axis::run_closed_loop_control_loop()
+{
     // 连接 Controller 的位置、速度反馈。
     // 连接 Encoder 或 Sensorless 的相位、速度反馈。
     // 将 Controller 的力矩输出连接到 Motor。
@@ -394,7 +416,8 @@ bool Axis::run_closed_loop_control_loop() {
 // When pressed, set the linear count to the offset (default 0), and then go to position 0
 // -> 执行Controller::update()
 // 速度控制搜索限位->梯形轨迹退出限位->建立机械零点
-bool Axis::run_homing() {
+bool Axis::run_homing()
+{
     // TODO: theoretically this check should be inside the update loop,
     // otherwise someone could disable the endstop while homing is in progress.
     if (!min_endstop_.config_.enabled) {
@@ -426,7 +449,7 @@ bool Axis::run_homing() {
 
     // 停止闭环控制
     stop_closed_loop_control();
-    
+
     controller_.input_vel_ = 0.0f;
 
     if (!done) {
@@ -437,27 +460,27 @@ bool Axis::run_homing() {
     error_ &= ~ERROR_MIN_ENDSTOP_PRESSED; // clear this error since we deliberately drove into the endstop
 
     std::optional<float> pos_estimate_local = encoder_.pos_estimate_.any(); // 获取触发限位后的当前位置
-    if (pos_estimate_local == std::nullopt || !pos_estimate_local.has_value()){
+    if (pos_estimate_local == std::nullopt || !pos_estimate_local.has_value()) {
         return error_ |= ERROR_UNKNOWN_POSITION, false;
     }
-    
+
     // 梯形速度轨迹规划
     controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
     controller_.config_.input_mode = Controller::INPUT_MODE_TRAP_TRAJ;
 
     // Initialize closed loop control, and then set the desired location.
     start_closed_loop_control();
-    
+
     // 偏移后的目标位置(触发限位后读取的位置+配置的限位偏移距离)
-    controller_.input_pos_ = pos_estimate_local.value() + min_endstop_.config_.offset; 
+    controller_.input_pos_ = pos_estimate_local.value() + min_endstop_.config_.offset;
     controller_.pos_setpoint_ = pos_estimate_local.value();
     controller_.vel_setpoint_ = 0.0f;
     controller_.input_pos_updated();
 
     // Synchronization issue.  Ensure trajectory_done is false prior to the while loop, so that
     // the controller has time to run move_to_pos() on the next update()
-    controller_.trajectory_done_ = false; 
-    
+    controller_.trajectory_done_ = false;
+
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_ && !(done = controller_.trajectory_done_)) {
         osDelay(1);
     }
@@ -473,7 +496,7 @@ bool Axis::run_homing() {
 
     // 双编码器机械零点同步清零
     const auto load_encoder_axis = controller_.config_.load_encoder_axis;
-    if(load_encoder_axis != axis_num_ && load_encoder_axis < AXIS_COUNT) {
+    if (load_encoder_axis != axis_num_ && load_encoder_axis < AXIS_COUNT) {
         axes[load_encoder_axis].encoder_.set_linear_count(0);
     }
     controller_.input_pos_ = 0.0f;
@@ -490,7 +513,8 @@ bool Axis::run_homing() {
 }
 
 // IDLE任务
-bool Axis::run_idle_loop() {
+bool Axis::run_idle_loop()
+{
     last_drv_fault_ = motor_.gate_driver_.get_error();
     mechanical_brake_.engage(); // 机械抱闸状态
     set_step_dir_active(config_.enable_step_dir && config_.step_dir_always_on); // 电机运动方向
@@ -502,7 +526,8 @@ bool Axis::run_idle_loop() {
 }
 
 // Infinite loop that does calibration and enters main control loop as appropriate
-void Axis::run_state_machine_loop() {
+void Axis::run_state_machine_loop()
+{
     for (;;) {
         // Load the task chain if a specific request is pending
         if (requested_state_ != AXIS_STATE_UNDEFINED) { // 任务队列推进机制
@@ -531,7 +556,7 @@ void Axis::run_state_machine_loop() {
                 task_chain_[pos++] = requested_state_;
                 task_chain_[pos++] = AXIS_STATE_IDLE;
             }
-            task_chain_[pos++] = AXIS_STATE_UNDEFINED;  // TODO: bounds checking
+            task_chain_[pos++] = AXIS_STATE_UNDEFINED; // TODO: bounds checking
             requested_state_ = AXIS_STATE_UNDEFINED;
             // Auto-clear any invalid state error
             error_ &= ~ERROR_INVALID_STATE;
@@ -542,101 +567,101 @@ void Axis::run_state_machine_loop() {
         // Handlers should exit if requested_state != AXIS_STATE_UNDEFINED
         bool status; // 状态
         switch (current_state_) { // task_chain_[0]的引用
-            case AXIS_STATE_MOTOR_CALIBRATION: { // 电机参数校准
-                // These error checks are a hacky way to force legacy behavior
-                // when an error is raised. TODO: remove this when we overhaul
-                // the error architecture
-                // (https://github.com/madcowswe/ODrive/issues/526).
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                status = motor_.run_calibration();
-            } break;
+        case AXIS_STATE_MOTOR_CALIBRATION: { // 电机参数校准
+            // These error checks are a hacky way to force legacy behavior
+            // when an error is raised. TODO: remove this when we overhaul
+            // the error architecture
+            // (https://github.com/madcowswe/ODrive/issues/526).
+            // if (odrv.any_error())
+            //    goto invalid_state_label;
+            status = motor_.run_calibration();
+        } break;
 
-            case AXIS_STATE_ENCODER_INDEX_SEARCH: { // 编码器 Z 相搜索
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_)
-                    goto invalid_state_label;
+        case AXIS_STATE_ENCODER_INDEX_SEARCH: { // 编码器 Z 相搜索
+            // if (odrv.any_error())
+            //     goto invalid_state_label;
+            if (!motor_.is_calibrated_)
+                goto invalid_state_label;
 
-                status = encoder_.run_index_search();
-            } break;
+            status = encoder_.run_index_search();
+        } break;
 
-            case AXIS_STATE_ENCODER_DIR_FIND: { // 编码器方向检测
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_)
-                    goto invalid_state_label;
+        case AXIS_STATE_ENCODER_DIR_FIND: { // 编码器方向检测
+            // if (odrv.any_error())
+            //     goto invalid_state_label;
+            if (!motor_.is_calibrated_)
+                goto invalid_state_label;
 
-                status = encoder_.run_direction_find();
-                // Help facilitate encoder.is_ready without reboot
-                if (status)
-                    encoder_.apply_config(motor_.config_.motor_type);
-            } break;
+            status = encoder_.run_direction_find();
+            // Help facilitate encoder.is_ready without reboot
+            if (status)
+                encoder_.apply_config(motor_.config_.motor_type);
+        } break;
 
-            case AXIS_STATE_ENCODER_HALL_POLARITY_CALIBRATION: { // 校准霍尔信号的极性配置
-                if (!motor_.is_calibrated_)
-                    goto invalid_state_label;
+        case AXIS_STATE_ENCODER_HALL_POLARITY_CALIBRATION: { // 校准霍尔信号的极性配置
+            if (!motor_.is_calibrated_)
+                goto invalid_state_label;
 
-                status = encoder_.run_hall_polarity_calibration();
-            } break;
+            status = encoder_.run_hall_polarity_calibration();
+        } break;
 
-            case AXIS_STATE_ENCODER_HALL_PHASE_CALIBRATION: { // 校准六个霍尔边沿的实际电角度位置
-                if (!motor_.is_calibrated_)
-                    goto invalid_state_label;
+        case AXIS_STATE_ENCODER_HALL_PHASE_CALIBRATION: { // 校准六个霍尔边沿的实际电角度位置
+            if (!motor_.is_calibrated_)
+                goto invalid_state_label;
 
-                if (!encoder_.config_.hall_polarity_calibrated) {
-                    encoder_.set_error(ODriveIntf::EncoderIntf::ERROR_HALL_NOT_CALIBRATED_YET);
-                    goto invalid_state_label;
-                }
+            if (!encoder_.config_.hall_polarity_calibrated) {
+                encoder_.set_error(ODriveIntf::EncoderIntf::ERROR_HALL_NOT_CALIBRATED_YET);
+                goto invalid_state_label;
+            }
 
-                status = encoder_.run_hall_phase_calibration();
-            } break;
+            status = encoder_.run_hall_phase_calibration();
+        } break;
 
-            case AXIS_STATE_HOMING: { // 机械回零
-                Controller::ControlMode stored_control_mode = controller_.config_.control_mode; // 已保存控制模式
-                Controller::InputMode stored_input_mode = controller_.config_.input_mode; // 已保存输入模式
-                
-                status = run_homing();
+        case AXIS_STATE_HOMING: { // 机械回零
+            Controller::ControlMode stored_control_mode = controller_.config_.control_mode; // 已保存控制模式
+            Controller::InputMode stored_input_mode = controller_.config_.input_mode; // 已保存输入模式
 
-                controller_.config_.control_mode = stored_control_mode;
-                controller_.config_.input_mode = stored_input_mode;
-            } break;
+            status = run_homing();
 
-            case AXIS_STATE_ENCODER_OFFSET_CALIBRATION: { // 编码器电角度偏移校准
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_)
-                    goto invalid_state_label;
-                status = encoder_.run_offset_calibration();
-            } break;
+            controller_.config_.control_mode = stored_control_mode;
+            controller_.config_.input_mode = stored_input_mode;
+        } break;
 
-            case AXIS_STATE_LOCKIN_SPIN: { // 开环控制
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_ || encoder_.config_.direction==0)
-                    goto invalid_state_label;
-                status = run_lockin_spin(config_.general_lockin, false);
-            } break;
+        case AXIS_STATE_ENCODER_OFFSET_CALIBRATION: { // 编码器电角度偏移校准
+            // if (odrv.any_error())
+            //     goto invalid_state_label;
+            if (!motor_.is_calibrated_)
+                goto invalid_state_label;
+            status = encoder_.run_offset_calibration();
+        } break;
 
-            case AXIS_STATE_CLOSED_LOOP_CONTROL: { // 闭环控制
-                //if (odrv.any_error())
-                //    goto invalid_state_label;
-                if (!motor_.is_calibrated_ || (encoder_.config_.direction==0 && !config_.enable_sensorless_mode))
-                    goto invalid_state_label;
-                watchdog_feed();
-                status = run_closed_loop_control_loop();
-            } break;
+        case AXIS_STATE_LOCKIN_SPIN: { // 开环控制
+            // if (odrv.any_error())
+            //     goto invalid_state_label;
+            if (!motor_.is_calibrated_ || encoder_.config_.direction == 0)
+                goto invalid_state_label;
+            status = run_lockin_spin(config_.general_lockin, false);
+        } break;
 
-            case AXIS_STATE_IDLE: {
-                run_idle_loop();
-                status = true;
-            } break;
+        case AXIS_STATE_CLOSED_LOOP_CONTROL: { // 闭环控制
+            // if (odrv.any_error())
+            //     goto invalid_state_label;
+            if (!motor_.is_calibrated_ || (encoder_.config_.direction == 0 && !config_.enable_sensorless_mode))
+                goto invalid_state_label;
+            watchdog_feed();
+            status = run_closed_loop_control_loop();
+        } break;
 
-            default:
-            invalid_state_label:
-                error_ |= ERROR_INVALID_STATE;
-                status = false;  // this will set the state to idle
-                break;
+        case AXIS_STATE_IDLE: {
+            run_idle_loop();
+            status = true;
+        } break;
+
+        default:
+        invalid_state_label:
+            error_ |= ERROR_INVALID_STATE;
+            status = false; // this will set the state to idle
+            break;
         }
 
         // If the state failed, go to idle, else advance task chain

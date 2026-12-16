@@ -17,7 +17,8 @@ class Axis;
 
 #include <array>
 
-class Axis : public ODriveIntf::AxisIntf {
+class Axis : public ODriveIntf::AxisIntf
+{
 public:
     struct LockinConfig_t {
         float current = 10.0f; // 电流 [A]
@@ -68,10 +69,10 @@ public:
 
     struct Config_t {
         // 启动电机校准
-        bool startup_motor_calibration = false;   //<! run motor calibration at startup, skip otherwise
+        bool startup_motor_calibration = false; //<! run motor calibration at startup, skip otherwise
         // 启动编码器索引搜索
         bool startup_encoder_index_search = false; //<! run encoder index search after startup, skip otherwise
-                                                // this only has an effect if encoder.config.use_index is also true
+                                                   // this only has an effect if encoder.config.use_index is also true
         // 启动编码器偏移校准
         bool startup_encoder_offset_calibration = false; //<! run encoder offset calibration after startup, skip otherwise
         // 启动已关闭循环控制
@@ -81,7 +82,7 @@ public:
 
         // 是否使用步进与方向输入
         bool enable_step_dir = false; //<! enable step/dir input after calibration
-                                    //   For M0 this has no effect if enable_uart is true
+                                      //   For M0 this has no effect if enable_uart is true
         // 步进方向始终处理
         bool step_dir_always_on = false; //<! Keep step/dir enabled while the motor is disabled.
                                          //<! This is ignored if enable_step_dir is false.
@@ -104,11 +105,19 @@ public:
         CANConfig_t can; // 轴使用的CAN通信配置或运行状态
 
         // custom setters
-        Axis* parent = nullptr; // 父对象
+        Axis *parent = nullptr; // 父对象
         // 设置步进GPIO引脚，value 表示新值
-        void set_step_gpio_pin(uint16_t value) { step_gpio_pin = value; parent->decode_step_dir_pins(); }
+        void set_step_gpio_pin(uint16_t value)
+        {
+            step_gpio_pin = value;
+            parent->decode_step_dir_pins();
+        }
         // 设置方向GPIO引脚，value 表示新值
-        void set_dir_gpio_pin(uint16_t value) { dir_gpio_pin = value; parent->decode_step_dir_pins(); }
+        void set_dir_gpio_pin(uint16_t value)
+        {
+            dir_gpio_pin = value;
+            parent->decode_step_dir_pins();
+        }
     };
 
     struct Homing_t {
@@ -130,28 +139,28 @@ public:
 
     // 初始化轴实例，axis_num 表示目标轴编号
     Axis(int axis_num,
-            // 默认步进GPIO引脚
-            uint16_t default_step_gpio_pin,
-            // 默认方向GPIO引脚
-            uint16_t default_dir_gpio_pin,
-            // 线程优先级
-            osPriority thread_priority,
-            // 编码器
-            Encoder& encoder,
-            // 无传感器估算器
-            SensorlessEstimator& sensorless_estimator,
-            // 控制器
-            Controller& controller,
-            // 电机
-            Motor& motor,
-            // 梯形轨迹
-            TrapezoidalTrajectory& trap,
-            // 最小限位开关
-            Endstop& min_endstop,
-            // 最大限位开关
-            Endstop& max_endstop,
-            // 机械制动
-            MechanicalBrake& mechanical_brake);
+         // 默认步进GPIO引脚
+         uint16_t default_step_gpio_pin,
+         // 默认方向GPIO引脚
+         uint16_t default_dir_gpio_pin,
+         // 线程优先级
+         osPriority thread_priority,
+         // 编码器
+         Encoder &encoder,
+         // 无传感器估算器
+         SensorlessEstimator &sensorless_estimator,
+         // 控制器
+         Controller &controller,
+         // 电机
+         Motor &motor,
+         // 梯形轨迹
+         TrapezoidalTrajectory &trap,
+         // 最小限位开关
+         Endstop &min_endstop,
+         // 最大限位开关
+         Endstop &max_endstop,
+         // 机械制动
+         MechanicalBrake &mechanical_brake);
 
     bool apply_config(); // 应用当前模块的配置
     void clear_config(); // 清除配置
@@ -170,7 +179,8 @@ public:
 
     // True if there are no errors
     // 检查对应错误
-    bool inline check_for_errors() {
+    bool inline check_for_errors()
+    {
         return error_ == ERROR_NONE;
     }
 
@@ -178,14 +188,15 @@ public:
     bool stop_closed_loop_control(); // 停止闭环控制并解除输出
     // 按指定开环加速参数牵引电机旋转，lockin_config 表示开环锁定配置，remain_armed 表示剩余已使能
     bool run_lockin_spin(const LockinConfig_t &lockin_config, bool remain_armed,
-                // 循环回调
-                std::function<bool(bool)> loop_cb = {} );
+                         // 循环回调
+                         std::function<bool(bool)> loop_cb = {});
     bool run_closed_loop_control_loop(); // 保持闭环运行并检查退出条件
     bool run_homing(); // 执行轴回零流程
     bool run_idle_loop(); // 在轴空闲期间处理状态请求
 
     // 计算喂狗时需要重装的计数
-    constexpr uint32_t get_watchdog_reset() {
+    constexpr uint32_t get_watchdog_reset()
+    {
         return static_cast<uint32_t>(std::clamp<float>(config_.watchdog_timeout, 0, UINT32_MAX / (current_meas_hz + 1)) * current_meas_hz);
     }
 
@@ -198,16 +209,16 @@ public:
     osPriority thread_priority_; // 线程优先级
     Config_t config_; // 配置
 
-    Encoder& encoder_; // 编码器
+    Encoder &encoder_; // 编码器
     AcimEstimator acim_estimator_; // 感应电机估算器
-    SensorlessEstimator& sensorless_estimator_; // 无传感器估算器
-    Controller& controller_; // 控制器
+    SensorlessEstimator &sensorless_estimator_; // 无传感器估算器
+    Controller &controller_; // 控制器
     OpenLoopController open_loop_controller_; // 打开循环控制器
-    Motor& motor_; // 电机
-    TrapezoidalTrajectory& trap_traj_; // 梯形轨迹轨迹
-    Endstop& min_endstop_; // 最小限位开关
-    Endstop& max_endstop_; // 最大限位开关
-    MechanicalBrake& mechanical_brake_; // 机械制动
+    Motor &motor_; // 电机
+    TrapezoidalTrajectory &trap_traj_; // 梯形轨迹轨迹
+    Endstop &min_endstop_; // 最小限位开关
+    Endstop &max_endstop_; // 最大限位开关
+    MechanicalBrake &mechanical_brake_; // 机械制动
     TaskTimes task_times_; // 任务次数
 
     osThreadId thread_id_ = 0; // 线程标识符
@@ -225,15 +236,13 @@ public:
     Stm32Gpio dir_gpio_; // 方向GPIO
 
     AxisState requested_state_ = AXIS_STATE_STARTUP_SEQUENCE; // 请求进入的状态
-    std::array<AxisState, 10> task_chain_ = { AXIS_STATE_UNDEFINED }; // 任务链
-    AxisState& current_state_ = task_chain_.front(); // 当前状态
+    std::array<AxisState, 10> task_chain_ = {AXIS_STATE_UNDEFINED}; // 任务链
+    AxisState &current_state_ = task_chain_.front(); // 当前状态
     Homing_t homing_; // 回零
     CAN_t can_; // 轴使用的CAN通信配置或运行状态
 
-
     // watchdog
-    uint32_t watchdog_current_value_= 0; // 看门狗电流值
+    uint32_t watchdog_current_value_ = 0; // 看门狗电流值
 };
-
 
 #endif /* __AXIS_HPP */

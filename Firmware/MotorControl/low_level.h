@@ -13,7 +13,7 @@ extern "C" {
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
-#define ADC_CHANNEL_COUNT 16  // ADC通道计数
+#define ADC_CHANNEL_COUNT 16 // ADC通道计数
 extern const float adc_full_scale; // ADC全部比例
 extern const float adc_ref_voltage; // ADC参考电压
 /* Exported variables --------------------------------------------------------*/
@@ -30,7 +30,8 @@ extern const uint32_t stack_size_analog_thread; // 栈大小模拟量线程
 
 void safety_critical_arm_brake_resistor(); // 在临界区内启用制动电阻输出
 void safety_critical_disarm_brake_resistor(); // 安全关闭制动电阻输出
-void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t high_on); // 将制动电阻的开关时刻写入定时器，low_off 表示低关闭，high_on 表示高处理
+void safety_critical_apply_brake_resistor_timings(uint32_t low_off,
+                                                  uint32_t high_on); // 将制动电阻的开关时刻写入定时器，low_off 表示低关闭，high_on 表示高处理
 
 // called from STM platform code
 extern "C" {
@@ -40,13 +41,13 @@ void pwm_in_cb(TIM_HandleTypeDef *htim); // PWMin回调，htim 表示定时器�
 
 // Initalisation
 void start_adc_pwm(); // 启动ADCPWM
-void start_pwm(TIM_HandleTypeDef* htim); // 启动PWM，htim 表示定时器外设句柄
+void start_pwm(TIM_HandleTypeDef *htim); // 启动PWM，htim 表示定时器外设句柄
 // 同步定时器，htim_a 表示定时器句柄a，htim_b 表示定时器句柄b
-void sync_timers(TIM_HandleTypeDef* htim_a, TIM_HandleTypeDef* htim_b,
+void sync_timers(TIM_HandleTypeDef *htim_a, TIM_HandleTypeDef *htim_b,
                  // TIM_CLOCKSOURCE_ITRx 表示定时器时钟源迭代器接收，count_offset 表示计数偏移
                  uint16_t TIM_CLOCKSOURCE_ITRx, uint16_t count_offset,
                  // 定时器句柄refbase
-                 TIM_HandleTypeDef* htim_refbase = nullptr);
+                 TIM_HandleTypeDef *htim_refbase = nullptr);
 void start_general_purpose_adc(); // 启动通用用途ADC
 void pwm_in_init(); // PWMin初始化
 void start_analog_thread(); // 启动模拟量线程

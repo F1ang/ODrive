@@ -10,12 +10,12 @@
     the terms of the GNU General Public License (version 2) as published by the
     Free Software Foundation >>!AND MODIFIED BY!<< the FreeRTOS exception.
 
-	***************************************************************************
+    ***************************************************************************
     >>!   NOTE: The modification to the GPL is included to allow you to     !<<
     >>!   distribute a combined work that includes FreeRTOS without being   !<<
     >>!   obliged to provide the source code for proprietary components     !<<
     >>!   outside of the FreeRTOS kernel.                                   !<<
-	***************************************************************************
+    ***************************************************************************
 
     FreeRTOS is distributed in the hope that it will be useful, but WITHOUT ANY
     WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
@@ -37,17 +37,17 @@
     ***************************************************************************
 
     http://www.FreeRTOS.org/FAQHelp.html - Having a problem?  Start by reading
-	the FAQ page "My application does not run, what could be wrong?".  Have you
-	defined configASSERT()?
+    the FAQ page "My application does not run, what could be wrong?".  Have you
+    defined configASSERT()?
 
-	http://www.FreeRTOS.org/support - In return for receiving this top quality
-	embedded software for free we request you assist our global community by
-	participating in the support forum.
+    http://www.FreeRTOS.org/support - In return for receiving this top quality
+    embedded software for free we request you assist our global community by
+    participating in the support forum.
 
-	http://www.FreeRTOS.org/training - Investing in training allows your team to
-	be as productive as possible as early as possible.  Now you can receive
-	FreeRTOS training directly from Richard Barry, CEO of Real Time Engineers
-	Ltd, and the world's leading authority on the world's leading RTOS.
+    http://www.FreeRTOS.org/training - Investing in training allows your team to
+    be as productive as possible as early as possible.  Now you can receive
+    FreeRTOS training directly from Richard Barry, CEO of Real Time Engineers
+    Ltd, and the world's leading authority on the world's leading RTOS.
 
     http://www.FreeRTOS.org/plus - A selection of FreeRTOS ecosystem products,
     including FreeRTOS+Trace - an indispensable productivity tool, a DOS
@@ -82,92 +82,97 @@
  * See http://www.freertos.org/a00110.html.
  *----------------------------------------------------------*/
 
-/* USER CODE BEGIN Includes */   	      
+/* USER CODE BEGIN Includes */
 /* Section where include file can be added */
-/* USER CODE END Includes */ 
+/* USER CODE END Includes */
 
 /* Ensure stdint is only used by the compiler, and not the assembler. */
 #if defined(__ICCARM__) || defined(__CC_ARM) || defined(__GNUC__)
-    #include <stdint.h>
-    extern uint32_t SystemCoreClock; // 系统内核时钟频率
+#include <stdint.h>
+extern uint32_t SystemCoreClock; // 系统内核时钟频率
 #endif
 
-#define configUSE_PREEMPTION                     1  // 配置使用抢占
-#define configSUPPORT_STATIC_ALLOCATION          0  // 配置支持静态分配
-#define configSUPPORT_DYNAMIC_ALLOCATION         1  // 配置支持动态分配
-#define configUSE_IDLE_HOOK                      1  // 配置使用空闲钩子函数
-#define configUSE_TICK_HOOK                      0  // 配置使用节拍钩子函数
-#define configCPU_CLOCK_HZ                       ( SystemCoreClock )  // 配置CPU时钟Hz
-#define configTICK_RATE_HZ                       ((TickType_t)1000)  // 配置节拍速率Hz
-#define configMAX_PRIORITIES                     ( 7 )  // 配置最大优先级
-#define configMINIMAL_STACK_SIZE                 ((uint16_t)128)  // 配置最小栈大小
-#define configTOTAL_HEAP_SIZE                    ((size_t)65536)  // 配置总量堆大小
-#define configMAX_TASK_NAME_LEN                  ( 16 )  // 配置最大任务名称长度
-#define configUSE_16_BIT_TICKS                   0  // 配置使用16位节拍数
-#define configUSE_MUTEXES                        1  // 配置使用互斥锁
-#define configQUEUE_REGISTRY_SIZE                8  // 配置队列注册表大小
-#define configCHECK_FOR_STACK_OVERFLOW           1  // 配置检查对应栈溢出
-#define configUSE_PORT_OPTIMISED_TASK_SELECTION  1  // 配置使用端口OPTIMISED任务选择
+#define configUSE_PREEMPTION 1 // 配置使用抢占
+#define configSUPPORT_STATIC_ALLOCATION 0 // 配置支持静态分配
+#define configSUPPORT_DYNAMIC_ALLOCATION 1 // 配置支持动态分配
+#define configUSE_IDLE_HOOK 1 // 配置使用空闲钩子函数
+#define configUSE_TICK_HOOK 0 // 配置使用节拍钩子函数
+#define configCPU_CLOCK_HZ (SystemCoreClock) // 配置CPU时钟Hz
+#define configTICK_RATE_HZ ((TickType_t)1000) // 配置节拍速率Hz
+#define configMAX_PRIORITIES (7) // 配置最大优先级
+#define configMINIMAL_STACK_SIZE ((uint16_t)128) // 配置最小栈大小
+#define configTOTAL_HEAP_SIZE ((size_t)65536) // 配置总量堆大小
+#define configMAX_TASK_NAME_LEN (16) // 配置最大任务名称长度
+#define configUSE_16_BIT_TICKS 0 // 配置使用16位节拍数
+#define configUSE_MUTEXES 1 // 配置使用互斥锁
+#define configQUEUE_REGISTRY_SIZE 8 // 配置队列注册表大小
+#define configCHECK_FOR_STACK_OVERFLOW 1 // 配置检查对应栈溢出
+#define configUSE_PORT_OPTIMISED_TASK_SELECTION 1 // 配置使用端口OPTIMISED任务选择
 
 /* Co-routine definitions. */
-#define configUSE_CO_ROUTINES                    0  // 配置使用CO例程
-#define configMAX_CO_ROUTINE_PRIORITIES          ( 2 )  // 配置最大CO例程优先级
+#define configUSE_CO_ROUTINES 0 // 配置使用CO例程
+#define configMAX_CO_ROUTINE_PRIORITIES (2) // 配置最大CO例程优先级
 
 /* Set the following definitions to 1 to include the API function, or zero
 to exclude the API function. */
-#define INCLUDE_vTaskPrioritySet            1  // 包含v任务优先级设置
-#define INCLUDE_uxTaskPriorityGet           1  // 包含ux任务优先级获取
-#define INCLUDE_vTaskDelete                 1  // 包含v任务删除
-#define INCLUDE_vTaskCleanUpResources       0  // 包含v任务清理上升资源
-#define INCLUDE_vTaskSuspend                1  // 包含v任务挂起
-#define INCLUDE_vTaskDelayUntil             1  // 包含v任务延时直到
-#define INCLUDE_vTaskDelay                  1  // 包含v任务延时
-#define INCLUDE_xTaskGetSchedulerState      1  // 包含x任务获取调度器状态
-#define INCLUDE_uxTaskGetStackHighWaterMark 1  // 包含ux任务获取栈高水位标记
+#define INCLUDE_vTaskPrioritySet 1 // 包含v任务优先级设置
+#define INCLUDE_uxTaskPriorityGet 1 // 包含ux任务优先级获取
+#define INCLUDE_vTaskDelete 1 // 包含v任务删除
+#define INCLUDE_vTaskCleanUpResources 0 // 包含v任务清理上升资源
+#define INCLUDE_vTaskSuspend 1 // 包含v任务挂起
+#define INCLUDE_vTaskDelayUntil 1 // 包含v任务延时直到
+#define INCLUDE_vTaskDelay 1 // 包含v任务延时
+#define INCLUDE_xTaskGetSchedulerState 1 // 包含x任务获取调度器状态
+#define INCLUDE_uxTaskGetStackHighWaterMark 1 // 包含ux任务获取栈高水位标记
 
 /* Cortex-M specific definitions. */
 #ifdef __NVIC_PRIO_BITS
- /* __BVIC_PRIO_BITS will be specified when CMSIS is being used. */
- #define configPRIO_BITS         __NVIC_PRIO_BITS  // 配置优先级位数
+/* __BVIC_PRIO_BITS will be specified when CMSIS is being used. */
+#define configPRIO_BITS __NVIC_PRIO_BITS // 配置优先级位数
 #else
- #define configPRIO_BITS         4  // 配置优先级位数
+#define configPRIO_BITS 4 // 配置优先级位数
 #endif
 
 /* The lowest interrupt priority that can be used in a call to a "set priority"
 function. */
-#define configLIBRARY_LOWEST_INTERRUPT_PRIORITY   15  // 配置库最低中断优先级
+#define configLIBRARY_LOWEST_INTERRUPT_PRIORITY 15 // 配置库最低中断优先级
 
 /* The highest interrupt priority that can be used by any interrupt service
 routine that makes calls to interrupt safe FreeRTOS API functions.  DO NOT CALL
 INTERRUPT SAFE FREERTOS API FUNCTIONS FROM ANY INTERRUPT THAT HAS A HIGHER
 PRIORITY THAN THIS! (higher priorities are lower numeric values. */
-#define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5  // 配置库最大系统调用中断优先级
+#define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5 // 配置库最大系统调用中断优先级
 
 /* Interrupt priorities used by the kernel port layer itself.  These are generic
 to all Cortex-M ports, and do not rely on any particular library functions. */
-#define configKERNEL_INTERRUPT_PRIORITY 		( configLIBRARY_LOWEST_INTERRUPT_PRIORITY << (8 - configPRIO_BITS) )  // 配置内核中断优先级
+#define configKERNEL_INTERRUPT_PRIORITY (configLIBRARY_LOWEST_INTERRUPT_PRIORITY << (8 - configPRIO_BITS)) // 配置内核中断优先级
 /* !!!! configMAX_SYSCALL_INTERRUPT_PRIORITY must not be set to zero !!!!
 See http://www.FreeRTOS.org/RTOS-Cortex-M3-M4.html. */
-#define configMAX_SYSCALL_INTERRUPT_PRIORITY 	( configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << (8 - configPRIO_BITS) )  // 配置最大系统调用中断优先级
+#define configMAX_SYSCALL_INTERRUPT_PRIORITY (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << (8 - configPRIO_BITS)) // 配置最大系统调用中断优先级
 
 /* Normal assert() semantics without relying on the provision of an assert.h
 header file. */
 /* USER CODE BEGIN 1 */
-#define configASSERT( x ) if ((x) == 0) {taskDISABLE_INTERRUPTS(); for( ;; );}   // 配置断言
+#define configASSERT(x)           \
+    if ((x) == 0) {               \
+        taskDISABLE_INTERRUPTS(); \
+        for (;;)                  \
+            ;                     \
+    } // 配置断言
 /* USER CODE END 1 */
 
 /* Definitions that map the FreeRTOS port interrupt handlers to their CMSIS
 standard names. */
-#define vPortSVCHandler    SVC_Handler  // v端口SVC处理函数
-#define xPortPendSVHandler PendSV_Handler  // x端口PendSV处理函数
+#define vPortSVCHandler SVC_Handler // v端口SVC处理函数
+#define xPortPendSVHandler PendSV_Handler // x端口PendSV处理函数
 
-/* IMPORTANT: This define MUST be commented when used with STM32Cube firmware, 
+/* IMPORTANT: This define MUST be commented when used with STM32Cube firmware,
               to prevent overwriting SysTick_Handler defined within STM32Cube HAL */
 /* #define xPortSysTickHandler SysTick_Handler */
 
-/* USER CODE BEGIN Defines */   	      
+/* USER CODE BEGIN Defines */
 /* Section where parameter definitions can be added (for instance, to override default ones in FreeRTOS.h) */
 #define configAPPLICATION_ALLOCATED_HEAP 1 // ucHeap allocated in freertos.c  // 配置应用已分配堆
-/* USER CODE END Defines */ 
+/* USER CODE END Defines */
 
 #endif /* FREERTOS_CONFIG_H */

@@ -9,13 +9,12 @@ class Encoder;
 #include <autogen/interfaces.hpp>
 #include "component.hpp"
 
-
-class Encoder : public ODriveIntf::EncoderIntf {
+class Encoder : public ODriveIntf::EncoderIntf
+{
 public:
     static constexpr uint32_t MODE_FLAG_ABS = 0x100; // 模式标志绝对值
     // 霍尔边沿默认值
-    static constexpr std::array<float, 6> hall_edge_defaults = 
-        {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f};
+    static constexpr std::array<float, 6> hall_edge_defaults = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f};
 
     struct Config_t {
         Mode mode = MODE_INCREMENTAL; // 模式
@@ -29,10 +28,10 @@ public:
         float index_offset = 0.0f; // 机械位置偏移
         bool use_index = false; // 使用索引
         bool pre_calibrated = false; // 预先已校准 | If true, this means the offset stored in
-                                    // configuration is valid and does not need
-                                    // be determined by run_offset_calibration.
-                                    // In this case the encoder will enter ready
-                                    // state as soon as the index is found.
+                                     // configuration is valid and does not need
+                                     // be determined by run_offset_calibration.
+                                     // In this case the encoder will enter ready
+                                     // state as soon as the index is found.
         int32_t direction = 0; // 方向 | direction with respect to motor
         bool use_index_offset = true; // 使用索引偏移
         bool enable_phase_interpolation = true; // 启用相位插值 | Use velocity to interpolate inside the count state
@@ -45,28 +44,47 @@ public:
         uint16_t sincos_gpio_pin_sin = 3; // 正余弦GPIO引脚正弦
         uint16_t sincos_gpio_pin_cos = 4; // 正余弦GPIO引脚余弦
 
-
         // custom setters
-        Encoder* parent = nullptr; // 父对象
+        Encoder *parent = nullptr; // 父对象
         // 设置使用索引，value 表示新值
-        void set_use_index(bool value) { use_index = value; parent->set_idx_subscribe(); }
+        void set_use_index(bool value)
+        {
+            use_index = value;
+            parent->set_idx_subscribe();
+        }
         // 设置查找索引处理开环锁定仅，value 表示新值
-        void set_find_idx_on_lockin_only(bool value) { find_idx_on_lockin_only = value; parent->set_idx_subscribe(); }
+        void set_find_idx_on_lockin_only(bool value)
+        {
+            find_idx_on_lockin_only = value;
+            parent->set_idx_subscribe();
+        }
         // 设置绝对值SPI片选GPIO引脚，value 表示新值
-        void set_abs_spi_cs_gpio_pin(uint16_t value) { abs_spi_cs_gpio_pin = value; parent->abs_spi_cs_pin_init(); }
+        void set_abs_spi_cs_gpio_pin(uint16_t value)
+        {
+            abs_spi_cs_gpio_pin = value;
+            parent->abs_spi_cs_pin_init();
+        }
         // 设置预先已校准，value 表示新值
-        void set_pre_calibrated(bool value) { pre_calibrated = value; parent->check_pre_calibrated(); }
+        void set_pre_calibrated(bool value)
+        {
+            pre_calibrated = value;
+            parent->check_pre_calibrated();
+        }
         // 设置带宽，value 表示新值
-        void set_bandwidth(float value) { bandwidth = value; parent->update_pll_gains(); }
+        void set_bandwidth(float value)
+        {
+            bandwidth = value;
+            parent->update_pll_gains();
+        }
     };
 
     // 初始化编码器实例，timer 表示定时器，index_gpio 表示索引GPIO
-    Encoder(TIM_HandleTypeDef* timer, Stm32Gpio index_gpio,
+    Encoder(TIM_HandleTypeDef *timer, Stm32Gpio index_gpio,
             // hallA_gpio 表示霍尔AGPIO，hallB_gpio 表示霍尔BGPIO，hallC_gpio 表示霍尔CGPIO
             Stm32Gpio hallA_gpio, Stm32Gpio hallB_gpio, Stm32Gpio hallC_gpio,
             // SPI仲裁器
-            Stm32SpiArbiter* spi_arbiter);
-    
+            Stm32SpiArbiter *spi_arbiter);
+
     bool apply_config(ODriveIntf::MotorIntf::MotorType motor_type); // 应用当前模块的配置，motor_type 表示电机类型
     void setup(); // 初始化编码器硬件与采样方式
     void set_error(Error error); // 记录故障状态，error 表示错误
@@ -91,13 +109,13 @@ public:
     int32_t hall_model(float internal_pos); // 霍尔模型，internal_pos 表示内部位置
     bool update(); // 更新编码器计数、位置、速度和电角度估计
 
-    TIM_HandleTypeDef* timer_; // 定时器
+    TIM_HandleTypeDef *timer_; // 定时器
     Stm32Gpio index_gpio_; // 索引GPIO
     Stm32Gpio hallA_gpio_; // 霍尔AGPIO
     Stm32Gpio hallB_gpio_; // 霍尔BGPIO
     Stm32Gpio hallC_gpio_; // 霍尔CGPIO
-    Stm32SpiArbiter* spi_arbiter_; // SPI仲裁器
-    Axis* axis_ = nullptr; // 轴 | set by Axis constructor
+    Stm32SpiArbiter *spi_arbiter_; // SPI仲裁器
+    Axis *axis_ = nullptr; // 轴 | set by Axis constructor
 
     Config_t config_; // 配置
 
@@ -127,7 +145,7 @@ public:
     bool vel_estimate_valid_ = false; // 速度估计值有效
 
     int16_t tim_cnt_sample_ = 0; // 定时器计数采样
-    static const constexpr GPIO_TypeDef* ports_to_sample[] = { GPIOA, GPIOB, GPIOC }; // 端口到采样
+    static const constexpr GPIO_TypeDef *ports_to_sample[] = {GPIOA, GPIOB, GPIOC}; // 端口到采样
     uint16_t port_samples_[sizeof(ports_to_sample) / sizeof(ports_to_sample[0])]; // 端口样本
     // Updated by low_level pwm_adc_cb
     uint8_t hall_state_ = 0x0; // 霍尔状态 | bit[0] = HallA, .., bit[2] = HallC
@@ -154,10 +172,10 @@ public:
     Stm32SpiArbiter::SpiTask spi_task_; // SPI任务
 
     // 获取齿槽转矩补偿的采样间隔
-    constexpr float getCoggingRatio(){
+    constexpr float getCoggingRatio()
+    {
         return 1.0f / 3600.0f;
     }
-
 };
 
 #endif // __ENCODER_HPP

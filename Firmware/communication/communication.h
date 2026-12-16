@@ -2,7 +2,7 @@
 #define COMMANDS_H
 
 // TODO: resolve assert
-#define assert(expr)  // 断言
+#define assert(expr) // 断言
 
 #ifdef __cplusplus
 

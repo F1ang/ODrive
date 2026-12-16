@@ -22,16 +22,15 @@ __attribute__((section(".ccmram")))
 #endif
 uint8_t ucHeap[configTOTAL_HEAP_SIZE]; // uc堆
 
-uint32_t _reboot_cookie __attribute__ ((section (".noinit"))); // 重启标识
+uint32_t _reboot_cookie __attribute__((section(".noinit"))); // 重启标识
 extern char _estack; // 栈顶 | provided by the linker script
-
 
 ODrive odrv{}; // ODrive设备对象
 
-
 ConfigManager config_manager; // 配置管理器
 
-class StatusLedController {
+class StatusLedController
+{
 public:
     void update(); // 更新主状态
 };
@@ -39,23 +38,20 @@ public:
 StatusLedController status_led_controller; // 状态指示灯控制器
 
 // 更新状态(指示灯)
-void StatusLedController::update() {
+void StatusLedController::update()
+{
 #if HW_VERSION_MAJOR == 4
     uint32_t t = HAL_GetTick(); // 取自 HAL_GetTick()
 
     // is_booting 表示是否启动中，axis 表示轴
-    bool is_booting = std::any_of(axes.begin(), axes.end(), [](Axis& axis){
-        return axis.current_state_ == Axis::AXIS_STATE_UNDEFINED;
-    });
+    bool is_booting = std::any_of(axes.begin(), axes.end(), [](Axis &axis) { return axis.current_state_ == Axis::AXIS_STATE_UNDEFINED; });
 
     if (is_booting) {
         return;
     }
 
     // is_armed 表示功率输出是否已使能，axis 表示轴
-    bool is_armed = std::any_of(axes.begin(), axes.end(), [](Axis& axis){
-        return axis.motor_.is_armed_;
-    });
+    bool is_armed = std::any_of(axes.begin(), axes.end(), [](Axis &axis) { return axis.motor_.is_armed_; });
     bool any_error = odrv.any_error(); // 任一错误
 
     if (is_armed) { // 柔性呼吸led
@@ -63,7 +59,8 @@ void StatusLedController::update() {
         const uint32_t period_ms = 256; // 周期毫秒
         const uint8_t min_brightness = 0; // 最小亮度
         const uint8_t max_brightness = 255; // 最大亮度
-        uint32_t brightness = std::abs((int32_t)(t % period_ms) - (int32_t)(period_ms / 2)) * (max_brightness - min_brightness) / (period_ms / 2) + min_brightness; // 亮度
+        uint32_t brightness = std::abs((int32_t)(t % period_ms) - (int32_t)(period_ms / 2)) * (max_brightness - min_brightness) / (period_ms / 2) +
+                              min_brightness; // 亮度
         brightness = (brightness * brightness) >> 8; // eye response very roughly sqrt
         status_led.set_color(rgb_t{(uint8_t)(any_error ? brightness / 2 : 0), (uint8_t)brightness, 0});
     } else if (any_error) {
@@ -71,7 +68,8 @@ void StatusLedController::update() {
         const uint32_t period_ms = 1024; // 周期毫秒
         const uint8_t min_brightness = 0; // 最小亮度
         const uint8_t max_brightness = 255; // 最大亮度
-        uint32_t brightness = std::abs((int32_t)(t % period_ms) - (int32_t)(period_ms / 2)) * (max_brightness - min_brightness) / (period_ms / 2) + min_brightness; // 亮度
+        uint32_t brightness = std::abs((int32_t)(t % period_ms) - (int32_t)(period_ms / 2)) * (max_brightness - min_brightness) / (period_ms / 2) +
+                              min_brightness; // 亮度
         brightness = (brightness * brightness) >> 8; // eye response very roughly sqrt
         status_led.set_color(rgb_t{(uint8_t)brightness, 0, 0});
     } else {
@@ -79,7 +77,8 @@ void StatusLedController::update() {
         const uint32_t period_ms = 4096; // 周期毫秒
         const uint8_t min_brightness = 50; // 最小亮度
         const uint8_t max_brightness = 160; // 最大亮度
-        uint32_t brightness = std::abs((int32_t)(t % period_ms) - (int32_t)(period_ms / 2)) * (max_brightness - min_brightness) / (period_ms / 2) + min_brightness; // 亮度
+        uint32_t brightness = std::abs((int32_t)(t % period_ms) - (int32_t)(period_ms / 2)) * (max_brightness - min_brightness) / (period_ms / 2) +
+                              min_brightness; // 亮度
         brightness = (brightness * brightness) >> 8; // eye response very roughly sqrt
         status_led.set_color(rgb_t{0, 0, (uint8_t)brightness});
     }
@@ -87,51 +86,41 @@ void StatusLedController::update() {
 }
 
 // 加载flash里的配置参数
-static bool config_read_all() {
-    bool success = board_read_config() &&
-           config_manager.read(&odrv.config_) && // odrive/can
-           config_manager.read(&odrv.can_.config_); // 从非易失存储中读取所有配置到 RAM
+static bool config_read_all()
+{
+    bool success = board_read_config() && config_manager.read(&odrv.config_) && // odrive/can
+                   config_manager.read(&odrv.can_.config_); // 从非易失存储中读取所有配置到 RAM
 
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
-        success = config_manager.read(&encoders[i].config_) &&
-                  config_manager.read(&axes[i].sensorless_estimator_.config_) &&
-                  config_manager.read(&axes[i].controller_.config_) &&
-                  config_manager.read(&axes[i].trap_traj_.config_) &&
-                  config_manager.read(&axes[i].min_endstop_.config_) &&
-                  config_manager.read(&axes[i].max_endstop_.config_) &&
-                  config_manager.read(&axes[i].mechanical_brake_.config_) &&
-                  config_manager.read(&motors[i].config_) &&
-                  config_manager.read(&motors[i].fet_thermistor_.config_) &&
-                  config_manager.read(&motors[i].motor_thermistor_.config_) &&
+        success = config_manager.read(&encoders[i].config_) && config_manager.read(&axes[i].sensorless_estimator_.config_) &&
+                  config_manager.read(&axes[i].controller_.config_) && config_manager.read(&axes[i].trap_traj_.config_) &&
+                  config_manager.read(&axes[i].min_endstop_.config_) && config_manager.read(&axes[i].max_endstop_.config_) &&
+                  config_manager.read(&axes[i].mechanical_brake_.config_) && config_manager.read(&motors[i].config_) &&
+                  config_manager.read(&motors[i].fet_thermistor_.config_) && config_manager.read(&motors[i].motor_thermistor_.config_) &&
                   config_manager.read(&axes[i].config_);
     }
     return success;
 }
 
 // 配置存下flash
-static bool config_write_all() {
-    bool success = board_write_config() &&
-           config_manager.write(&odrv.config_) &&
-           config_manager.write(&odrv.can_.config_);
+static bool config_write_all()
+{
+    bool success = board_write_config() && config_manager.write(&odrv.config_) && config_manager.write(&odrv.can_.config_);
 
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
-        success = config_manager.write(&encoders[i].config_) &&
-                  config_manager.write(&axes[i].sensorless_estimator_.config_) &&
-                  config_manager.write(&axes[i].controller_.config_) &&
-                  config_manager.write(&axes[i].trap_traj_.config_) &&
-                  config_manager.write(&axes[i].min_endstop_.config_) &&
-                  config_manager.write(&axes[i].max_endstop_.config_) &&
-                  config_manager.write(&axes[i].mechanical_brake_.config_) &&
-                  config_manager.write(&motors[i].config_) &&
-                  config_manager.write(&motors[i].fet_thermistor_.config_) &&
-                  config_manager.write(&motors[i].motor_thermistor_.config_) &&
+        success = config_manager.write(&encoders[i].config_) && config_manager.write(&axes[i].sensorless_estimator_.config_) &&
+                  config_manager.write(&axes[i].controller_.config_) && config_manager.write(&axes[i].trap_traj_.config_) &&
+                  config_manager.write(&axes[i].min_endstop_.config_) && config_manager.write(&axes[i].max_endstop_.config_) &&
+                  config_manager.write(&axes[i].mechanical_brake_.config_) && config_manager.write(&motors[i].config_) &&
+                  config_manager.write(&motors[i].fet_thermistor_.config_) && config_manager.write(&motors[i].motor_thermistor_.config_) &&
                   config_manager.write(&axes[i].config_);
     }
     return success;
 }
 
 // 清配置
-static void config_clear_all() {
+static void config_clear_all()
+{
     odrv.config_ = {};
     odrv.can_.config_ = {};
 
@@ -152,37 +141,32 @@ static void config_clear_all() {
 }
 
 // 配置应用全部
-static bool config_apply_all() {
+static bool config_apply_all()
+{
     bool success = odrv.can_.apply_config(); // 操作是否成功
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
-        success = encoders[i].apply_config(motors[i].config_.motor_type)
-               && axes[i].controller_.apply_config()
-               && axes[i].min_endstop_.apply_config()
-               && axes[i].max_endstop_.apply_config()
-               && motors[i].apply_config()
-               && motors[i].motor_thermistor_.apply_config()
-               && axes[i].apply_config();
+        success = encoders[i].apply_config(motors[i].config_.motor_type) && axes[i].controller_.apply_config() &&
+                  axes[i].min_endstop_.apply_config() && axes[i].max_endstop_.apply_config() && motors[i].apply_config() &&
+                  motors[i].motor_thermistor_.apply_config() && axes[i].apply_config();
     }
     return success;
 }
 
 // 将配置写入flash
-bool ODrive::save_configuration(void) {
+bool ODrive::save_configuration(void)
+{
     bool success;
 
-    CRITICAL_SECTION() {
-        bool any_armed = std::any_of(axes.begin(), axes.end(),
-            [](auto& axis){ return axis.motor_.is_armed_; });
+    CRITICAL_SECTION()
+    {
+        bool any_armed = std::any_of(axes.begin(), axes.end(), [](auto &axis) { return axis.motor_.is_armed_; });
         if (any_armed) {
             return false;
         }
 
         size_t config_size = 0; // 配置大小
-        success = config_manager.prepare_store()
-               && config_write_all()
-               && config_manager.start_store(&config_size)
-               && config_write_all()
-               && config_manager.finish_store();// 完成存储
+        success = config_manager.prepare_store() && config_write_all() && config_manager.start_store(&config_size) && config_write_all() &&
+                  config_manager.finish_store(); // 完成存储
 
         // FIXME: during save_configuration we might miss some interrupts
         // because the CPU gets halted during a flash erase. Missing events
@@ -195,7 +179,8 @@ bool ODrive::save_configuration(void) {
 }
 
 // 擦除已保存的配置
-void ODrive::erase_configuration(void) {
+void ODrive::erase_configuration(void)
+{
     NVM_erase();
 
     // FIXME: this reboot is a workaround because we don't want the next save_configuration
@@ -207,50 +192,51 @@ void ODrive::erase_configuration(void) {
 }
 
 // 进入DFU模式
-void ODrive::enter_dfu_mode() {
+void ODrive::enter_dfu_mode()
+{
     if ((hw_version_major_ == 3) && (hw_version_minor_ >= 5)) {
-        __asm volatile ("CPSID I\n\t":::"memory"); // disable interrupts
+        __asm volatile("CPSID I\n\t" ::: "memory"); // disable interrupts
         _reboot_cookie = 0xDEADBEEF;
         NVIC_SystemReset();
     } else {
         /*
-        * DFU mode is only allowed on board version >= 3.5 because it can burn
-        * the brake resistor FETs on older boards.
-        * If you really want to use it on an older board, add 3.3k pull-down resistors
-        * to the AUX_L and AUX_H signals and _only then_ uncomment these lines.
-        */
+         * DFU mode is only allowed on board version >= 3.5 because it can burn
+         * the brake resistor FETs on older boards.
+         * If you really want to use it on an older board, add 3.3k pull-down resistors
+         * to the AUX_L and AUX_H signals and _only then_ uncomment these lines.
+         */
         //__asm volatile ("CPSID I\n\t":::"memory"); // disable interrupts
         //_reboot_cookie = 0xDEADFE75;
-        //NVIC_SystemReset();
+        // NVIC_SystemReset();
     }
 }
 
 // 系统错误汇总
-bool ODrive::any_error() {
-    return error_ != ODrive::ERROR_NONE
-        || std::any_of(axes.begin(), axes.end(), [](Axis& axis){
-            return axis.error_ != Axis::ERROR_NONE
-                || axis.motor_.error_ != Motor::ERROR_NONE
-                || axis.sensorless_estimator_.error_ != SensorlessEstimator::ERROR_NONE
-                || axis.encoder_.error_ != Encoder::ERROR_NONE
-                || axis.controller_.error_ != Controller::ERROR_NONE;
-        });
+bool ODrive::any_error()
+{
+    return error_ != ODrive::ERROR_NONE || std::any_of(axes.begin(), axes.end(), [](Axis &axis) {
+               return axis.error_ != Axis::ERROR_NONE || axis.motor_.error_ != Motor::ERROR_NONE ||
+                      axis.sensorless_estimator_.error_ != SensorlessEstimator::ERROR_NONE || axis.encoder_.error_ != Encoder::ERROR_NONE ||
+                      axis.controller_.error_ != Controller::ERROR_NONE;
+           });
 }
 
 // 驱动故障码
-uint64_t ODrive::get_drv_fault() {
+uint64_t ODrive::get_drv_fault()
+{
 #if AXIS_COUNT == 1
     return motors[0].gate_driver_.get_error();
 #elif AXIS_COUNT == 2
     return (uint64_t)motors[0].gate_driver_.get_error() | ((uint64_t)motors[1].gate_driver_.get_error() << 32ULL);
 #else
-    #error "not supported"
+#error "not supported"
 #endif
 }
 
 // 清除已记录的故障
-void ODrive::clear_errors() {
-    for (auto& axis: axes) {
+void ODrive::clear_errors()
+{
+    for (auto &axis : axes) {
         axis.motor_.error_ = Motor::ERROR_NONE;
         axis.controller_.error_ = Controller::ERROR_NONE;
         axis.sensorless_estimator_.error_ = SensorlessEstimator::ERROR_NONE;
@@ -267,28 +253,32 @@ void ODrive::clear_errors() {
 extern "C" {
 
 // 处理FreeRTOS任务栈溢出，pxTask 为px任务，pcTaskName 表示程序计数器任务名称
-void vApplicationStackOverflowHook(xTaskHandle *pxTask, signed portCHAR *pcTaskName) {
-    for(auto& axis: axes){
+void vApplicationStackOverflowHook(xTaskHandle *pxTask, signed portCHAR *pcTaskName)
+{
+    for (auto &axis : axes) {
         axis.motor_.disarm();
     }
     safety_critical_disarm_brake_resistor();
-    for (;;); // TODO: safe action
+    for (;;)
+        ; // TODO: safe action
 }
 
 // 在FreeRTOS空闲任务中执行
-void vApplicationIdleHook(void) {
+void vApplicationIdleHook(void)
+{
     if (odrv.system_stats_.fully_booted) {
         odrv.system_stats_.uptime = xTaskGetTickCount();
         odrv.system_stats_.min_heap_space = xPortGetMinimumEverFreeHeapSize();
 
         uint32_t min_stack_space[AXIS_COUNT]; // 最小栈空间
-        std::transform(axes.begin(), axes.end(), std::begin(min_stack_space), [](auto& axis) { return uxTaskGetStackHighWaterMark(axis.thread_id_) * sizeof(StackType_t); });
+        std::transform(axes.begin(), axes.end(), std::begin(min_stack_space),
+                       [](auto &axis) { return uxTaskGetStackHighWaterMark(axis.thread_id_) * sizeof(StackType_t); });
         odrv.system_stats_.max_stack_usage_axis = axes[0].stack_size_ - *std::min_element(std::begin(min_stack_space), std::end(min_stack_space));
         odrv.system_stats_.max_stack_usage_usb = stack_size_usb_thread - uxTaskGetStackHighWaterMark(usb_thread) * sizeof(StackType_t);
         odrv.system_stats_.max_stack_usage_uart = stack_size_uart_thread - uxTaskGetStackHighWaterMark(uart_thread) * sizeof(StackType_t);
         odrv.system_stats_.max_stack_usage_startup = stack_size_default_task - uxTaskGetStackHighWaterMark(defaultTaskHandle) * sizeof(StackType_t);
         odrv.system_stats_.max_stack_usage_can = odrv.can_.stack_size_ - uxTaskGetStackHighWaterMark(odrv.can_.thread_id_) * sizeof(StackType_t);
-        odrv.system_stats_.max_stack_usage_analog =  stack_size_analog_thread - uxTaskGetStackHighWaterMark(analog_thread) * sizeof(StackType_t);
+        odrv.system_stats_.max_stack_usage_analog = stack_size_analog_thread - uxTaskGetStackHighWaterMark(analog_thread) * sizeof(StackType_t);
 
         odrv.system_stats_.stack_size_axis = axes[0].stack_size_;
         odrv.system_stats_.stack_size_usb = stack_size_usb_thread;
@@ -311,11 +301,12 @@ void vApplicationIdleHook(void) {
 
 /**
  * @brief Runs system-level checks that need to be as real-time as possible.
- * 
+ *
  * This function is called after every current measurement of every motor.
  * It should finish as quickly as possible.
  */
-void ODrive::do_fast_checks() { // 严重过压/欠压处理
+void ODrive::do_fast_checks()
+{ // 严重过压/欠压处理
     if (!(vbus_voltage >= config_.dc_bus_undervoltage_trip_level))
         disarm_with_error(ERROR_DC_BUS_UNDER_VOLTAGE);
     if (!(vbus_voltage <= config_.dc_bus_overvoltage_trip_level))
@@ -329,9 +320,11 @@ void ODrive::do_fast_checks() { // 严重过压/欠压处理
  * unsafe to run power through the system in general.
  */
 // 记录故障并关闭功率输出
-void ODrive::disarm_with_error(Error error) {
-    CRITICAL_SECTION() { 
-        for (auto& axis: axes) {
+void ODrive::disarm_with_error(Error error)
+{
+    CRITICAL_SECTION()
+    {
+        for (auto &axis : axes) {
             axis.motor_.disarm_with_error(Motor::ERROR_SYSTEM_LEVEL);
         }
         safety_critical_disarm_brake_resistor();
@@ -341,11 +334,11 @@ void ODrive::disarm_with_error(Error error) {
 
 /**
  * @brief Runs the periodic sampling tasks
- * 
+ *
  * All components that need to sample real-world data should do it in this
  * function as it runs on a high interrupt priority and provides lowest possible
  * timing jitter.
- * 
+ *
  * All function called from this function should adhere to the following rules:
  *  - Try to use the same number of CPU cycles in every iteration.
  *    (reason: Tasks that run later in the function still want lowest possible timing jitter)
@@ -353,149 +346,148 @@ void ODrive::disarm_with_error(Error error) {
  *    (reason: The interrupt blocks other important interrupts (TODO: which ones?))
  *  - Not call any FreeRTOS functions.
  *    (reason: The interrupt priority is higher than the max allowed priority for syscalls)
- * 
+ *
  * Time consuming and undeterministic logic/arithmetic should live on
  * control_loop_cb() instead.
  */
-void ODrive::sampling_cb() {
+void ODrive::sampling_cb()
+{
     // 增量编码器：读取 TIM CNT。
     // 霍尔编码器：数字 GPIO 状态已经由 GPIO 捕获逻辑记录。
     // SIN/COS：读取 ADC 电压。
     // SPI 绝对值编码器：启动 SPI 传输
     n_evt_sampling_++;
 
-    MEASURE_TIME(task_times_.sampling) {
-        for (auto& axis: axes) {
+    MEASURE_TIME(task_times_.sampling)
+    {
+        for (auto &axis : axes) {
             axis.encoder_.sample_now();
         }
     }
 }
 
-namespace {
+namespace
+{
 
-template<typename... Ports>
-inline void reset_outputs(Ports&... ports) {
+template <typename... Ports> inline void reset_outputs(Ports &...ports)
+{
     (ports.reset(), ...);
 }
 
-template<typename... Updates>
-constexpr auto axis_component_list(Updates... updates) {
-    return [=](Axis& axis, uint32_t timestamp) {
-        (updates(axis, timestamp), ...);
-    };
+template <typename... Updates> constexpr auto axis_component_list(Updates... updates)
+{
+    return [=](Axis &axis, uint32_t timestamp) { (updates(axis, timestamp), ...); };
 }
 
 // Run this list for every axis before any controller consumes encoder estimates.
 constexpr auto update_axis_feedback = axis_component_list(
-    [](Axis& axis, uint32_t) {
-        MEASURE_TIME(axis.task_times_.thermistor_update) { // lambda函数
+    [](Axis &axis, uint32_t) {
+        MEASURE_TIME(axis.task_times_.thermistor_update)
+        { // lambda函数
             axis.motor_.fet_thermistor_.update(); // MOS温度滤波值
             axis.motor_.motor_thermistor_.update(); // 电机温度滤波值
         }
     },
-    [](Axis& axis, uint32_t) {
+    [](Axis &axis, uint32_t) {
         MEASURE_TIME(axis.task_times_.encoder_update)
-            axis.encoder_.update(); // 编码器更新
+        axis.encoder_.update(); // 编码器更新
     });
 
 // List components in the order their outputs are consumed within an iteration.
 constexpr auto update_axis_control = axis_component_list(
-    [](Axis& axis, uint32_t) {
+    [](Axis &axis, uint32_t) {
         MEASURE_TIME(axis.task_times_.sensorless_estimator_update)
-            axis.sensorless_estimator_.update(); // 无感电角度及速度估算
+        axis.sensorless_estimator_.update(); // 无感电角度及速度估算
     },
-    [](Axis& axis, uint32_t) {
-        MEASURE_TIME(axis.task_times_.controller_update) {
+    [](Axis &axis, uint32_t) {
+        MEASURE_TIME(axis.task_times_.controller_update)
+        {
             if (!axis.controller_.update()) { // 转矩计算(位置、速度、转矩前馈T=J*a、转矩补偿T_cog)
                 axis.error_ |= Axis::ERROR_CONTROLLER_FAILED;
             }
         }
     },
-    [](Axis& axis, uint32_t timestamp) {
+    [](Axis &axis, uint32_t timestamp) {
         MEASURE_TIME(axis.task_times_.open_loop_controller_update)
-            axis.open_loop_controller_.update(timestamp); // 开环拖动(相位、目标Ud,Id值、电角速度)
+        axis.open_loop_controller_.update(timestamp); // 开环拖动(相位、目标Ud,Id值、电角速度)
     },
-    [](Axis& axis, uint32_t timestamp) {
+    [](Axis &axis, uint32_t timestamp) {
         // Uses the controller torque and encoder phase velocity.
         MEASURE_TIME(axis.task_times_.motor_update)
-            axis.motor_.update(timestamp); // 目标力矩->dq 轴电流目标
+        axis.motor_.update(timestamp); // 目标力矩->dq 轴电流目标
     },
-    [](Axis& axis, uint32_t timestamp) {
+    [](Axis &axis, uint32_t timestamp) {
         // Consumes the setpoints and phase estimates produced earlier in the loop.
         MEASURE_TIME(axis.task_times_.current_controller_update)
-            axis.motor_.current_control_.update(timestamp); // 更新FOC核心控制量
+        axis.motor_.current_control_.update(timestamp); // 更新FOC核心控制量
     });
 
 } // namespace
 
 /**
  * @brief Runs the periodic control loop.
- * 
+ *
  * This function is executed in a low priority interrupt context and is allowed
  * to call CMSIS functions.
- * 
+ *
  * Yet it runs at a higher priority than communication workloads.
- * 
+ *
  * @param update_cnt: The true count of update events (wrapping around at 16
  *        bits). This is used for timestamp calculation in the face of
  *        potentially missed timer update interrupts. Therefore this counter
  *        must not rely on any interrupts.
  */
 // 控制循环回调
-void ODrive::control_loop_cb(uint32_t timestamp) {
+void ODrive::control_loop_cb(uint32_t timestamp)
+{
     last_update_timestamp_ = timestamp;
     n_evt_control_loop_++;
 
-    MEASURE_TIME(task_times_.control_loop_misc) {
+    MEASURE_TIME(task_times_.control_loop_misc)
+    {
         // Reset all output ports so that we are certain about the freshness of
         // all values that we use.
         // If we forget to reset a value here the worst that can happen is that
         // this safety check doesn't work.
         // TODO: maybe we should add a check to output ports that prevents
         // double-setting the value.
-        for (auto& axis: axes) { // 数据复位
-            reset_outputs(
-                axis.acim_estimator_.slip_vel_, // 转差速度、定子相位及速度
-                axis.acim_estimator_.stator_phase_vel_,
-                axis.acim_estimator_.stator_phase_,
-                axis.controller_.torque_output_, // 目标力矩
-                axis.encoder_.phase_, // 位置、速度、电角度
-                axis.encoder_.phase_vel_,
-                axis.encoder_.pos_estimate_,
-                axis.encoder_.vel_estimate_,
-                axis.encoder_.pos_circular_,
-                axis.motor_.Vdq_setpoint_, // dq 轴目标电流、电压
-                axis.motor_.Idq_setpoint_,
-                axis.open_loop_controller_.Idq_setpoint_, // 开环电流、电压、相位
-                axis.open_loop_controller_.Vdq_setpoint_,
-                axis.open_loop_controller_.phase_,
-                axis.open_loop_controller_.phase_vel_,
-                axis.open_loop_controller_.total_distance_,
-                axis.sensorless_estimator_.phase_, // 无感估算角度、速度
-                axis.sensorless_estimator_.phase_vel_,
-                axis.sensorless_estimator_.vel_estimate_);
+        for (auto &axis : axes) { // 数据复位
+            reset_outputs(axis.acim_estimator_.slip_vel_, // 转差速度、定子相位及速度
+                          axis.acim_estimator_.stator_phase_vel_, axis.acim_estimator_.stator_phase_,
+                          axis.controller_.torque_output_, // 目标力矩
+                          axis.encoder_.phase_, // 位置、速度、电角度
+                          axis.encoder_.phase_vel_, axis.encoder_.pos_estimate_, axis.encoder_.vel_estimate_, axis.encoder_.pos_circular_,
+                          axis.motor_.Vdq_setpoint_, // dq 轴目标电流、电压
+                          axis.motor_.Idq_setpoint_,
+                          axis.open_loop_controller_.Idq_setpoint_, // 开环电流、电压、相位
+                          axis.open_loop_controller_.Vdq_setpoint_, axis.open_loop_controller_.phase_, axis.open_loop_controller_.phase_vel_,
+                          axis.open_loop_controller_.total_distance_,
+                          axis.sensorless_estimator_.phase_, // 无感估算角度、速度
+                          axis.sensorless_estimator_.phase_vel_, axis.sensorless_estimator_.vel_estimate_);
         }
 
         // 通信轮询与示波器数据更新
         uart_poll();
-        odrv.oscilloscope_.update();  // 事件触发捕获
+        odrv.oscilloscope_.update(); // 事件触发捕获
     }
 
     // 更新状态(指示灯)
-    for (auto& axis : axes) {
-        MEASURE_TIME(axis.task_times_.endstop_update) { 
+    for (auto &axis : axes) {
+        MEASURE_TIME(axis.task_times_.endstop_update)
+        {
             axis.min_endstop_.update();
             axis.max_endstop_.update();
         }
     }
 
     // 检查栅极驱动、MOS/PCB温度故障、看门狗
-    MEASURE_TIME(task_times_.control_loop_checks) {
-        for (auto& axis: axes) {
+    MEASURE_TIME(task_times_.control_loop_checks)
+    {
+        for (auto &axis : axes) {
             // look for errors at axis level and also all subcomponents
             bool checks_ok = axis.do_checks(timestamp);
 
-            // make sure the watchdog is being fed. 
+            // make sure the watchdog is being fed.
             bool watchdog_ok = axis.watchdog_check();
 
             if (!checks_ok || !watchdog_ok) {
@@ -505,19 +497,19 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
     }
 
     // 温度与编码器更新
-    for (auto& axis : axes) {
+    for (auto &axis : axes) {
         update_axis_feedback(axis, timestamp);
     }
 
     // Controller of either axis might use the encoder estimate of the other
     // axis so we process both encoders before we continue.
-    for (auto& axis : axes) {
+    for (auto &axis : axes) {
         update_axis_control(axis, timestamp);
     }
 
     // Tell the axis threads that the control loop has finished
     // 状态机任务
-    for (auto& axis: axes) {
+    for (auto &axis : axes) {
         if (axis.thread_id_) {
             osSignalSet(axis.thread_id_, 0x0001);
         }
@@ -529,50 +521,45 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
 
 /** @brief For diagnostics only */
 // 获取中断状态：中断是否正常触发、优先级配置是否合理
-uint32_t ODrive::get_interrupt_status(int32_t irqn) {
+uint32_t ODrive::get_interrupt_status(int32_t irqn)
+{
     if ((irqn < -14) || (irqn >= 240)) {
         return 0xffffffff;
     }
 
     // 优先级
-    uint8_t priority = (irqn < -12)
-        ? 0 // hard fault and NMI always have maximum priority
-        : NVIC_GetPriority((IRQn_Type)irqn);
+    uint8_t priority = (irqn < -12) ? 0 // hard fault and NMI always have maximum priority
+                                    : NVIC_GetPriority((IRQn_Type)irqn);
     uint32_t counter = GET_IRQ_COUNTER((IRQn_Type)irqn); // 计数器
     // 是否已启用
-    bool is_enabled = (irqn < 0)
-        ? true // processor interrupt vectors are always enabled
-        : NVIC->ISER[(((uint32_t)(int32_t)irqn) >> 5UL)] & (uint32_t)(1UL << (((uint32_t)(int32_t)irqn) & 0x1FUL));
-    
+    bool is_enabled = (irqn < 0) ? true // processor interrupt vectors are always enabled
+                                 : NVIC->ISER[(((uint32_t)(int32_t)irqn) >> 5UL)] & (uint32_t)(1UL << (((uint32_t)(int32_t)irqn) & 0x1FUL));
+
     return priority | ((counter & 0x7ffffff) << 8) | (is_enabled ? 0x80000000 : 0);
 }
 
 /** @brief For diagnostics only */
 // 获取DMA配置状态
-uint32_t ODrive::get_dma_status(uint8_t stream_num) {
+uint32_t ODrive::get_dma_status(uint8_t stream_num)
+{
     // 数据流
-    DMA_Stream_TypeDef* streams[] = {
-        DMA1_Stream0, DMA1_Stream1, DMA1_Stream2, DMA1_Stream3, DMA1_Stream4, DMA1_Stream5, DMA1_Stream6, DMA1_Stream7,
-        DMA2_Stream0, DMA2_Stream1, DMA2_Stream2, DMA2_Stream3, DMA2_Stream4, DMA2_Stream5, DMA2_Stream6, DMA2_Stream7
-    };
+    DMA_Stream_TypeDef *streams[] = {DMA1_Stream0, DMA1_Stream1, DMA1_Stream2, DMA1_Stream3, DMA1_Stream4, DMA1_Stream5, DMA1_Stream6, DMA1_Stream7,
+                                     DMA2_Stream0, DMA2_Stream1, DMA2_Stream2, DMA2_Stream3, DMA2_Stream4, DMA2_Stream5, DMA2_Stream6, DMA2_Stream7};
     if (stream_num >= 16) {
         return 0xffffffff;
     }
-    DMA_Stream_TypeDef* stream = streams[stream_num]; // 数据流
+    DMA_Stream_TypeDef *stream = streams[stream_num]; // 数据流
     // 是否复位
-    bool is_reset = (stream->CR == 0x00000000)
-                 && (stream->NDTR == 0x00000000)
-                 && (stream->PAR == 0x00000000)
-                 && (stream->M0AR == 0x00000000)
-                 && (stream->M1AR == 0x00000000)
-                 && (stream->FCR == 0x00000021);
+    bool is_reset = (stream->CR == 0x00000000) && (stream->NDTR == 0x00000000) && (stream->PAR == 0x00000000) && (stream->M0AR == 0x00000000) &&
+                    (stream->M1AR == 0x00000000) && (stream->FCR == 0x00000021);
     uint8_t channel = ((stream->CR & DMA_SxCR_CHSEL_Msk) >> DMA_SxCR_CHSEL_Pos); // 通道
     uint8_t priority = ((stream->CR & DMA_SxCR_PL_Msk) >> DMA_SxCR_PL_Pos); // 优先级
     return (is_reset ? 0 : 0x80000000) | ((channel & 0x7) << 2) | (priority & 0x3);
 }
 
 // 获取GPIO各状态
-uint32_t ODrive::get_gpio_states() {
+uint32_t ODrive::get_gpio_states()
+{
     // TODO: get values that were sampled synchronously with the control loop
     uint32_t val = 0; // 数值
 
@@ -585,15 +572,16 @@ uint32_t ODrive::get_gpio_states() {
 /**
  * @brief Main thread started from main().
  */
-static void rtos_main(void*) {
+static void rtos_main(void *)
+{
     // Init USB device
     MX_USB_DEVICE_Init();
 
     // Start ADC for temperature measurements and user measurements
     start_general_purpose_adc();
 
-    //osDelay(100);
-    // Init communications (this requires the axis objects to be constructed)
+    // osDelay(100);
+    //  Init communications (this requires the axis objects to be constructed)
     init_communication();
 
     // Start pwm-in compare modules
@@ -601,8 +589,8 @@ static void rtos_main(void*) {
     pwm0_input.init(); // PWM 输入比较
 
     // Set up the CS pins for absolute encoders (TODO: move to GPIO init switch statement)
-    for(auto& axis : axes){
-        if(axis.encoder_.config_.mode & Encoder::MODE_FLAG_ABS){
+    for (auto &axis : axes) {
+        if (axis.encoder_.config_.mode & Encoder::MODE_FLAG_ABS) {
             axis.encoder_.abs_spi_cs_pin_init();
         }
     }
@@ -611,17 +599,17 @@ static void rtos_main(void*) {
     // If this does not succeed, a fault will be raised and the idle loop will
     // periodically attempt to reinit the gate driver.
     // 栅极参数与初始温度估计
-    for(auto& axis: axes){
+    for (auto &axis : axes) {
         axis.motor_.setup();
     }
 
     // 编码器硬件bsp
-    for(auto& axis: axes){
+    for (auto &axis : axes) {
         axis.encoder_.setup();
     }
 
     // 建立感应电机估算器数据连接
-    for(auto& axis: axes){
+    for (auto &axis : axes) {
         axis.acim_estimator_.idq_src_.connect_to(&axis.motor_.Idq_setpoint_);
     }
 
@@ -636,16 +624,14 @@ static void rtos_main(void*) {
 
     for (size_t i = 0; i < 2000; ++i) {
         // motors_ready 表示电机就绪，axis 表示轴
-        bool motors_ready = std::all_of(axes.begin(), axes.end(), [](auto& axis) {
-            return axis.motor_.current_meas_.has_value();
-        });
+        bool motors_ready = std::all_of(axes.begin(), axes.end(), [](auto &axis) { return axis.motor_.current_meas_.has_value(); });
         if (motors_ready) {
             break;
         }
         osDelay(1);
     }
 
-    for (auto& axis: axes) {
+    for (auto &axis : axes) {
         axis.sensorless_estimator_.error_ &= ~SensorlessEstimator::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
     }
 
@@ -668,24 +654,25 @@ static void rtos_main(void*) {
  * initializers.
  * This function gets called from the startup assembly code.
  */
-extern "C" void early_start_checks(void) { // boodloader->app
-    if(_reboot_cookie == 0xDEADFE75) { // 延时后请求进入 DFU
+extern "C" void early_start_checks(void)
+{ // boodloader->app
+    if (_reboot_cookie == 0xDEADFE75) { // 延时后请求进入 DFU
         /* The STM DFU bootloader enables internal pull-up resistors on PB10 (AUX_H)
-        * and PB11 (AUX_L), thereby causing shoot-through on the brake resistor
-        * FETs and obliterating them unless external 3.3k pull-down resistors are
-        * present. Pull-downs are only present on ODrive 3.5 or newer.
-        * On older boards we disable DFU by default but if the user insists
-        * there's only one thing left that might save it: time.
-        * The brake resistor gate driver needs a certain 10V supply (GVDD) to
-        * make it work. This voltage is supplied by the motor gate drivers which get
-        * disabled at system reset. So over time GVDD voltage _should_ below
-        * dangerous levels. This is completely handwavy and should not be relied on
-        * so you are on your own on if you ignore this warning.
-        *
-        * This loop takes 5 cycles per iteration and at this point the system runs
-        * on the internal 16MHz RC oscillator so the delay is about 2 seconds.
-        */
-    
+         * and PB11 (AUX_L), thereby causing shoot-through on the brake resistor
+         * FETs and obliterating them unless external 3.3k pull-down resistors are
+         * present. Pull-downs are only present on ODrive 3.5 or newer.
+         * On older boards we disable DFU by default but if the user insists
+         * there's only one thing left that might save it: time.
+         * The brake resistor gate driver needs a certain 10V supply (GVDD) to
+         * make it work. This voltage is supplied by the motor gate drivers which get
+         * disabled at system reset. So over time GVDD voltage _should_ below
+         * dangerous levels. This is completely handwavy and should not be relied on
+         * so you are on your own on if you ignore this warning.
+         *
+         * This loop takes 5 cycles per iteration and at this point the system runs
+         * on the internal 16MHz RC oscillator so the delay is about 2 seconds.
+         */
+
         for (size_t i = 0; i < (16000000UL / 5UL * 2UL); ++i) {
             __NOP();
         }
@@ -695,8 +682,8 @@ extern "C" void early_start_checks(void) { // boodloader->app
     /* We could jump to the bootloader directly on demand without rebooting
     but that requires us to reset several peripherals and interrupts for it
     to function correctly. Therefore it's easier to just reset the entire chip. */
-    if(_reboot_cookie == 0xDEADBEEF) {
-        _reboot_cookie = 0xCAFEFEED;  //Reset bootloader trigger
+    if (_reboot_cookie == 0xDEADBEEF) {
+        _reboot_cookie = 0xCAFEFEED; // Reset bootloader trigger
         __set_MSP((uintptr_t)&_estack);
         // http://www.st.com/content/ccc/resource/technical/document/application_note/6a/17/92/02/58/98/45/0c/CD00264379.pdf/files/CD00264379.pdf
         void (*builtin_bootloader)(void) = (void (*)(void))(*((uint32_t *)0x1FFF0004)); // 内置引导程序
@@ -706,7 +693,7 @@ extern "C" void early_start_checks(void) { // boodloader->app
     /* The bootloader might fail to properly clean up after itself,
     so if we're not sure that the system is in a clean state we
     just reset it again */
-    if(_reboot_cookie != 42) { // 	正常启动标志
+    if (_reboot_cookie != 42) { // 	正常启动标志
         _reboot_cookie = 42;
         NVIC_SystemReset();
     }
@@ -715,7 +702,8 @@ extern "C" void early_start_checks(void) { // boodloader->app
 /**
  * @brief Main entry point called from assembly startup code.
  */
-extern "C" int main(void) {
+extern "C" int main(void)
+{
     // This procedure of building a USB serial number should be identical
     // to the way the STM's built-in USB bootloader does it. This means
     // that the device will have the same serial number in normal and DFU mode.
@@ -727,7 +715,7 @@ extern "C" int main(void) {
 
     uint64_t val = serial_number; // 数值
     for (size_t i = 0; i < 12; ++i) {
-        serial_number_str[i] = "0123456789ABCDEF"[(val >> (48-4)) & 0xf];
+        serial_number_str[i] = "0123456789ABCDEF"[(val >> (48 - 4)) & 0xf];
         val <<= 4;
     }
     serial_number_str[12] = 0;
@@ -739,10 +727,8 @@ extern "C" int main(void) {
     // since the flash interface must be initialized and before board_init()
     // since board initialization can depend on the config.
     size_t config_size = 0;
-    bool success = config_manager.start_load()
-            && config_read_all()
-            && config_manager.finish_load(&config_size)
-            && config_apply_all(); // 加载flash配置参数
+    bool success =
+        config_manager.start_load() && config_read_all() && config_manager.finish_load(&config_size) && config_apply_all(); // 加载flash配置参数
     if (success) {
         odrv.user_config_loaded_ = config_size;
     } else { // 失败->默认配置
@@ -750,14 +736,13 @@ extern "C" int main(void) {
         config_apply_all();
     }
 
-    odrv.misconfigured_ = odrv.misconfigured_
-            || (odrv.config_.enable_uart_a && !uart_a)
-            || (odrv.config_.enable_uart_b && !uart_b)
-            || (odrv.config_.enable_uart_c && !uart_c);
+    odrv.misconfigured_ = odrv.misconfigured_ || (odrv.config_.enable_uart_a && !uart_a) || (odrv.config_.enable_uart_b && !uart_b) ||
+                          (odrv.config_.enable_uart_c && !uart_c);
 
     // Init board-specific peripherals
     if (!board_init()) {
-        for (;;); // TODO: handle properly
+        for (;;)
+            ; // TODO: handle properly
     }
 
     // Init GPIOs according to their configured mode
@@ -773,17 +758,12 @@ extern "C" int main(void) {
         GPIO_InitStruct.Pin = get_gpio(i).pin_mask_;
 
         // Set Alternate Function setting for this GPIO mode
-        if (mode == ODriveIntf::GPIO_MODE_DIGITAL ||
-            mode == ODriveIntf::GPIO_MODE_DIGITAL_PULL_UP ||
-            mode == ODriveIntf::GPIO_MODE_DIGITAL_PULL_DOWN ||
-            mode == ODriveIntf::GPIO_MODE_MECH_BRAKE ||
-            mode == ODriveIntf::GPIO_MODE_STATUS ||
+        if (mode == ODriveIntf::GPIO_MODE_DIGITAL || mode == ODriveIntf::GPIO_MODE_DIGITAL_PULL_UP ||
+            mode == ODriveIntf::GPIO_MODE_DIGITAL_PULL_DOWN || mode == ODriveIntf::GPIO_MODE_MECH_BRAKE || mode == ODriveIntf::GPIO_MODE_STATUS ||
             mode == ODriveIntf::GPIO_MODE_ANALOG_IN) {
             GPIO_InitStruct.Alternate = 0;
         } else {
-            auto it = std::find_if(
-                    alternate_functions[i].begin(), alternate_functions[i].end(),
-                    [mode](auto a) { return a.mode == mode; });
+            auto it = std::find_if(alternate_functions[i].begin(), alternate_functions[i].end(), [mode](auto a) { return a.mode == mode; });
 
             if (it == alternate_functions[i].end()) {
                 odrv.misconfigured_ = true; // this GPIO doesn't support the selected mode
@@ -793,101 +773,101 @@ extern "C" int main(void) {
         }
 
         switch (mode) {
-            case ODriveIntf::GPIO_MODE_DIGITAL: {
-                GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_DIGITAL_PULL_UP: {
-                GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-                GPIO_InitStruct.Pull = GPIO_PULLUP;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_DIGITAL_PULL_DOWN: {
-                GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-                GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_ANALOG_IN: {
-                GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-            } break;
-            case ODriveIntf::GPIO_MODE_UART_A: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = (i == 0) ? GPIO_PULLDOWN : GPIO_PULLUP; // this is probably swapped but imitates old behavior
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-                if (!odrv.config_.enable_uart_a) {
-                    odrv.misconfigured_ = true;
-                }
-            } break;
-            case ODriveIntf::GPIO_MODE_UART_B: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = (i == 0) ? GPIO_PULLDOWN : GPIO_PULLUP; // this is probably swapped but imitates old behavior
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-                if (!odrv.config_.enable_uart_b) {
-                    odrv.misconfigured_ = true;
-                }
-            } break;
-            case ODriveIntf::GPIO_MODE_UART_C: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = (i == 0) ? GPIO_PULLDOWN : GPIO_PULLUP; // this is probably swapped but imitates old behavior
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-                if (!odrv.config_.enable_uart_c) {
-                    odrv.misconfigured_ = true;
-                }
-            } break;
-            case ODriveIntf::GPIO_MODE_CAN_A: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-                if (!odrv.config_.enable_can_a) {
-                    odrv.misconfigured_ = true;
-                }
-            } break;
-            case ODriveIntf::GPIO_MODE_I2C_A: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
-                GPIO_InitStruct.Pull = GPIO_PULLUP;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-                if (!odrv.config_.enable_i2c_a) {
-                    odrv.misconfigured_ = true;
-                }
-            } break;
-            //case ODriveIntf::GPIO_MODE_SPI_A: { // TODO
-            //} break;
-            case ODriveIntf::GPIO_MODE_PWM: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_ENC0: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_ENC1: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_ENC2: {
-                GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_MECH_BRAKE: {
-                GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            case ODriveIntf::GPIO_MODE_STATUS: {
-                GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-                GPIO_InitStruct.Pull = GPIO_NOPULL;
-                GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-            } break;
-            default: {
+        case ODriveIntf::GPIO_MODE_DIGITAL: {
+            GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_DIGITAL_PULL_UP: {
+            GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+            GPIO_InitStruct.Pull = GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_DIGITAL_PULL_DOWN: {
+            GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+            GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_ANALOG_IN: {
+            GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+        } break;
+        case ODriveIntf::GPIO_MODE_UART_A: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = (i == 0) ? GPIO_PULLDOWN : GPIO_PULLUP; // this is probably swapped but imitates old behavior
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+            if (!odrv.config_.enable_uart_a) {
                 odrv.misconfigured_ = true;
-                continue;
             }
+        } break;
+        case ODriveIntf::GPIO_MODE_UART_B: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = (i == 0) ? GPIO_PULLDOWN : GPIO_PULLUP; // this is probably swapped but imitates old behavior
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+            if (!odrv.config_.enable_uart_b) {
+                odrv.misconfigured_ = true;
+            }
+        } break;
+        case ODriveIntf::GPIO_MODE_UART_C: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = (i == 0) ? GPIO_PULLDOWN : GPIO_PULLUP; // this is probably swapped but imitates old behavior
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+            if (!odrv.config_.enable_uart_c) {
+                odrv.misconfigured_ = true;
+            }
+        } break;
+        case ODriveIntf::GPIO_MODE_CAN_A: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+            if (!odrv.config_.enable_can_a) {
+                odrv.misconfigured_ = true;
+            }
+        } break;
+        case ODriveIntf::GPIO_MODE_I2C_A: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
+            GPIO_InitStruct.Pull = GPIO_PULLUP;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+            if (!odrv.config_.enable_i2c_a) {
+                odrv.misconfigured_ = true;
+            }
+        } break;
+        // case ODriveIntf::GPIO_MODE_SPI_A: { // TODO
+        // } break;
+        case ODriveIntf::GPIO_MODE_PWM: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_ENC0: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_ENC1: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_ENC2: {
+            GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_MECH_BRAKE: {
+            GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        case ODriveIntf::GPIO_MODE_STATUS: {
+            GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+            GPIO_InitStruct.Pull = GPIO_NOPULL;
+            GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        } break;
+        default: {
+            odrv.misconfigured_ = true;
+            continue;
+        }
         }
 
         HAL_GPIO_Init(get_gpio(i).port_, &GPIO_InitStruct);
@@ -916,6 +896,7 @@ extern "C" int main(void) {
 
     // Start scheduler
     osKernelStart();
-    
-    for (;;);
+
+    for (;;)
+        ;
 }

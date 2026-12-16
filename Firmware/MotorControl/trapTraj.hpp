@@ -1,14 +1,15 @@
 #ifndef _TRAP_TRAJ_H
 #define _TRAP_TRAJ_H
 
-class TrapezoidalTrajectory {
+class TrapezoidalTrajectory
+{
 public:
     struct Config_t {
         float vel_limit = 2.0f; // 速度上限 [turn/s]
         float accel_limit = 0.5f; // 加速度限值 [turn/s^2]
         float decel_limit = 0.5f; // 减速度限值 [turn/s^2]
     };
-    
+
     struct Step_t {
         float Y; // 规划位置
         float Yd; // 规划轨迹的瞬时速度
@@ -21,7 +22,7 @@ public:
                          float Vmax, float Amax, float Dmax);
     Step_t eval(float t); // 按经过时间计算轨迹的位置、速度和加速度，t 表示相对轨迹起点的时间
 
-    Axis* axis_ = nullptr; // 轴 | set by Axis constructor
+    Axis *axis_ = nullptr; // 轴 | set by Axis constructor
     Config_t config_; // 配置
 
     float Xi_; // 起始位置

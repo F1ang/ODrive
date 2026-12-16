@@ -4,7 +4,7 @@
 struct GateDriverBase {
     /**
      * @brief Unlocks or locks the gate signals of the gate driver.
-     * 
+     *
      * While locked the PWM inputs are ignored and the switches are always in
      * OFF state.
      * Not all gate drivers implement this function and may return true even if

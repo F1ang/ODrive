@@ -20,7 +20,8 @@ const SPI_InitTypeDef Drv8301::spi_config_ = {
 };
 
 // 配置，requested_gain 表示请求的增益，actual_gain 表示实际增益
-bool Drv8301::config(float requested_gain, float* actual_gain) {
+bool Drv8301::config(float requested_gain, float *actual_gain)
+{
     // Calculate gain setting: Snap down to have equal or larger range as
     // requested or largest possible range otherwise
 
@@ -42,22 +43,19 @@ bool Drv8301::config(float requested_gain, float* actual_gain) {
 
     RegisterFile new_config; // 新配置
 
-    new_config.control_register_1 =
-          (21 << 6) // Overcurrent set to approximately 150A at 100degC. This may need tweaking.
-        | (0b01 << 4) // OCP_MODE: latch shut down
-        | (0b0 << 3) // 6x PWM mode
-        | (0b0 << 2) // don't reset latched faults
-        | (0b00 << 0); // gate-drive peak current: 1.7A
+    new_config.control_register_1 = (21 << 6) // Overcurrent set to approximately 150A at 100degC. This may need tweaking.
+                                    | (0b01 << 4) // OCP_MODE: latch shut down
+                                    | (0b0 << 3) // 6x PWM mode
+                                    | (0b0 << 2) // don't reset latched faults
+                                    | (0b00 << 0); // gate-drive peak current: 1.7A
 
-    new_config.control_register_2 =
-          (0b0 << 6) // OC_TOFF: cycle by cycle
-        | (0b00 << 4) // calibration off (normal operation)
-        | (gain_setting << 2) // select gain
-        | (0b00 << 0); // report both over temperature and over current on nOCTW pin
+    new_config.control_register_2 = (0b0 << 6) // OC_TOFF: cycle by cycle
+                                    | (0b00 << 4) // calibration off (normal operation)
+                                    | (gain_setting << 2) // select gain
+                                    | (0b00 << 0); // report both over temperature and over current on nOCTW pin
 
     // 寄存器相等
-    bool regs_equal = (regs_.control_register_1 == new_config.control_register_1)
-                   && (regs_.control_register_2 == new_config.control_register_2);
+    bool regs_equal = (regs_.control_register_1 == new_config.control_register_1) && (regs_.control_register_2 == new_config.control_register_2);
 
     if (!regs_equal) {
         regs_ = new_config;
@@ -69,7 +67,8 @@ bool Drv8301::config(float requested_gain, float* actual_gain) {
 }
 
 // 初始化驱动8301
-bool Drv8301::init() {
+bool Drv8301::init()
+{
     uint16_t val; // 数值
 
     if (state_ == kStateReady) {
@@ -86,12 +85,11 @@ bool Drv8301::init() {
 
     // Write current configuration
     // 已写入寄存器
-    bool wrote_regs = write_reg(kRegNameControl1, regs_.control_register_1)
-                       && write_reg(kRegNameControl1, regs_.control_register_1)
-                       && write_reg(kRegNameControl1, regs_.control_register_1)
-                       && write_reg(kRegNameControl1, regs_.control_register_1)
-                       && write_reg(kRegNameControl1, regs_.control_register_1) // the write operation tends to be ignored if only done once (not sure why)
-                       && write_reg(kRegNameControl2, regs_.control_register_2);
+    bool wrote_regs =
+        write_reg(kRegNameControl1, regs_.control_register_1) && write_reg(kRegNameControl1, regs_.control_register_1) &&
+        write_reg(kRegNameControl1, regs_.control_register_1) && write_reg(kRegNameControl1, regs_.control_register_1) &&
+        write_reg(kRegNameControl1, regs_.control_register_1) // the write operation tends to be ignored if only done once (not sure why)
+        && write_reg(kRegNameControl2, regs_.control_register_2);
     if (!wrote_regs) {
         return false;
     }
@@ -101,8 +99,8 @@ bool Drv8301::init() {
     state_ = kStateStartupChecks;
 
     // 是否读取寄存器
-    bool is_read_regs = read_reg(kRegNameControl1, &val) && (val == regs_.control_register_1)
-                      && read_reg(kRegNameControl2, &val) && (val == regs_.control_register_2);
+    bool is_read_regs = read_reg(kRegNameControl1, &val) && (val == regs_.control_register_1) && read_reg(kRegNameControl2, &val) &&
+                        (val == regs_.control_register_2);
     if (!is_read_regs) {
         return false;
     }
@@ -113,7 +111,8 @@ bool Drv8301::init() {
 
     // There could have been an nFAULT edge meanwhile. In this case we shouldn't
     // consider the driver ready.
-    CRITICAL_SECTION() {
+    CRITICAL_SECTION()
+    {
         if (state_ == kStateStartupChecks) {
             state_ = kStateReady;
         }
@@ -123,23 +122,25 @@ bool Drv8301::init() {
 }
 
 // 驱动器故障
-void Drv8301::do_checks() {
+void Drv8301::do_checks()
+{
     if (state_ != kStateUninitialized && !nfault_gpio_.read()) {
         state_ = kStateUninitialized;
     }
 }
 
 // 是否已就绪
-bool Drv8301::is_ready() {
+bool Drv8301::is_ready()
+{
     return state_ == kStateReady;
 }
 
 // 驱动芯片故障码
-Drv8301::FaultType_e Drv8301::get_error() {
+Drv8301::FaultType_e Drv8301::get_error()
+{
     uint16_t fault1, fault2; // fault1 表示故障1，fault2 表示故障2
 
-    if (!read_reg(kRegNameStatus1, &fault1) ||
-        !read_reg(kRegNameStatus2, &fault2)) {
+    if (!read_reg(kRegNameStatus1, &fault1) || !read_reg(kRegNameStatus2, &fault2)) {
         return (FaultType_e)0xffffffff;
     }
 
@@ -147,12 +148,13 @@ Drv8301::FaultType_e Drv8301::get_error() {
 }
 
 // 读取寄存器，regName 表示寄存器名称，data 表示数据
-bool Drv8301::read_reg(const RegName_e regName, uint16_t* data) {
+bool Drv8301::read_reg(const RegName_e regName, uint16_t *data)
+{
     tx_buf_ = build_ctrl_word(DRV8301_CtrlMode_Read, regName, 0);
     if (!spi_arbiter_->transfer(spi_config_, ncs_gpio_, (uint8_t *)(&tx_buf_), nullptr, 1, 1000)) {
         return false;
     }
-    
+
     delay_us(1);
 
     tx_buf_ = build_ctrl_word(DRV8301_CtrlMode_Read, regName, 0);
@@ -170,12 +172,13 @@ bool Drv8301::read_reg(const RegName_e regName, uint16_t* data) {
     if (data) {
         *data = rx_buf_ & 0x07FF;
     }
-    
+
     return true;
 }
 
 // 写入寄存器，regName 表示寄存器名称，data 表示数据
-bool Drv8301::write_reg(const RegName_e regName, const uint16_t data) {
+bool Drv8301::write_reg(const RegName_e regName, const uint16_t data)
+{
     // Do blocking write
     tx_buf_ = build_ctrl_word(DRV8301_CtrlMode_Write, regName, data);
     if (!spi_arbiter_->transfer(spi_config_, ncs_gpio_, (uint8_t *)(&tx_buf_), nullptr, 1, 1000)) {

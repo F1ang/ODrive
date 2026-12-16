@@ -1,7 +1,6 @@
 #ifndef __INTERFACE_USB_HPP
 #define __INTERFACE_USB_HPP
 
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -20,13 +19,13 @@ typedef struct {
 
 extern USBStats_t usb_stats_; // USB统计
 
-void usb_rx_process_packet(uint8_t *buf, uint32_t len, uint8_t endpoint_pair); // USB接收处理数据包，buf 表示缓冲区，len 表示长度，endpoint_pair 表示端点对
+void usb_rx_process_packet(uint8_t *buf, uint32_t len,
+                           uint8_t endpoint_pair); // USB接收处理数据包，buf 表示缓冲区，len 表示长度，endpoint_pair 表示端点对
 void start_usb_server(void); // 启动USB服务端
 
 #ifdef __cplusplus
 }
 #endif
-
 
 #ifdef __cplusplus
 #include <fibre/../../stream_utils.hpp>

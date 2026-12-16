@@ -3,33 +3,30 @@
 #include <board.h>
 
 // 电流与母线电压采样
-Motor::Error AlphaBetaFrameController::on_measurement(
-            std::optional<float> vbus_voltage,
-            std::optional<std::array<float, 3>> currents,
-            uint32_t input_timestamp) {
+Motor::Error AlphaBetaFrameController::on_measurement(std::optional<float> vbus_voltage, std::optional<std::array<float, 3>> currents,
+                                                      uint32_t input_timestamp)
+{
 
     std::optional<float2D> Ialpha_beta; // 静止坐标系中的α、β轴电流
-    
+
     if (currents.has_value()) {
         // Clarke transform
-        Ialpha_beta = {
-            (*currents)[0],
-            one_by_sqrt3 * ((*currents)[1] - (*currents)[2])
-        };
+        Ialpha_beta = {(*currents)[0], one_by_sqrt3 * ((*currents)[1] - (*currents)[2])};
     }
-    
+
     return on_measurement(vbus_voltage, Ialpha_beta, input_timestamp);
 }
 
 // SVPWM调制
 Motor::Error AlphaBetaFrameController::get_output(
-            // output_timestamp 表示预期输出生效时的定时器计数，pwm_timings 表示三相PWM边沿的归一化时刻
-            uint32_t output_timestamp, float (&pwm_timings)[3],
-            // 母线电流
-            std::optional<float>* ibus) {
+    // output_timestamp 表示预期输出生效时的定时器计数，pwm_timings 表示三相PWM边沿的归一化时刻
+    uint32_t output_timestamp, float (&pwm_timings)[3],
+    // 母线电流
+    std::optional<float> *ibus)
+{
     std::optional<float2D> mod_alpha_beta; // 静止坐标系中的α、β轴调制量
     Motor::Error status = get_alpha_beta_output(output_timestamp, &mod_alpha_beta, ibus);
-    
+
     // 调制量有效性检查
     if (status != Motor::ERROR_NONE) {
         return status;
@@ -38,7 +35,8 @@ Motor::Error AlphaBetaFrameController::get_output(
     }
 
     // SVPWM
-    auto [tA, tB, tC, success] = SVM(mod_alpha_beta->first, mod_alpha_beta->second); // tA 为A相PWM边沿时刻，tB 为B相PWM边沿时刻，tC 为C相PWM边沿时刻，success 表示操作是否成功
+    auto [tA, tB, tC, success] =
+        SVM(mod_alpha_beta->first, mod_alpha_beta->second); // tA 为A相PWM边沿时刻，tB 为B相PWM边沿时刻，tC 为C相PWM边沿时刻，success 表示操作是否成功
     if (!success) {
         return Motor::ERROR_MODULATION_MAGNITUDE;
     }
@@ -51,7 +49,8 @@ Motor::Error AlphaBetaFrameController::get_output(
 }
 
 // 清除积分及历史状态
-void FieldOrientedController::reset() {
+void FieldOrientedController::reset()
+{
     v_current_control_integral_d_ = 0.0f;
     v_current_control_integral_q_ = 0.0f;
     vbus_voltage_measured_ = std::nullopt;
@@ -61,9 +60,9 @@ void FieldOrientedController::reset() {
 
 // 电流与母线电压采样
 Motor::Error FieldOrientedController::on_measurement(
-        // vbus_voltage 表示直流母线电压，Ialpha_beta 表示静止坐标系中的α、β轴电流
-        std::optional<float> vbus_voltage, std::optional<float2D> Ialpha_beta,
-        uint32_t input_timestamp) {
+    // vbus_voltage 表示直流母线电压，Ialpha_beta 表示静止坐标系中的α、β轴电流
+    std::optional<float> vbus_voltage, std::optional<float2D> Ialpha_beta, uint32_t input_timestamp)
+{
     // Store the measurements for later processing.
     i_timestamp_ = input_timestamp;
     vbus_voltage_measured_ = vbus_voltage;
@@ -73,9 +72,9 @@ Motor::Error FieldOrientedController::on_measurement(
 }
 
 // 调制量计算
-ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
-        uint32_t output_timestamp, std::optional<float2D>* mod_alpha_beta,
-        std::optional<float>* ibus) {
+ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(uint32_t output_timestamp, std::optional<float2D> *mod_alpha_beta,
+                                                                            std::optional<float> *ibus)
+{
     if (!vbus_voltage_measured_.has_value() || !Ialpha_beta_measured_.has_value()) {
         // FOC didn't receive a current measurement yet.
         return Motor::ERROR_CONTROLLER_INITIALIZING;
@@ -110,10 +109,7 @@ ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
         float I_phase = phase + phase_vel * ((float)(int32_t)(i_timestamp_ - ctrl_timestamp_) / (float)TIM_1_8_CLOCK_HZ);
         float c_I = our_arm_cos_f32(I_phase);
         float s_I = our_arm_sin_f32(I_phase);
-        Idq = {
-            c_I * Ialpha + s_I * Ibeta,
-            c_I * Ibeta - s_I * Ialpha
-        };
+        Idq = {c_I * Ialpha + s_I * Ibeta, c_I * Ibeta - s_I * Ialpha};
         Id_measured_ += I_measured_report_filter_k_ * (Idq->first - Id_measured_);
         Iq_measured_ += I_measured_report_filter_k_ * (Idq->second - Iq_measured_);
     } else {
@@ -137,7 +133,7 @@ ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
             return Motor::ERROR_UNKNOWN_CURRENT_COMMAND;
         }
 
-        auto [p_gain, i_gain] = *pi_gains_; 
+        auto [p_gain, i_gain] = *pi_gains_;
         auto [Id, Iq] = *Idq;
         auto [Id_setpoint, Iq_setpoint] = *Idq_setpoint_;
 
@@ -174,7 +170,8 @@ ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
 
     // Inverse park transform
     // PWM输出时刻电角度 θpwm=θe+We(T_pwm-T_ctrl)
-    float pwm_phase = phase + phase_vel * ((float)(int32_t)(output_timestamp - ctrl_timestamp_) / (float)TIM_1_8_CLOCK_HZ); // 预测 PWM 生效时刻的电角度
+    float pwm_phase =
+        phase + phase_vel * ((float)(int32_t)(output_timestamp - ctrl_timestamp_) / (float)TIM_1_8_CLOCK_HZ); // 预测 PWM 生效时刻的电角度
     float c_p = our_arm_cos_f32(pwm_phase);
     float s_p = our_arm_sin_f32(pwm_phase);
     float mod_alpha = c_p * mod_d - s_p * mod_q;
@@ -192,13 +189,15 @@ ODriveIntf::MotorIntf::Error FieldOrientedController::get_alpha_beta_output(
         *ibus = mod_d * Id + mod_q * Iq; // 母线电流
         power_ = vbus_voltage * (*ibus).value();
     }
-    
+
     return Motor::ERROR_NONE;
 }
 
 // Motor::update()->FieldOrientedController::update()
-void FieldOrientedController::update(uint32_t timestamp) {
-    CRITICAL_SECTION() { // 更新FOC核心控制量
+void FieldOrientedController::update(uint32_t timestamp)
+{
+    CRITICAL_SECTION()
+    { // 更新FOC核心控制量
         ctrl_timestamp_ = timestamp;
         enable_current_control_ = enable_current_control_src_;
         Idq_setpoint_ = Idq_setpoint_src_.present();

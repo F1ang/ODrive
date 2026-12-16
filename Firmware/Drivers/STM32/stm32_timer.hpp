@@ -5,12 +5,13 @@
 #include <tim.h>
 #include <array>
 
-class Stm32Timer {
+class Stm32Timer
+{
 public:
     /**
      * @brief Starts multiple timers deterministically and synchronously from the
      * specified offset.
-     * 
+     *
      * All timers are atomically (*) put into the following state (regardless of
      * their previous state/configuration):
      *  - TIMx_CNT will be initialized according to the corresponding counter[i] parameter.
@@ -19,36 +20,37 @@ public:
      *  - The prescaler counter is reset.
      *  - Update interrupts are disabled.
      *  - The counter put into running state.
-     * 
+     *
      * This function is implemented by generating an update event on all selected timers.
      * That means as a side effect all things that are connected to the update event
      * except the interrupt routine itself (i.e. ADCs, DMAs, slave timers, etc) will
      * be triggered.
-     * 
+     *
      * Also you probably want to disable any connected PWM outputs to prevent glitches.
-     * 
+     *
      * (*) Best-effort atomically. There will be skew of a handful of clock cycles
      *     but it's always the same given the compiler version and configuration.
      */
     // 编译期索引
-    template<size_t I>
+    template <size_t I>
     // 启动同步，timers 表示定时器，counters 表示计数器
-    static void start_synchronously(std::array<TIM_HandleTypeDef*, I> timers, std::array<size_t, I> counters) {
+    static void start_synchronously(std::array<TIM_HandleTypeDef *, I> timers, std::array<size_t, I> counters)
+    {
         start_synchronously_impl(timers, counters, std::make_index_sequence<I>());
     }
 
 private:
-
 #pragma GCC push_options
-#pragma GCC optimize (3)
+#pragma GCC optimize(3)
 
     // 编译期索引
-    template<size_t I, size_t ... Is>
+    template <size_t I, size_t... Is>
     // 启动同步实现
-    static void start_synchronously_impl(std::array<TIM_HandleTypeDef*, I> timers, std::array<size_t, I> counters, std::index_sequence<Is...>) {
-        
+    static void start_synchronously_impl(std::array<TIM_HandleTypeDef *, I> timers, std::array<size_t, I> counters, std::index_sequence<Is...>)
+    {
+
         for (size_t i = 0; i < I; ++i) {
-            TIM_HandleTypeDef* htim = timers[i]; // 定时器外设句柄
+            TIM_HandleTypeDef *htim = timers[i]; // 定时器外设句柄
 
             // Stop the timer so we can start all of them later more atomically.
             htim->Instance->CR1 &= ~TIM_CR1_CEN;
@@ -63,9 +65,9 @@ private:
             htim->Instance->CNT = counters[i];
         }
 
-        register volatile uint32_t* cr_addr[I]; // cr地址
+        register volatile uint32_t *cr_addr[I]; // cr地址
         register uint32_t cr_val[I]; // cr数值
-        
+
         for (size_t i = 0; i < I; ++i) {
             cr_addr[i] = &timers[i]->Instance->CR1;
             cr_val[i] = timers[i]->Instance->CR1 | TIM_CR1_CEN;

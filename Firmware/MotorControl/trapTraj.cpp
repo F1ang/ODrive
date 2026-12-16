@@ -3,7 +3,8 @@
 #include "utils.hpp"
 
 // A sign function where input 0 has positive sign (not 0)
-float sign_hard(float val) {
+float sign_hard(float val)
+{
     return (std::signbit(val)) ? -1.0f : 1.0f;
 }
 
@@ -17,7 +18,8 @@ float sign_hard(float val) {
 // 位置、速度、加速度=>规划轨迹 Xf 目标位置，Xi 当前位置，Vi 当前速度
 bool TrapezoidalTrajectory::planTrapezoidal(float Xf, float Xi, float Vi,
                                             // Vmax 表示速度上限，Amax 表示加速度上限，Dmax 表示减速度幅值上限
-                                            float Vmax, float Amax, float Dmax) {
+                                            float Vmax, float Amax, float Dmax)
+{
     float dX = Xf - Xi;
     float stop_dist = (Vi * Vi) / (2.0f * Dmax); // 制动的距离
     float dXstop = std::copysign(stop_dist, Vi);
@@ -38,12 +40,12 @@ bool TrapezoidalTrajectory::planTrapezoidal(float Xf, float Xi, float Vi,
 
     // Integral of velocity ramps over the full accel and decel times to get
     // minimum displacement required to reach cuising speed
-    float dXmin = 0.5f*Ta_*(Vr_ + Vi) + 0.5f*Td_*Vr_; // 达到巡航速度所需的最小位移(加速位移+减速位移)
+    float dXmin = 0.5f * Ta_ * (Vr_ + Vi) + 0.5f * Td_ * Vr_; // 达到巡航速度所需的最小位移(加速位移+减速位移)
 
     // Are we displacing enough to reach cruising speed?
-    if (s*dX < s*dXmin) {  // 三角形轨迹
+    if (s * dX < s * dXmin) { // 三角形轨迹
         // Short move (triangle profile)
-        Vr_ = s * std::sqrt(std::max((Dr_*SQ(Vi) + 2*Ar_*Dr_*dX) / (Dr_ - Ar_), 0.0f)); // 加速位移+减速位移=>实际规划巡航速度
+        Vr_ = s * std::sqrt(std::max((Dr_ * SQ(Vi) + 2 * Ar_ * Dr_ * dX) / (Dr_ - Ar_), 0.0f)); // 加速位移+减速位移=>实际规划巡航速度
         Ta_ = std::max(0.0f, (Vr_ - Vi) / Ar_);
         Td_ = std::max(0.0f, -Vr_ / Dr_);
         Tv_ = 0.0f;
@@ -57,34 +59,35 @@ bool TrapezoidalTrajectory::planTrapezoidal(float Xf, float Xi, float Vi,
     Xi_ = Xi;
     Xf_ = Xf;
     Vi_ = Vi;
-    yAccel_ = Xi + Vi*Ta_ + 0.5f*Ar_*SQ(Ta_); // pos at end of accel phase
+    yAccel_ = Xi + Vi * Ta_ + 0.5f * Ar_ * SQ(Ta_); // pos at end of accel phase
 
     return true;
 }
 
 // 轨迹运动规划值
-TrapezoidalTrajectory::Step_t TrapezoidalTrajectory::eval(float t) {
+TrapezoidalTrajectory::Step_t TrapezoidalTrajectory::eval(float t)
+{
     Step_t trajStep; // 当前时刻对应的轨迹状态
-    if (t < 0.0f) {  // Initial Condition
-        trajStep.Y   = Xi_;
-        trajStep.Yd  = Vi_;
+    if (t < 0.0f) { // Initial Condition
+        trajStep.Y = Xi_;
+        trajStep.Yd = Vi_;
         trajStep.Ydd = 0.0f;
-    } else if (t < Ta_) {  // Accelerating
-        trajStep.Y   = Xi_ + Vi_*t + 0.5f*Ar_*SQ(t);
-        trajStep.Yd  = Vi_ + Ar_*t;
+    } else if (t < Ta_) { // Accelerating
+        trajStep.Y = Xi_ + Vi_ * t + 0.5f * Ar_ * SQ(t);
+        trajStep.Yd = Vi_ + Ar_ * t;
         trajStep.Ydd = Ar_;
-    } else if (t < Ta_ + Tv_) {  // Coasting
-        trajStep.Y   = yAccel_ + Vr_*(t - Ta_);
-        trajStep.Yd  = Vr_;
+    } else if (t < Ta_ + Tv_) { // Coasting
+        trajStep.Y = yAccel_ + Vr_ * (t - Ta_);
+        trajStep.Yd = Vr_;
         trajStep.Ydd = 0.0f;
-    } else if (t < Tf_) {  // Deceleration
-        float td     = t - Tf_; // 相对轨迹终点的时间
-        trajStep.Y   = Xf_ + 0.5f*Dr_*SQ(td);
-        trajStep.Yd  = Dr_*td;
+    } else if (t < Tf_) { // Deceleration
+        float td = t - Tf_; // 相对轨迹终点的时间
+        trajStep.Y = Xf_ + 0.5f * Dr_ * SQ(td);
+        trajStep.Yd = Dr_ * td;
         trajStep.Ydd = Dr_;
-    } else if (t >= Tf_) {  // Final Condition
-        trajStep.Y   = Xf_;
-        trajStep.Yd  = 0.0f;
+    } else if (t >= Tf_) { // Final Condition
+        trajStep.Y = Xf_;
+        trajStep.Yd = 0.0f;
         trajStep.Ydd = 0.0f;
     } else {
         // TODO: report error here

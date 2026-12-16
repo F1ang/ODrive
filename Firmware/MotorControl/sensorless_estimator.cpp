@@ -2,7 +2,8 @@
 #include "odrive_main.h"
 
 // 清零磁链观测器和锁相环状态
-void SensorlessEstimator::reset() {
+void SensorlessEstimator::reset()
+{
     pll_pos_ = 0.0f;
     vel_estimate_ = 0.0f;
     V_alpha_beta_memory_[0] = 0.0f;
@@ -12,7 +13,8 @@ void SensorlessEstimator::reset() {
 }
 
 // 非线性磁链观测器
-bool SensorlessEstimator::update() {
+bool SensorlessEstimator::update()
+{
     // Algorithm based on paper: Sensorless Control of Surface-Mount Permanent-Magnet Synchronous Motors Based on a Nonlinear Observer
     // http://cas.ensmp.fr/~praly/Telechargement/Journaux/2010-IEEE_TPEL-Lee-Hong-Nam-Ortega-Praly-Astolfi.pdf
     // In particular, equation 8 (and by extension eqn 4 and 6).
@@ -37,7 +39,7 @@ bool SensorlessEstimator::update() {
     }
 
     // TODO: we read values here which are modified by a higher priority interrupt.
-    // This is not thread-safe.    
+    // This is not thread-safe.
     auto current_meas = axis_->motor_.current_meas_; // 电流测量
     if (!axis_->motor_.is_armed_) {
         // While the motor is disarmed the current is not measurable so we
@@ -53,9 +55,7 @@ bool SensorlessEstimator::update() {
 
     // Clarke transform
     // Iαβ参数
-    float I_alpha_beta[2] = {
-        current_meas->phA,
-        one_by_sqrt3 * (current_meas->phB - current_meas->phC)};
+    float I_alpha_beta[2] = {current_meas->phA, one_by_sqrt3 * (current_meas->phB - current_meas->phC)};
 
     // alpha-beta vector operations
     float eta[2]; // 扣除电感磁链后的永磁体磁链估计矢量

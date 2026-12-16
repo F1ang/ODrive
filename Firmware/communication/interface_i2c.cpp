@@ -3,9 +3,9 @@
 
 #include <i2c.h>
 
-#define I2C_RX_BUFFER_SIZE 128  // i2c接收缓冲区大小
-#define I2C_RX_BUFFER_PREAMBLE_SIZE   4  // i2c接收缓冲区前导码大小
-#define I2C_TX_BUFFER_SIZE 128  // i2c发送缓冲区大小
+#define I2C_RX_BUFFER_SIZE 128 // i2c接收缓冲区大小
+#define I2C_RX_BUFFER_PREAMBLE_SIZE 4 // i2c接收缓冲区前导码大小
+#define I2C_TX_BUFFER_SIZE 128 // i2c发送缓冲区大小
 
 I2CStats_t i2c_stats_; // i2c统计
 /*
@@ -26,17 +26,18 @@ public:
 BidirectionalPacketBasedChannel i2c1_channel(i2c1_packet_output);
 */
 // I²C服务的启动入口，当前固件预留此接口
-void start_i2c_server() {
+void start_i2c_server()
+{
     // CAN H = SDA
     // CAN L = SCL
-    //HAL_I2C_EnableListen_IT(&hi2c1);
+    // HAL_I2C_EnableListen_IT(&hi2c1);
 }
 /*
 void i2c_handle_packet(I2C_HandleTypeDef *hi2c) {
     size_t received = sizeof(i2c_rx_buffer) - hi2c->XferCount;
     if (received > I2C_RX_BUFFER_PREAMBLE_SIZE) {
         i2c_stats_.rx_cnt++;
-        
+
         write_le<uint16_t>(0, i2c_rx_buffer); // hallucinate seq-no (not needed for I2C)
         i2c_rx_buffer[2] = i2c_rx_buffer[4]; // endpoint-id = I2C register address
         i2c_rx_buffer[3] = i2c_rx_buffer[5] | 0x80; // MSB must be 1
@@ -64,7 +65,7 @@ void HAL_I2C_ListenCpltCallback(I2C_HandleTypeDef *hi2c) {
 
 void HAL_I2C_AddrCallback(I2C_HandleTypeDef *hi2c, uint8_t TransferDirection, uint16_t AddrMatchCode) {
     i2c_stats_.addr_match_cnt += 1;
-    
+
     i2c_handle_packet(hi2c);
 
     if (TransferDirection == I2C_DIRECTION_TRANSMIT) {

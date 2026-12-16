@@ -5,7 +5,8 @@
 #include <cmath>
 #include <autogen/interfaces.hpp>
 
-class AcimEstimator : public ComponentBase {
+class AcimEstimator : public ComponentBase
+{
 public:
     struct Config_t {
         float slip_velocity = 14.706f; // 转差速度 [rad/s electrical] = 1/rotor_tau

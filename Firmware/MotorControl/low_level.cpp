@@ -42,44 +42,45 @@ osThreadId analog_thread = 0; // 模拟量线程
 /* Safety critical functions -------------------------------------------------*/
 
 /*
-* This section contains all accesses to safety critical hardware registers.
-* Specifically, these registers:
-*   Motor0 PWMs:
-*     Timer1.MOE (master output enabled)
-*     Timer1.CCR1 (counter compare register 1)
-*     Timer1.CCR2 (counter compare register 2)
-*     Timer1.CCR3 (counter compare register 3)
-*   Motor1 PWMs:
-*     Timer8.MOE (master output enabled)
-*     Timer8.CCR1 (counter compare register 1)
-*     Timer8.CCR2 (counter compare register 2)
-*     Timer8.CCR3 (counter compare register 3)
-*   Brake resistor PWM:
-*     Timer2.CCR3 (counter compare register 3)
-*     Timer2.CCR4 (counter compare register 4)
-* 
-* The following assumptions are made:
-*   - The hardware operates as described in the datasheet:
-*     http://www.st.com/content/ccc/resource/technical/document/reference_manual/3d/6d/5a/66/b4/99/40/d4/DM00031020.pdf/files/DM00031020.pdf/jcr:content/translations/en.DM00031020.pdf
-*     This assumption also requires for instance that there are no radiation
-*     caused hardware errors.
-*   - After startup, all variables used in this section are exclusively modified
-*     by the code in this section (this excludes function parameters)
-*     This assumption also requires that there is no memory corruption.
-*   - This code is compiled by a C standard compliant compiler.
-*
-* Furthermore:
-*   - Between calls to safety_critical_arm_motor_pwm and
-*     safety_critical_disarm_motor_pwm the motor's Ibus current is
-*     set to the correct value and update_brake_resistor is called
-*     at a high rate.
-*/
-
+ * This section contains all accesses to safety critical hardware registers.
+ * Specifically, these registers:
+ *   Motor0 PWMs:
+ *     Timer1.MOE (master output enabled)
+ *     Timer1.CCR1 (counter compare register 1)
+ *     Timer1.CCR2 (counter compare register 2)
+ *     Timer1.CCR3 (counter compare register 3)
+ *   Motor1 PWMs:
+ *     Timer8.MOE (master output enabled)
+ *     Timer8.CCR1 (counter compare register 1)
+ *     Timer8.CCR2 (counter compare register 2)
+ *     Timer8.CCR3 (counter compare register 3)
+ *   Brake resistor PWM:
+ *     Timer2.CCR3 (counter compare register 3)
+ *     Timer2.CCR4 (counter compare register 4)
+ *
+ * The following assumptions are made:
+ *   - The hardware operates as described in the datasheet:
+ *     http://www.st.com/content/ccc/resource/technical/document/reference_manual/3d/6d/5a/66/b4/99/40/d4/DM00031020.pdf/files/DM00031020.pdf/jcr:content/translations/en.DM00031020.pdf
+ *     This assumption also requires for instance that there are no radiation
+ *     caused hardware errors.
+ *   - After startup, all variables used in this section are exclusively modified
+ *     by the code in this section (this excludes function parameters)
+ *     This assumption also requires that there is no memory corruption.
+ *   - This code is compiled by a C standard compliant compiler.
+ *
+ * Furthermore:
+ *   - Between calls to safety_critical_arm_motor_pwm and
+ *     safety_critical_disarm_motor_pwm the motor's Ibus current is
+ *     set to the correct value and update_brake_resistor is called
+ *     at a high rate.
+ */
 
 // @brief Arms the brake resistor
-void safety_critical_arm_brake_resistor() {
+void safety_critical_arm_brake_resistor()
+{
     // 制动电阻
-    CRITICAL_SECTION() {
+    CRITICAL_SECTION()
+    {
         for (size_t i = 0; i < AXIS_COUNT; ++i) {
             axes[i].motor_.I_bus_ = 0.0f;
         }
@@ -96,10 +97,12 @@ void safety_critical_arm_brake_resistor() {
 // After calling this, the brake resistor can only be armed again
 // by calling safety_critical_arm_brake_resistor().
 // 关闭制动电阻输出
-void safety_critical_disarm_brake_resistor() {
+void safety_critical_disarm_brake_resistor()
+{
     bool brake_resistor_was_armed = brake_resistor_armed; // 制动电阻器已使能
 
-    CRITICAL_SECTION() {
+    CRITICAL_SECTION()
+    {
         brake_resistor_armed = false;
 #if HW_VERSION_MAJOR == 3
         htim2.Instance->CCR3 = 0;
@@ -109,7 +112,7 @@ void safety_critical_disarm_brake_resistor() {
 
     // Check necessary to prevent infinite recursion
     if (brake_resistor_was_armed) {
-        for (auto& axis: axes) {
+        for (auto &axis : axes) {
             axis.motor_.disarm();
         }
     }
@@ -118,12 +121,14 @@ void safety_critical_disarm_brake_resistor() {
 // @brief Updates the brake resistor PWM timings unless
 // the brake resistor is disarmed.
 // 将制动电阻的开关时刻写入定时器
-void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t high_on) {
+void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t high_on)
+{
     if (high_on - low_off < TIM_APB1_DEADTIME_CLOCKS) { // 死区时间检查
         odrv.disarm_with_error(ODrive::ERROR_BRAKE_DEADTIME_VIOLATION);
     }
 
-    CRITICAL_SECTION() {
+    CRITICAL_SECTION()
+    {
         if (brake_resistor_armed) {
 #if HW_VERSION_MAJOR == 3
             // Safe update of low and high side timings
@@ -141,13 +146,14 @@ void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t hig
 /* Function implementations --------------------------------------------------*/
 
 // 启动ADC PWM
-void start_adc_pwm() {
+void start_adc_pwm()
+{
     // Disarm motors
-    for (auto& axis: axes) {
+    for (auto &axis : axes) {
         axis.motor_.disarm();
     }
 
-    for (Motor& motor: motors) {
+    for (Motor &motor : motors) {
         // Init PWM
         int half_load = TIM_1_8_PERIOD_CLOCKS / 2; // 半周期加载
         motor.timer_->Instance->CCR1 = half_load;
@@ -186,7 +192,7 @@ void start_adc_pwm() {
 }
 
 // @brief ADC1 measurements are written to this buffer by DMA
-uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = { 0 }; // ADC测量结果
+uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = {0}; // ADC测量结果
 
 // @brief Starts the general purpose ADC on the ADC1 peripheral.
 // The measured ADC voltages can be read with get_adc_voltage().
@@ -198,7 +204,8 @@ uint16_t adc_measurements_[ADC_CHANNEL_COUNT] = { 0 }; // ADC测量结果
 // The injected (high priority) channel of ADC1 is used to sample vbus_voltage.
 // This conversion is triggered by TIM1 at the frequency of the motor control loop.
 // 配置ADC DMA
-void start_general_purpose_adc() {
+void start_general_purpose_adc()
+{
     ADC_ChannelConfTypeDef sConfig;
 
     // Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
@@ -230,7 +237,7 @@ void start_general_purpose_adc() {
         }
     }
 
-    HAL_ADC_Start_DMA(&hadc1, reinterpret_cast<uint32_t*>(adc_measurements_), ADC_CHANNEL_COUNT);
+    HAL_ADC_Start_DMA(&hadc1, reinterpret_cast<uint32_t *>(adc_measurements_), ADC_CHANNEL_COUNT);
 }
 
 // @brief Returns the ADC voltage associated with the specified pin.
@@ -251,12 +258,14 @@ void start_general_purpose_adc() {
 // The true frequency is slightly lower because of the injected vbus
 // measurements
 // 将ADC采样值换算为引脚电压，gpio 表示本次操作使用的GPIO引脚
-float get_adc_voltage(Stm32Gpio gpio) {
+float get_adc_voltage(Stm32Gpio gpio)
+{
     return get_adc_relative_voltage(gpio) * adc_ref_voltage;
 }
 
 // 读取相对于ADC满量程的电压比例，gpio 表示本次操作使用的GPIO引脚
-float get_adc_relative_voltage(Stm32Gpio gpio) {
+float get_adc_relative_voltage(Stm32Gpio gpio)
+{
     const uint16_t channel = channel_from_gpio(gpio); // 通道
     return get_adc_relative_voltage_ch(channel);
 }
@@ -264,7 +273,8 @@ float get_adc_relative_voltage(Stm32Gpio gpio) {
 // @brief Given a GPIO_port and pin return the associated adc_channel.
 // returns UINT16_MAX if there is no adc_channel;
 // 查找引脚对应的ADC通道，gpio 表示本次操作使用的GPIO引脚
-uint16_t channel_from_gpio(Stm32Gpio gpio) {
+uint16_t channel_from_gpio(Stm32Gpio gpio)
+{
     uint32_t channel = UINT32_MAX; // 通道
     if (gpio.port_ == GPIOA) {
         if (gpio.pin_mask_ == GPIO_PIN_0)
@@ -308,7 +318,8 @@ uint16_t channel_from_gpio(Stm32Gpio gpio) {
 // @brief Given an adc channel return the voltage as a ratio of adc_ref_voltage
 // returns -1.0f if the channel is not valid.
 // 获取ADC相对电压通道，channel 表示通道
-float get_adc_relative_voltage_ch(uint16_t channel) {
+float get_adc_relative_voltage_ch(uint16_t channel)
+{
     if (channel < ADC_CHANNEL_COUNT)
         return (float)adc_measurements_[channel] / adc_full_scale;
     else
@@ -319,14 +330,16 @@ float get_adc_relative_voltage_ch(uint16_t channel) {
 // IRQ Callbacks
 //--------------------------------
 // 母线检测ADC
-void vbus_sense_adc_cb(uint32_t adc_value) {
+void vbus_sense_adc_cb(uint32_t adc_value)
+{
     constexpr float voltage_scale = adc_ref_voltage * VBUS_S_DIVIDER_RATIO / adc_full_scale; // 电压比例
     vbus_voltage = adc_value * voltage_scale;
 }
 
 // @brief Sums up the Ibus contribution of each motor and updates the
 // brake resistor PWM accordingly.
-void update_brake_current() { // 再生制动(占空比->pwm)
+void update_brake_current()
+{ // 再生制动(占空比->pwm)
     float Ibus_sum = 0.0f;
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         if (axes[i].motor_.is_armed_) {
@@ -341,15 +354,18 @@ void update_brake_current() { // 再生制动(占空比->pwm)
             odrv.disarm_with_error(ODrive::ERROR_INVALID_BRAKE_RESISTANCE);
             return;
         }
-    
+
         // Don't start braking until -Ibus > regen_current_allowed
         brake_current = -Ibus_sum - odrv.config_.max_regen_current; // 电阻需要消耗的回馈电流
         brake_duty = brake_current * odrv.config_.brake_resistance / vbus_voltage;
-        
+
         // 过压斜坡补偿(根据实际母线电压增加额外的制动量)
-        if (odrv.config_.enable_dc_bus_overvoltage_ramp && (odrv.config_.brake_resistance > 0.0f) && (odrv.config_.dc_bus_overvoltage_ramp_start < odrv.config_.dc_bus_overvoltage_ramp_end)) {
+        if (odrv.config_.enable_dc_bus_overvoltage_ramp && (odrv.config_.brake_resistance > 0.0f) &&
+            (odrv.config_.dc_bus_overvoltage_ramp_start < odrv.config_.dc_bus_overvoltage_ramp_end)) {
             // Dbrake = Dff + Dov
-            brake_duty += std::max((vbus_voltage - odrv.config_.dc_bus_overvoltage_ramp_start) / (odrv.config_.dc_bus_overvoltage_ramp_end - odrv.config_.dc_bus_overvoltage_ramp_start), 0.0f);
+            brake_duty += std::max((vbus_voltage - odrv.config_.dc_bus_overvoltage_ramp_start) /
+                                       (odrv.config_.dc_bus_overvoltage_ramp_end - odrv.config_.dc_bus_overvoltage_ramp_start),
+                                   0.0f);
         }
 
         if (is_nan(brake_duty)) {
@@ -389,11 +405,12 @@ void update_brake_current() { // 再生制动(占空比->pwm)
         odrv.disarm_with_error(ODrive::ERROR_DC_BUS_OVER_REGEN_CURRENT);
         return;
     }
-    
+
     // 计算两个 PWM 开关(制动占空比越大， high_on  越靠近计数周期起点)
     int high_on = (int)(TIM_APB1_PERIOD_CLOCKS * (1.0f - brake_duty)); // T_h = T_s*(1-T_brake)
     int low_off = high_on - TIM_APB1_DEADTIME_CLOCKS; // T_low = T_h - T_deadtime
-    if (low_off < 0) low_off = 0;
+    if (low_off < 0)
+        low_off = 0;
     safety_critical_apply_brake_resistor_timings(low_off, high_on);
 }
 
@@ -421,7 +438,8 @@ static void analog_polling_thread(void *)
 }
 
 // 启动模拟量线程
-void start_analog_thread() {
+void start_analog_thread()
+{
     osThreadDef(analog_thread_def, analog_polling_thread, osPriorityLow, 0, stack_size_analog_thread / sizeof(StackType_t));
     analog_thread = osThreadCreate(osThread(analog_thread_def), NULL);
 }

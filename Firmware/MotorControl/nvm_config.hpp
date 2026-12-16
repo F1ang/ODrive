@@ -1,9 +1,9 @@
 /*
-* Convenience functions to load and store multiple objects from and to NVM.
-* 
-* The NVM stores consecutive one-to-one copies of arbitrary objects.
-* The types of these objects are passed as template arguments to Config<Ts...>.
-*/
+ * Convenience functions to load and store multiple objects from and to NVM.
+ *
+ * The NVM stores consecutive one-to-one copies of arbitrary objects.
+ * The types of these objects are passed as template arguments to Config<Ts...>.
+ */
 
 /* Includes ------------------------------------------------------------------*/
 
@@ -13,10 +13,9 @@
 #include <Drivers/STM32/stm32_nvm.h>
 #include <fibre/../../crc.hpp>
 
-
 /* Private defines -----------------------------------------------------------*/
-#define CONFIG_CRC16_INIT 0xabcd  // 配置CRC16初始化
-#define CONFIG_CRC16_POLYNOMIAL 0x3d65  // 配置CRC16多项式
+#define CONFIG_CRC16_INIT 0xabcd // 配置CRC16初始化
+#define CONFIG_CRC16_POLYNOMIAL 0x3d65 // 配置CRC16多项式
 
 /* Private macros ------------------------------------------------------------*/
 /* Private typedef -----------------------------------------------------------*/
@@ -34,29 +33,31 @@ static constexpr uint16_t config_version = 0x0001; // 配置版本
 
 /**
  * @brief Manages configuration load and store operations from and to NVM
- * 
+ *
  * Usage:
  *  1. start_load()
  *  2. read() (as often needed)
  *  3. finish_load() (to see if all reads were successful and the CRC in the end is valid)
- * 
+ *
  *  1. prepare_store()
  *  2. write() (as often as needed)
  *  3. start_store()
  *  4. write() (same sequence as before)
  *  5. finish_store()
- * 
+ *
  * The two store passes are required in order to measure the size on the first
  * pass. If the size increases between the first and second pass, finish_store()
  * will return an error.
  */
-class ConfigManager {
+class ConfigManager
+{
 public:
     /**
      * @brief Starts a load operation. This can be called at any time, even half
      * way through a previous load operation.
      */
-    bool start_load() {
+    bool start_load()
+    {
         if (NVM_init() != 0) {
             return (load_state = kLoadStateFailed), false;
         }
@@ -71,9 +72,10 @@ public:
      * Note that this may return true even if invalid data was read. The user
      * will know the final verdict by the return value of finish_load().
      */
-    template<typename T>
+    template <typename T>
     // 读取flash数据
-    bool read(T* val) {
+    bool read(T *val)
+    {
         if (load_state != 1) {
             return (load_state = kLoadStateFailed), false;
         }
@@ -91,7 +93,8 @@ public:
      * operations actually returned garbage.
      */
     // 校验flash数据
-    bool finish_load(size_t* occupied_size) {
+    bool finish_load(size_t *occupied_size)
+    {
         if (occupied_size) {
             *occupied_size = load_offset + 2;
         }
@@ -110,7 +113,8 @@ public:
      * @brief Starts preparation of a new store operation.
      */
     // 准备保存
-    bool prepare_store() {
+    bool prepare_store()
+    {
         if (store_state != kStoreStateIdle) {
             // it might be possible to restart the store process from other states but let's be safe
             return (store_state = kStoreStateFailed), false;
@@ -121,11 +125,12 @@ public:
         return true;
     }
 
-    template<typename T>
+    template <typename T>
     // 写入，val 表示数值
-    bool write(T* val) {
+    bool write(T *val)
+    {
         if (store_state == kStoreStateInProgress) {
-            if (NVM_write(store_offset, (uint8_t*)val, sizeof(T)) != 0) {
+            if (NVM_write(store_offset, (uint8_t *)val, sizeof(T)) != 0) {
                 return (store_state = kStoreStateFailed), false;
             }
         } else if (store_state != kStoreStatePreparing) {
@@ -140,7 +145,8 @@ public:
      * @brief Finishes the prepare pass and starts the actual store pass.
      */
     // 启动保存，occupied_size 表示已占用大小
-    bool start_store(size_t* occupied_size) {
+    bool start_store(size_t *occupied_size)
+    {
         if (occupied_size) {
             *occupied_size = store_offset + 2;
         }
@@ -167,7 +173,8 @@ public:
      * If this function fails, the old configuration was not touched.
      */
     // 完成保存
-    bool finish_store() {
+    bool finish_store()
+    {
         uint16_t crc16 = store_crc16; // 累积计算的16位CRC校验值
         if (!write(&crc16)) {
             return (store_state = kStoreStateFailed), false;
@@ -183,7 +190,7 @@ public:
         kLoadStateIdle = 0, // k加载状态空闲
         kLoadStateInProgress = 1, // k加载状态In进度
         kLoadStateFailed = 2 // k加载状态失败
-    // 加载状态
+        // 加载状态
     } load_state = kLoadStateIdle;
     size_t load_offset; // 加载偏移
     size_t load_crc16; // 加载CRC16
@@ -193,7 +200,7 @@ public:
         kStoreStatePreparing = 1, // k保存状态准备中
         kStoreStateInProgress = 2, // k保存状态In进度
         kStoreStateFailed = 3 // k保存状态失败
-    // 保存状态
+        // 保存状态
     } store_state = kStoreStateIdle;
     size_t store_offset; // 保存偏移
     size_t store_crc16; // 保存CRC16

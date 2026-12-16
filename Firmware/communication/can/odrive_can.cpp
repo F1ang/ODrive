@@ -10,25 +10,26 @@
 // #include <unordered_map>
 // std::unordered_map<CAN_HandleTypeDef *, ODriveCAN *> ctxMap;
 
-
 // 应用当前模块的配置
-bool ODriveCAN::apply_config() {
+bool ODriveCAN::apply_config()
+{
     config_.parent = this;
     set_baud_rate(config_.baud_rate);
     return true;
 }
 
 // 重新初始化
-bool ODriveCAN::reinit() {
+bool ODriveCAN::reinit()
+{
     HAL_CAN_Stop(handle_);
     HAL_CAN_ResetError(handle_);
-    return (HAL_CAN_Init(handle_) == HAL_OK)
-        && (HAL_CAN_Start(handle_) == HAL_OK)
-        && (HAL_CAN_ActivateNotification(handle_, CAN_IT_RX_FIFO0_MSG_PENDING | CAN_IT_RX_FIFO1_MSG_PENDING | CAN_IT_TX_MAILBOX_EMPTY) == HAL_OK);
+    return (HAL_CAN_Init(handle_) == HAL_OK) && (HAL_CAN_Start(handle_) == HAL_OK) &&
+           (HAL_CAN_ActivateNotification(handle_, CAN_IT_RX_FIFO0_MSG_PENDING | CAN_IT_RX_FIFO1_MSG_PENDING | CAN_IT_TX_MAILBOX_EMPTY) == HAL_OK);
 }
 
 // 启动服务端，handle 表示句柄
-bool ODriveCAN::start_server(CAN_HandleTypeDef* handle) {
+bool ODriveCAN::start_server(CAN_HandleTypeDef *handle)
+{
     handle_ = handle;
 
     handle_->Init.Prescaler = CAN_FREQ / config_.baud_rate;
@@ -37,9 +38,7 @@ bool ODriveCAN::start_server(CAN_HandleTypeDef* handle) {
     }
 
     // wrapper 表示包装器，ctx 表示调用方传递的上下文
-    auto wrapper = [](void* ctx) {
-        ((ODriveCAN*)ctx)->can_server_thread();
-    };
+    auto wrapper = [](void *ctx) { ((ODriveCAN *)ctx)->can_server_thread(); };
     osThreadDef(can_server_thread_def, wrapper, osPriorityNormal, 0, stack_size_ / sizeof(StackType_t));
     thread_id_ = osThreadCreate(osThread(can_server_thread_def), this);
 
@@ -47,7 +46,8 @@ bool ODriveCAN::start_server(CAN_HandleTypeDef* handle) {
 }
 
 // CAN服务端线程
-void ODriveCAN::can_server_thread() {
+void ODriveCAN::can_server_thread()
+{
     Protocol protocol = config_.protocol; // 协议
 
     if (protocol & PROTOCOL_SIMPLE) {
@@ -82,7 +82,8 @@ void ODriveCAN::can_server_thread() {
 // 21 TQ allows for easy sampling at exactly 80% (recommended by Vector Informatik GmbH for high reliability systems)
 // Conveniently, the CAN peripheral's 42MHz clock lets us easily create 21TQs for all common baud rates
 // 设置总线波特率，baud_rate 表示总线波特率
-bool ODriveCAN::set_baud_rate(uint32_t baud_rate) {
+bool ODriveCAN::set_baud_rate(uint32_t baud_rate)
+{
     uint32_t prescaler = CAN_FREQ / baud_rate; // 预分频器
     if (prescaler * baud_rate == CAN_FREQ) {
         // valid baud rate
@@ -99,14 +100,15 @@ bool ODriveCAN::set_baud_rate(uint32_t baud_rate) {
 }
 
 // 处理接收FIFO，fifo 表示接收队列编号
-void ODriveCAN::process_rx_fifo(uint32_t fifo) {
+void ODriveCAN::process_rx_fifo(uint32_t fifo)
+{
     while (HAL_CAN_GetRxFifoFillLevel(handle_, fifo)) {
         CAN_RxHeaderTypeDef header; // 头部
         can_Message_t rxmsg; // 接收报文
         HAL_CAN_GetRxMessage(handle_, fifo, &header, rxmsg.buf);
 
         rxmsg.isExt = header.IDE;
-        rxmsg.id = rxmsg.isExt ? header.ExtId : header.StdId;  // If it's an extended message, pass the extended ID
+        rxmsg.id = rxmsg.isExt ? header.ExtId : header.StdId; // If it's an extended message, pass the extended ID
         rxmsg.len = header.DLC;
         rxmsg.rtr = header.RTR;
 
@@ -118,7 +120,7 @@ void ODriveCAN::process_rx_fifo(uint32_t fifo) {
 
         // Find the triggered subscription item based on header.FilterMatchIndex
         // it 表示迭代器，s 表示待匹配的CAN订阅项
-        auto it = std::find_if(subscriptions_.begin(), subscriptions_.end(), [&](auto& s) {
+        auto it = std::find_if(subscriptions_.begin(), subscriptions_.end(), [&](auto &s) {
             size_t current_idx = (s.fifo == 0 ? fifo0_idx : fifo1_idx)++; // 电流索引
             return (header.FilterMatchIndex == current_idx) && (s.fifo == fifo);
         });
@@ -133,7 +135,8 @@ void ODriveCAN::process_rx_fifo(uint32_t fifo) {
 
 // Send a CAN message on the bus
 // 发送消息，txmsg 表示待发送报文
-bool ODriveCAN::send_message(const can_Message_t &txmsg) {
+bool ODriveCAN::send_message(const can_Message_t &txmsg)
+{
     if (HAL_CAN_GetError(handle_) != HAL_CAN_ERROR_NONE) {
         return false;
     }
@@ -150,20 +153,19 @@ bool ODriveCAN::send_message(const can_Message_t &txmsg) {
     if (!HAL_CAN_GetTxMailboxesFreeLevel(handle_)) {
         return false;
     }
-    
-    return HAL_CAN_AddTxMessage(handle_, &header, (uint8_t*)txmsg.buf, &retTxMailbox) == HAL_OK;
+
+    return HAL_CAN_AddTxMessage(handle_, &header, (uint8_t *)txmsg.buf, &retTxMailbox) == HAL_OK;
 }
 
-//void ODriveCAN::set_error(Error error) {
-//    error_ |= error;
-//}
+// void ODriveCAN::set_error(Error error) {
+//     error_ |= error;
+// }
 
 // 订阅，filter 表示过滤条件，callback 表示回调函数，ctx 表示调用方传递的上下文，handle 表示句柄
-bool ODriveCAN::subscribe(const MsgIdFilterSpecs& filter, on_can_message_cb_t callback, void* ctx, CanSubscription** handle) {
+bool ODriveCAN::subscribe(const MsgIdFilterSpecs &filter, on_can_message_cb_t callback, void *ctx, CanSubscription **handle)
+{
     // it 表示迭代器，subscription 表示订阅
-    auto it = std::find_if(subscriptions_.begin(), subscriptions_.end(), [](auto& subscription) {
-        return subscription.fifo == kCanFifoNone;
-    });
+    auto it = std::find_if(subscriptions_.begin(), subscriptions_.end(), [](auto &subscription) { return subscription.fifo == kCanFifoNone; });
 
     if (it == subscriptions_.end()) {
         return false; // all subscription slots in use
@@ -178,12 +180,9 @@ bool ODriveCAN::subscribe(const MsgIdFilterSpecs& filter, on_can_message_cb_t ca
 
     bool is_extended = filter.id.index() == 1; // 是否扩展
     // 标识符
-    uint32_t id = is_extended ?
-                  ((std::get<1>(filter.id) << 3) | (1 << 2)) :
-                  (std::get<0>(filter.id) << 21);
+    uint32_t id = is_extended ? ((std::get<1>(filter.id) << 3) | (1 << 2)) : (std::get<0>(filter.id) << 21);
     // 位掩码或筛选掩码
-    uint32_t mask = (is_extended ? (filter.mask << 3) : (filter.mask << 21))
-                  | (1 << 2); // care about the is_extended bit
+    uint32_t mask = (is_extended ? (filter.mask << 3) : (filter.mask << 21)) | (1 << 2); // care about the is_extended bit
 
     CAN_FilterTypeDef hal_filter; // HAL滤波
     hal_filter.FilterActivation = ENABLE;
@@ -203,8 +202,9 @@ bool ODriveCAN::subscribe(const MsgIdFilterSpecs& filter, on_can_message_cb_t ca
 }
 
 // 取消订阅，handle 表示句柄
-bool ODriveCAN::unsubscribe(CanSubscription* handle) {
-    ODriveCanSubscription* subscription = static_cast<ODriveCanSubscription*>(handle); // 订阅
+bool ODriveCAN::unsubscribe(CanSubscription *handle)
+{
+    ODriveCanSubscription *subscription = static_cast<ODriveCanSubscription *>(handle); // 订阅
     if (subscription < subscriptions_.begin() || subscription >= subscriptions_.end()) {
         return false;
     }
@@ -220,17 +220,20 @@ bool ODriveCAN::unsubscribe(CanSubscription* handle) {
 }
 
 // HALCAN发送邮箱0完成回调函数，hcan 为CAN句柄
-void HAL_CAN_TxMailbox0CompleteCallback(CAN_HandleTypeDef *hcan) {
+void HAL_CAN_TxMailbox0CompleteCallback(CAN_HandleTypeDef *hcan)
+{
     HAL_CAN_DeactivateNotification(hcan, CAN_IT_TX_MAILBOX_EMPTY);
     osSemaphoreRelease(sem_can);
 }
 // HALCAN发送邮箱1完成回调函数，hcan 为CAN句柄
-void HAL_CAN_TxMailbox1CompleteCallback(CAN_HandleTypeDef *hcan) {
+void HAL_CAN_TxMailbox1CompleteCallback(CAN_HandleTypeDef *hcan)
+{
     HAL_CAN_DeactivateNotification(hcan, CAN_IT_TX_MAILBOX_EMPTY);
     osSemaphoreRelease(sem_can);
 }
 // HALCAN发送邮箱2完成回调函数，hcan 为CAN句柄
-void HAL_CAN_TxMailbox2CompleteCallback(CAN_HandleTypeDef *hcan) {
+void HAL_CAN_TxMailbox2CompleteCallback(CAN_HandleTypeDef *hcan)
+{
     HAL_CAN_DeactivateNotification(hcan, CAN_IT_TX_MAILBOX_EMPTY);
     osSemaphoreRelease(sem_can);
 }
@@ -241,12 +244,14 @@ void HAL_CAN_TxMailbox1AbortCallback(CAN_HandleTypeDef *hcan) {}
 // HALCAN发送邮箱2中止回调函数，hcan 为CAN句柄
 void HAL_CAN_TxMailbox2AbortCallback(CAN_HandleTypeDef *hcan) {}
 // HALCAN接收FIFO0报文待处理回调函数，hcan 为CAN句柄
-void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan) {
+void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
+{
     HAL_CAN_DeactivateNotification(hcan, CAN_IT_RX_FIFO0_MSG_PENDING);
     osSemaphoreRelease(sem_can);
 }
 // HALCAN接收FIFO0全部回调函数，hcan 为CAN句柄
-void HAL_CAN_RxFifo0FullCallback(CAN_HandleTypeDef *hcan) {
+void HAL_CAN_RxFifo0FullCallback(CAN_HandleTypeDef *hcan)
+{
     HAL_CAN_DeactivateNotification(hcan, CAN_IT_RX_FIFO1_MSG_PENDING);
     osSemaphoreRelease(sem_can);
 }
@@ -260,6 +265,7 @@ void HAL_CAN_SleepCallback(CAN_HandleTypeDef *hcan) {}
 void HAL_CAN_WakeUpFromRxMsgCallback(CAN_HandleTypeDef *hcan) {}
 
 // HALCAN错误回调函数，hcan 为CAN句柄
-void HAL_CAN_ErrorCallback(CAN_HandleTypeDef *hcan) {
-    //HAL_CAN_ResetError(hcan);
+void HAL_CAN_ErrorCallback(CAN_HandleTypeDef *hcan)
+{
+    // HAL_CAN_ResetError(hcan);
 }

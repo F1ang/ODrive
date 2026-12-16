@@ -3,7 +3,8 @@
 #include <board.h>
 
 // Acim(交流感应电机)磁链与转差估算、定子电角度估算
-void AcimEstimator::update(uint32_t timestamp)  {
+void AcimEstimator::update(uint32_t timestamp)
+{
     std::optional<float> rotor_phase = rotor_phase_src_.present(); // 转子相位
     std::optional<float> rotor_phase_vel = rotor_phase_vel_src_.present(); // 转子相位速度
     std::optional<float2D> idq = idq_src_.present(); // dq轴电流

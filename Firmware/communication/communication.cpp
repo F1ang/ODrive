@@ -14,9 +14,9 @@
 
 #include <cmsis_os.h>
 #include <memory>
-//#include <usbd_cdc_if.h>
-//#include <usb_device.h>
-//#include <usart.h>
+// #include <usbd_cdc_if.h>
+// #include <usb_device.h>
+// #include <usart.h>
 #include <gpio.h>
 
 #include <type_traits>
@@ -36,8 +36,9 @@ char serial_number_str[13]; // 串口编号字符串 | 12 digits + null terminat
 /* Function implementations --------------------------------------------------*/
 
 // uart、usb、i2c、can
-void init_communication(void) {
-    //printf("hi!\r\n");
+void init_communication(void)
+{
+    // printf("hi!\r\n");
 
     // Dual UART operation not supported yet
     if (odrv.config_.enable_uart_a && odrv.config_.enable_uart_b) {
@@ -63,15 +64,15 @@ void init_communication(void) {
 
 #include <fibre/async_stream.hpp>
 
-
 extern "C" {
-int _write(int file, const char* data, int len) __attribute__((used)); // 写入，file 表示文件，data 表示数据，len 表示长度
+int _write(int file, const char *data, int len) __attribute__((used)); // 写入，file 表示文件，data 表示数据，len 表示长度
 }
 
 // @brief This is what printf calls internally
 // 写入，file 表示文件，data 表示数据，len 表示长度
-int _write(int file, const char* data, int len) {
-    fibre::cbufptr_t buf{(const uint8_t*)data, (const uint8_t*)data + len}; // 缓冲区
+int _write(int file, const char *data, int len)
+{
+    fibre::cbufptr_t buf{(const uint8_t *)data, (const uint8_t *)data + len}; // 缓冲区
 
     if (odrv.config_.uart0_protocol == ODrive::STREAM_PROTOCOL_TYPE_STDOUT ||
         odrv.config_.uart0_protocol == ODrive::STREAM_PROTOCOL_TYPE_ASCII_AND_STDOUT) {
@@ -94,8 +95,7 @@ int _write(int file, const char* data, int len) {
     return len; // Always pretend that we processed everything
 }
 
-
 #include "../autogen/function_stubs.hpp"
 
-ODrive& ep_root = odrv; // 端点根
+ODrive &ep_root = odrv; // 端点根
 #include "../autogen/endpoints.hpp"

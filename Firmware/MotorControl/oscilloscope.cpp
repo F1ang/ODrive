@@ -2,10 +2,11 @@
 #include "oscilloscope.hpp"
 
 // if you use the oscilloscope feature you can bump up this value
-#define OSCILLOSCOPE_SIZE 4096  // 示波器大小
+#define OSCILLOSCOPE_SIZE 4096 // 示波器大小
 
 // 事件触发捕获
-void Oscilloscope::update() {
+void Oscilloscope::update()
+{
     float trigger_data = trigger_src_ ? *trigger_src_ : 0.0f; // 触发数据
     float trigger_threshold = trigger_threshold_; // 触发阈值
     float sample_data = data_src_ ? **data_src_ : 0.0f; // 采样数据

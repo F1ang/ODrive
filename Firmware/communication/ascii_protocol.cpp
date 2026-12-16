@@ -1,9 +1,9 @@
 /*
-* The ASCII protocol is a simpler, human readable alternative to the main native
-* protocol.
-* In the future this protocol might be extended to support selected GCode commands.
-* For a list of supported commands see doc/ascii-protocol.md
-*/
+ * The ASCII protocol is a simpler, human readable alternative to the main native
+ * protocol.
+ * In the future this protocol might be extended to support selected GCode commands.
+ * For a list of supported commands see doc/ascii-protocol.md
+ */
 
 /* Includes ------------------------------------------------------------------*/
 
@@ -24,8 +24,8 @@ using namespace fibre;
 /* Global variables ----------------------------------------------------------*/
 /* Private constant data -----------------------------------------------------*/
 
-#define TO_STR_INNER(s) #s  // 到字符串内层
-#define TO_STR(s) TO_STR_INNER(s)  // 到字符串
+#define TO_STR_INNER(s) #s // 到字符串内层
+#define TO_STR(s) TO_STR_INNER(s) // 到字符串
 
 /* Private variables ---------------------------------------------------------*/
 
@@ -40,9 +40,10 @@ static Introspectable root_obj = ODrive4TypeInfo<ODrive>::make_introspectable(od
 /* Function implementations --------------------------------------------------*/
 
 // @brief Sends a line on the specified output.
-template<typename ... TArgs>
+template <typename... TArgs>
 // 应答
-void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ... args) {
+void AsciiProtocol::respond(bool include_checksum, const char *fmt, TArgs &&...args)
+{
     char tx_buf[64]; // 待发送数据缓冲区
 
     size_t len = snprintf(tx_buf, sizeof(tx_buf), fmt, std::forward<TArgs>(args)...); // 长度
@@ -52,7 +53,7 @@ void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ...
 
     if (include_checksum) {
         uint8_t checksum = 0; // 校验和
-        
+
         for (size_t i = 0; i < len; ++i)
             checksum ^= tx_buf[i];
         len += snprintf(tx_buf + len, sizeof(tx_buf) - len, "*%u\r\n", checksum);
@@ -63,7 +64,7 @@ void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ...
     // Silently truncate the output if it's too long for the buffer.
     len = std::min(len, sizeof(tx_buf));
 
-    sink_.write({(const uint8_t*)tx_buf, len});
+    sink_.write({(const uint8_t *)tx_buf, len});
     sink_.maybe_start_async_write();
 }
 
@@ -71,13 +72,14 @@ void AsciiProtocol::respond(bool include_checksum, const char * fmt, TArgs&& ...
 // @param buffer buffer of ASCII encoded characters
 // @param len size of the buffer
 // 命令解析与校验
-void AsciiProtocol::process_line(cbufptr_t buffer) {
+void AsciiProtocol::process_line(cbufptr_t buffer)
+{
     static_assert(sizeof(char) == sizeof(uint8_t));
-    
+
     // scan line to find beginning of checksum and prune comment
     uint8_t checksum = 0; // 校验和
     size_t checksum_start = SIZE_MAX;
-    
+
     for (size_t i = 0; i < buffer.size(); ++i) {
         if (buffer.begin()[i] == ';') { // ';' is the comment start char
             buffer = buffer.take(i);
@@ -110,21 +112,49 @@ void AsciiProtocol::process_line(cbufptr_t buffer) {
     }
 
     // check incoming packet type
-    switch(cmd[0]) {
-        case 'p': cmd_set_position(cmd, use_checksum);                break;  // position control
-        case 'q': cmd_set_position_wl(cmd, use_checksum);             break;  // position control with limits
-        case 'v': cmd_set_velocity(cmd, use_checksum);                break;  // velocity control
-        case 'c': cmd_set_torque(cmd, use_checksum);                  break;  // current control
-        case 't': cmd_set_trapezoid_trajectory(cmd, use_checksum);    break;  // trapezoidal trajectory
-        case 'f': cmd_get_feedback(cmd, use_checksum);                break;  // feedback
-        case 'h': cmd_help(cmd, use_checksum);                        break;  // Help
-        case 'i': cmd_info_dump(cmd, use_checksum);                   break;  // Dump device info
-        case 's': cmd_system_ctrl(cmd, use_checksum);                 break;  // System
-        case 'r': cmd_read_property(cmd,  use_checksum);              break;  // read property
-        case 'w': cmd_write_property(cmd, use_checksum);              break;  // write property
-        case 'u': cmd_update_axis_wdg(cmd, use_checksum);             break;  // Update axis watchdog. 
-        case 'e': cmd_encoder(cmd, use_checksum);                     break;  // Encoder commands
-        default : cmd_unknown(nullptr, use_checksum);                 break;
+    switch (cmd[0]) {
+    case 'p':
+        cmd_set_position(cmd, use_checksum);
+        break; // position control
+    case 'q':
+        cmd_set_position_wl(cmd, use_checksum);
+        break; // position control with limits
+    case 'v':
+        cmd_set_velocity(cmd, use_checksum);
+        break; // velocity control
+    case 'c':
+        cmd_set_torque(cmd, use_checksum);
+        break; // current control
+    case 't':
+        cmd_set_trapezoid_trajectory(cmd, use_checksum);
+        break; // trapezoidal trajectory
+    case 'f':
+        cmd_get_feedback(cmd, use_checksum);
+        break; // feedback
+    case 'h':
+        cmd_help(cmd, use_checksum);
+        break; // Help
+    case 'i':
+        cmd_info_dump(cmd, use_checksum);
+        break; // Dump device info
+    case 's':
+        cmd_system_ctrl(cmd, use_checksum);
+        break; // System
+    case 'r':
+        cmd_read_property(cmd, use_checksum);
+        break; // read property
+    case 'w':
+        cmd_write_property(cmd, use_checksum);
+        break; // write property
+    case 'u':
+        cmd_update_axis_wdg(cmd, use_checksum);
+        break; // Update axis watchdog.
+    case 'e':
+        cmd_encoder(cmd, use_checksum);
+        break; // Encoder commands
+    default:
+        cmd_unknown(nullptr, use_checksum);
+        break;
     }
 }
 
@@ -133,7 +163,8 @@ void AsciiProtocol::process_line(cbufptr_t buffer) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 位置控制＋速度、转矩前馈
-void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_set_position(char *pStr, bool use_checksum)
+{
     unsigned motor_number;
     // pos_setpoint 目标位置， vel_feed_forward 速度前馈， torque_feed_forward 转矩前馈
     float pos_setpoint, vel_feed_forward, torque_feed_forward;
@@ -144,7 +175,7 @@ void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; 
+        Axis &axis = axes[motor_number];
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
         axis.controller_.input_pos_ = pos_setpoint;
         if (numscan >= 3)
@@ -161,8 +192,9 @@ void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 位置控制＋速度、转矩限制
-void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
-    unsigned motor_number; 
+void AsciiProtocol::cmd_set_position_wl(char *pStr, bool use_checksum)
+{
+    unsigned motor_number;
     float pos_setpoint, vel_limit, torque_lim; // pos_setpoint 表示位置设定值，vel_limit 表示速度上限，torque_lim 表示转矩限值
 
     int numscan = sscanf(pStr, "q %u %f %f %f", &motor_number, &pos_setpoint, &vel_limit, &torque_lim); // 成功解析的命令字段数
@@ -171,7 +203,7 @@ void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; 
+        Axis &axis = axes[motor_number];
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
         axis.controller_.input_pos_ = pos_setpoint;
         if (numscan >= 3)
@@ -188,8 +220,9 @@ void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 速度控制＋转矩前馈
-void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
-    unsigned motor_number; 
+void AsciiProtocol::cmd_set_velocity(char *pStr, bool use_checksum)
+{
+    unsigned motor_number;
     float vel_setpoint, torque_feed_forward; // vel_setpoint 表示速度设定值，torque_feed_forward 表示转矩供给正向
     int numscan = sscanf(pStr, "v %u %f %f", &motor_number, &vel_setpoint, &torque_feed_forward); // 成功解析的命令字段数
     if (numscan < 2) {
@@ -197,7 +230,7 @@ void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; 
+        Axis &axis = axes[motor_number];
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_VELOCITY_CONTROL;
         axis.controller_.input_vel_ = vel_setpoint;
         if (numscan >= 3)
@@ -211,8 +244,9 @@ void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 转矩控制
-void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
-    unsigned motor_number; 
+void AsciiProtocol::cmd_set_torque(char *pStr, bool use_checksum)
+{
+    unsigned motor_number;
     float torque_setpoint; // 转矩设定值
 
     if (sscanf(pStr, "c %u %f", &motor_number, &torque_setpoint) < 2) {
@@ -220,7 +254,7 @@ void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; 
+        Axis &axis = axes[motor_number];
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_TORQUE_CONTROL;
         axis.controller_.input_torque_ = torque_setpoint;
         axis.watchdog_feed();
@@ -232,11 +266,12 @@ void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 设置编码器多圈计数
-void AsciiProtocol::cmd_encoder(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_encoder(char *pStr, bool use_checksum)
+{
     if (pStr[1] == 's') {
         pStr += 2; // Substring two characters to the right (ok because we have guaranteed null termination after all chars)
 
-        unsigned motor_number; 
+        unsigned motor_number;
         int encoder_count;
 
         if (sscanf(pStr, "l %u %i", &motor_number, &encoder_count) < 2) {
@@ -244,7 +279,7 @@ void AsciiProtocol::cmd_encoder(char * pStr, bool use_checksum) {
         } else if (motor_number >= AXIS_COUNT) {
             respond(use_checksum, "invalid motor %u", motor_number);
         } else {
-            Axis& axis = axes[motor_number]; 
+            Axis &axis = axes[motor_number];
             axis.encoder_.set_linear_count(encoder_count);
             axis.watchdog_feed();
             respond(use_checksum, "encoder set to %u", encoder_count);
@@ -259,8 +294,9 @@ void AsciiProtocol::cmd_encoder(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 梯形轨迹位置控制
-void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) {
-    unsigned motor_number; 
+void AsciiProtocol::cmd_set_trapezoid_trajectory(char *pStr, bool use_checksum)
+{
+    unsigned motor_number;
     float goal_point; // 目标点
 
     if (sscanf(pStr, "t %u %f", &motor_number, &goal_point) < 2) {
@@ -268,7 +304,7 @@ void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) 
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; 
+        Axis &axis = axes[motor_number];
         axis.controller_.config_.input_mode = Controller::INPUT_MODE_TRAP_TRAJ;
         axis.controller_.config_.control_mode = Controller::CONTROL_MODE_POSITION_CONTROL;
         axis.controller_.input_pos_ = goal_point;
@@ -282,17 +318,17 @@ void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) 
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 获取位置、速度
-void AsciiProtocol::cmd_get_feedback(char * pStr, bool use_checksum) {
-    unsigned motor_number; 
+void AsciiProtocol::cmd_get_feedback(char *pStr, bool use_checksum)
+{
+    unsigned motor_number;
 
     if (sscanf(pStr, "f %u", &motor_number) < 1) {
         respond(use_checksum, "invalid command format");
     } else if (motor_number >= AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
-        Axis& axis = axes[motor_number]; 
-        respond(use_checksum, "%f %f",
-                (double)axis.encoder_.pos_estimate_.any().value_or(0.0f),
+        Axis &axis = axes[motor_number];
+        respond(use_checksum, "%f %f", (double)axis.encoder_.pos_estimate_.any().value_or(0.0f),
                 (double)axis.encoder_.vel_estimate_.any().value_or(0.0f));
     }
 }
@@ -302,7 +338,8 @@ void AsciiProtocol::cmd_get_feedback(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 帮助
-void AsciiProtocol::cmd_help(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_help(char *pStr, bool use_checksum)
+{
     (void)pStr;
     respond(use_checksum, "Please see documentation for more details");
     respond(use_checksum, "");
@@ -326,7 +363,8 @@ void AsciiProtocol::cmd_help(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 获取软硬件版本、序列号
-void AsciiProtocol::cmd_info_dump(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_info_dump(char *pStr, bool use_checksum)
+{
     // respond(use_checksum, "Signature: %#x", STM_ID_GetSignature());
     // respond(use_checksum, "Revision: %#x", STM_ID_GetRevision());
     // respond(use_checksum, "Flash Size: %#x KiB", STM_ID_GetFlashSize());
@@ -340,14 +378,23 @@ void AsciiProtocol::cmd_info_dump(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 系统控制
-void AsciiProtocol::cmd_system_ctrl(char * pStr, bool use_checksum) {
-    switch (pStr[1])
-    {
-        case 's':   odrv.save_configuration();  break;  // Save config
-        case 'e':   odrv.erase_configuration(); break;  // Erase config
-        case 'r':   odrv.reboot();              break;  // Reboot
-        case 'c':   odrv.clear_errors();        break;  // clear all errors and rearm brake resistor if necessary
-        default:    /* default */               break;
+void AsciiProtocol::cmd_system_ctrl(char *pStr, bool use_checksum)
+{
+    switch (pStr[1]) {
+    case 's':
+        odrv.save_configuration();
+        break; // Save config
+    case 'e':
+        odrv.erase_configuration();
+        break; // Erase config
+    case 'r':
+        odrv.reboot();
+        break; // Reboot
+    case 'c':
+        odrv.clear_errors();
+        break; // clear all errors and rearm brake resistor if necessary
+    default: /* default */
+        break;
     }
 }
 
@@ -356,14 +403,15 @@ void AsciiProtocol::cmd_system_ctrl(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 读取属性
-void AsciiProtocol::cmd_read_property(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_read_property(char *pStr, bool use_checksum)
+{
     char name[MAX_LINE_LENGTH]; // 名称
 
     if (sscanf(pStr, "r %255s", name) < 1) {
         respond(use_checksum, "invalid command format");
     } else {
         Introspectable property = root_obj.get_child(name, sizeof(name)); // 属性
-        const StringConvertibleTypeInfo* type_info = dynamic_cast<const StringConvertibleTypeInfo*>(property.get_type_info()); // 类型信息
+        const StringConvertibleTypeInfo *type_info = dynamic_cast<const StringConvertibleTypeInfo *>(property.get_type_info()); // 类型信息
         if (!type_info) {
             respond(use_checksum, "invalid property");
         } else {
@@ -379,7 +427,8 @@ void AsciiProtocol::cmd_read_property(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 写入属性
-void AsciiProtocol::cmd_write_property(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_write_property(char *pStr, bool use_checksum)
+{
     char name[MAX_LINE_LENGTH]; // 名称
     char value[MAX_LINE_LENGTH]; // 值
 
@@ -389,7 +438,7 @@ void AsciiProtocol::cmd_write_property(char * pStr, bool use_checksum) {
         Introspectable property = root_obj.get_child(name, sizeof(name)); // 属性
 
         // 查找属性对象(实际指向的对象类型)=>对象type_info=> Property<float>或者Property<const float> => set_string()
-        const StringConvertibleTypeInfo* type_info = dynamic_cast<const StringConvertibleTypeInfo*>(property.get_type_info()); 
+        const StringConvertibleTypeInfo *type_info = dynamic_cast<const StringConvertibleTypeInfo *>(property.get_type_info());
         if (!type_info) {
             respond(use_checksum, "invalid property");
         } else {
@@ -406,8 +455,9 @@ void AsciiProtocol::cmd_write_property(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 命令更新轴看门狗
-void AsciiProtocol::cmd_update_axis_wdg(char * pStr, bool use_checksum) {
-    unsigned motor_number; 
+void AsciiProtocol::cmd_update_axis_wdg(char *pStr, bool use_checksum)
+{
+    unsigned motor_number;
 
     if (sscanf(pStr, "u %u", &motor_number) < 1) {
         respond(use_checksum, "invalid command format");
@@ -423,22 +473,22 @@ void AsciiProtocol::cmd_update_axis_wdg(char * pStr, bool use_checksum) {
 // @param response_channel reference to the stream to respond on
 // @param use_checksum bool to indicate whether a checksum is required on response
 // 命令未知
-void AsciiProtocol::cmd_unknown(char * pStr, bool use_checksum) {
+void AsciiProtocol::cmd_unknown(char *pStr, bool use_checksum)
+{
     (void)pStr;
     respond(use_checksum, "unknown command");
 }
 
 // 读取已完成时的回调，result 表示操作结果
-void AsciiProtocol::on_read_finished(ReadResult result) {
+void AsciiProtocol::on_read_finished(ReadResult result)
+{
     if (result.status != kStreamOk) {
         return;
     }
 
     for (;;) {
         // 结束符
-        uint8_t* end_of_line = std::find_if(rx_buf_, result.end, [](uint8_t c) {
-            return c == '\r' || c == '\n' || c == '!';
-        });
+        uint8_t *end_of_line = std::find_if(rx_buf_, result.end, [](uint8_t c) { return c == '\r' || c == '\n' || c == '!'; });
 
         if (end_of_line >= result.end) {
             break;
@@ -450,7 +500,7 @@ void AsciiProtocol::on_read_finished(ReadResult result) {
             // Ignoring this line cause it didn't start at a new-line character
             read_active_ = true;
         }
-        
+
         // Discard the processed bytes and shift the remainder to the beginning of the buffer
         size_t n_remaining = result.end - end_of_line - 1; // n剩余
         memmove(rx_buf_, end_of_line + 1, n_remaining);
@@ -470,7 +520,8 @@ void AsciiProtocol::on_read_finished(ReadResult result) {
 }
 
 // 启动异步读取->回调
-void AsciiProtocol::start() {
+void AsciiProtocol::start()
+{
     TransferHandle dummy; // 占位值
     rx_channel_->start_read(rx_buf_, &dummy, MEMBER_CB(this, on_read_finished));
 }

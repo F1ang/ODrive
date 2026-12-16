@@ -49,9 +49,9 @@ typedef struct {
     int32_t prio_can; // 优先级CAN
     int32_t prio_analog; // 优先级模拟量
 
-    USBStats_t& usb = usb_stats_; // USB接口状态
+    USBStats_t &usb = usb_stats_; // USB接口状态
     // I²C
-    I2CStats_t& i2c = i2c_stats_;
+    I2CStats_t &i2c = i2c_stats_;
 } SystemStats_t;
 
 struct PWMMapping_t {
@@ -63,9 +63,7 @@ struct PWMMapping_t {
 // @brief general user configurable board configuration
 struct BoardConfig_t {
     // GPIO模式
-    ODriveIntf::GpioMode gpio_modes[GPIO_COUNT] = {
-        DEFAULT_GPIO_MODES
-    };
+    ODriveIntf::GpioMode gpio_modes[GPIO_COUNT] = {DEFAULT_GPIO_MODES};
 
     bool enable_uart_a = true; // 启用UARTa
     bool enable_uart_b = false; // 启用UARTb
@@ -83,22 +81,23 @@ struct BoardConfig_t {
     float brake_resistance = DEFAULT_BRAKE_RESISTANCE; // 制动电阻
     bool enable_brake_resistor = false; // 启用制动电阻器
     // 直流总线欠压跳闸电平
-    float dc_bus_undervoltage_trip_level = DEFAULT_MIN_DC_VOLTAGE;      //<! [V] minimum voltage below which the motor stops operating
+    float dc_bus_undervoltage_trip_level = DEFAULT_MIN_DC_VOLTAGE; //<! [V] minimum voltage below which the motor stops operating
     // 直流总线过压跳闸电平
-    float dc_bus_overvoltage_trip_level = 1.07f * HW_VERSION_VOLTAGE;   //<! [V] maximum voltage above which the motor stops operating.
-                                                                        //<! This protects against cases in which the power supply fails to dissipate
-                                                                        //<! the brake power if the brake resistor is disabled.
-                                                                        //<! The default is 26V for the 24V board version and 52V for the 48V board version.
+    float dc_bus_overvoltage_trip_level =
+        1.07f * HW_VERSION_VOLTAGE; //<! [V] maximum voltage above which the motor stops operating.
+                                    //<! This protects against cases in which the power supply fails to dissipate
+                                    //<! the brake power if the brake resistor is disabled.
+                                    //<! The default is 26V for the 24V board version and 52V for the 48V board version.
 
     /**
      * If enabled, if the measured DC voltage exceeds `dc_bus_overvoltage_ramp_start`,
      * the ODrive will sink more power than usual into the the brake resistor
      * in an attempt to bring the voltage down again.
-     * 
+     *
      * The brake duty cycle is increased by the following amount:
      *  vbus_voltage == dc_bus_overvoltage_ramp_start  =>  brake_duty_cycle += 0%
      *  vbus_voltage == dc_bus_overvoltage_ramp_end  =>  brake_duty_cycle += 100%
-     * 
+     *
      * Remarks:
      *  - This feature is active even when all motors are disarmed.
      *  - This feature is disabled if `brake_resistance` is non-positive.
@@ -114,7 +113,8 @@ struct BoardConfig_t {
                                                                     //!< otherwise the ramp feature is disabled.
 
     float dc_max_positive_current = INFINITY; // 直流最大正向电流 | Max current [A] the power supply can source
-    float dc_max_negative_current = -0.01f; // 直流最大负向电流 | Max current [A] the power supply can sink. You most likely want a non-positive value here. Set to -INFINITY to disable.
+    float dc_max_negative_current = -0.01f; // 直流最大负向电流 | Max current [A] the power supply can sink. You most likely want a non-positive value
+                                            // here. Set to -INFINITY to disable.
     uint32_t error_gpio_pin = DEFAULT_ERROR_PIN; // 错误GPIO引脚
     PWMMapping_t pwm_mappings[4]; // PWM映射表
     PWMMapping_t analog_mappings[GPIO_COUNT]; // 模拟量映射表
@@ -127,7 +127,6 @@ struct TaskTimes {
     TaskTimer dc_calib_wait; // 直流校准等待
 };
 
-
 // Forward Declarations
 class Axis;
 class Motor;
@@ -135,14 +134,38 @@ class Motor;
 // TODO: move
 // this is technically not thread-safe but practically it might be
 // 定义枚举标志运算符
-#define DEFINE_ENUM_FLAG_OPERATORS(ENUMTYPE) \
-inline ENUMTYPE operator | (ENUMTYPE a, ENUMTYPE b) { return static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) | static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
-inline ENUMTYPE operator & (ENUMTYPE a, ENUMTYPE b) { return static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) & static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
-inline ENUMTYPE operator ^ (ENUMTYPE a, ENUMTYPE b) { return static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) ^ static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
-inline ENUMTYPE &operator |= (ENUMTYPE &a, ENUMTYPE b) { return reinterpret_cast<ENUMTYPE&>(reinterpret_cast<std::underlying_type_t<ENUMTYPE>&>(a) |= static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
-inline ENUMTYPE &operator &= (ENUMTYPE &a, ENUMTYPE b) { return reinterpret_cast<ENUMTYPE&>(reinterpret_cast<std::underlying_type_t<ENUMTYPE>&>(a) &= static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
-inline ENUMTYPE &operator ^= (ENUMTYPE &a, ENUMTYPE b) { return reinterpret_cast<ENUMTYPE&>(reinterpret_cast<std::underlying_type_t<ENUMTYPE>&>(a) ^= static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
-inline ENUMTYPE operator ~ (ENUMTYPE a) { return static_cast<ENUMTYPE>(~static_cast<std::underlying_type_t<ENUMTYPE>>(a)); }
+#define DEFINE_ENUM_FLAG_OPERATORS(ENUMTYPE)                                                                                               \
+    inline ENUMTYPE operator|(ENUMTYPE a, ENUMTYPE b)                                                                                      \
+    {                                                                                                                                      \
+        return static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) | static_cast<std::underlying_type_t<ENUMTYPE>>(b)); \
+    }                                                                                                                                      \
+    inline ENUMTYPE operator&(ENUMTYPE a, ENUMTYPE b)                                                                                      \
+    {                                                                                                                                      \
+        return static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) & static_cast<std::underlying_type_t<ENUMTYPE>>(b)); \
+    }                                                                                                                                      \
+    inline ENUMTYPE operator^(ENUMTYPE a, ENUMTYPE b)                                                                                      \
+    {                                                                                                                                      \
+        return static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) ^ static_cast<std::underlying_type_t<ENUMTYPE>>(b)); \
+    }                                                                                                                                      \
+    inline ENUMTYPE &operator|=(ENUMTYPE &a, ENUMTYPE b)                                                                                   \
+    {                                                                                                                                      \
+        return reinterpret_cast<ENUMTYPE &>(reinterpret_cast<std::underlying_type_t<ENUMTYPE> &>(a) |=                                     \
+                                            static_cast<std::underlying_type_t<ENUMTYPE>>(b));                                             \
+    }                                                                                                                                      \
+    inline ENUMTYPE &operator&=(ENUMTYPE &a, ENUMTYPE b)                                                                                   \
+    {                                                                                                                                      \
+        return reinterpret_cast<ENUMTYPE &>(reinterpret_cast<std::underlying_type_t<ENUMTYPE> &>(a) &=                                     \
+                                            static_cast<std::underlying_type_t<ENUMTYPE>>(b));                                             \
+    }                                                                                                                                      \
+    inline ENUMTYPE &operator^=(ENUMTYPE &a, ENUMTYPE b)                                                                                   \
+    {                                                                                                                                      \
+        return reinterpret_cast<ENUMTYPE &>(reinterpret_cast<std::underlying_type_t<ENUMTYPE> &>(a) ^=                                     \
+                                            static_cast<std::underlying_type_t<ENUMTYPE>>(b));                                             \
+    }                                                                                                                                      \
+    inline ENUMTYPE operator~(ENUMTYPE a)                                                                                                  \
+    {                                                                                                                                      \
+        return static_cast<ENUMTYPE>(~static_cast<std::underlying_type_t<ENUMTYPE>>(a));                                                   \
+    }
 
 #include "autogen/interfaces.hpp"
 
@@ -171,27 +194,34 @@ extern const unsigned char fw_version_unreleased_; // 固件版本未发布
 }
 
 // 获取本次操作使用的GPIO引脚，gpio_num 为GPIO编号
-static Stm32Gpio get_gpio(size_t gpio_num) {
+static Stm32Gpio get_gpio(size_t gpio_num)
+{
     return (gpio_num < GPIO_COUNT) ? gpios[gpio_num] : GPIO_COUNT ? gpios[0] : Stm32Gpio::none;
 }
 
 // general system functions defined in main.cpp
-class ODrive : public ODriveIntf {
+class ODrive : public ODriveIntf
+{
 public:
     bool save_configuration() override; // 将当前配置写入非易失存储
     void erase_configuration() override; // 擦除已保存的配置
-    void reboot() override { NVIC_SystemReset(); } // 重启
+    void reboot() override
+    {
+        NVIC_SystemReset();
+    } // 重启
     void enter_dfu_mode() override; // 进入DFU模式
     bool any_error(); // 任一错误
     void clear_errors() override; // 清除已记录的故障
 
     // 将ADC采样值换算为引脚电压，gpio 表示本次操作使用的GPIO引脚
-    float get_adc_voltage(uint32_t gpio) override {
+    float get_adc_voltage(uint32_t gpio) override
+    {
         return ::get_adc_voltage(get_gpio(gpio));
     }
 
     // 测试函数，delta 表示增量
-    int32_t test_function(int32_t delta) override {
+    int32_t test_function(int32_t delta) override
+    {
         static int cnt = 0; // 计数
         return cnt += delta;
     }
@@ -201,7 +231,10 @@ public:
     void control_loop_cb(uint32_t timestamp); // 控制循环回调
 
     // 获取轴，num 表示编号
-    Axis& get_axis(int num) { return axes[num]; }
+    Axis &get_axis(int num)
+    {
+        return axes[num];
+    }
 
     uint32_t get_interrupt_status(int32_t irqn); // 获取中断状态，irqn 表示中断号
     uint32_t get_dma_status(uint8_t stream_num); // 获取DMA状态，stream_num 表示数据流编号
@@ -211,12 +244,12 @@ public:
 
     Error error_ = ERROR_NONE; // 错误
     // 直流母线电压
-    float& vbus_voltage_ = ::vbus_voltage; // TODO: make this the actual variable
+    float &vbus_voltage_ = ::vbus_voltage; // TODO: make this the actual variable
     // 母线电流
-    float& ibus_ = ::ibus_; // TODO: make this the actual variable
+    float &ibus_ = ::ibus_; // TODO: make this the actual variable
     float ibus_report_filter_k_ = 1.0f; // 母线电流报告滤波k
 
-    const uint64_t& serial_number_ = ::serial_number; // 设备序列号
+    const uint64_t &serial_number_ = ::serial_number; // 设备序列号
 
     // Hardware version is compared with OTP on startup to ensure that we're
     // running on the right board version.
@@ -231,10 +264,10 @@ public:
     const uint8_t fw_version_unreleased_ = ::fw_version_unreleased_; // 固件版本未发布 | 0 for official releases, 1 otherwise
 
     // 制动电阻器已使能
-    bool& brake_resistor_armed_ = ::brake_resistor_armed; // TODO: make this the actual variable
+    bool &brake_resistor_armed_ = ::brake_resistor_armed; // TODO: make this the actual variable
     // 制动电阻器已饱和
-    bool& brake_resistor_saturated_ = ::brake_resistor_saturated; // TODO: make this the actual variable
-    float& brake_resistor_current_ = ::brake_resistor_current; // 制动电阻器电流
+    bool &brake_resistor_saturated_ = ::brake_resistor_saturated; // TODO: make this the actual variable
+    float &brake_resistor_current_ = ::brake_resistor_current; // 制动电阻器电流
 
     SystemStats_t system_stats_; // 系统统计
 
@@ -259,7 +292,7 @@ public:
     uint32_t n_evt_control_loop_ = 0; // n事件控制循环
     bool task_timers_armed_ = false; // 任务定时器已使能
     TaskTimes task_times_; // 任务次数
-    const bool otp_valid_ = ((uint8_t*)FLASH_OTP_BASE)[0] != 0xff; // 一次性可编程存储有效
+    const bool otp_valid_ = ((uint8_t *)FLASH_OTP_BASE)[0] != 0xff; // 一次性可编程存储有效
 };
 
 extern ODrive odrv; // ODrive设备对象 | defined in main.cpp

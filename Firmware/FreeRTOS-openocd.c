@@ -12,7 +12,7 @@
 #include "FreeRTOS.h"
 
 #ifdef __GNUC__
-#define USED __attribute__((used))  // 已使用
+#define USED __attribute__((used)) // 已使用
 #else
 #define USED
 #endif

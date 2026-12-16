@@ -5,7 +5,8 @@
 #include <cmath>
 #include <autogen/interfaces.hpp>
 
-class OpenLoopController : public ComponentBase {
+class OpenLoopController : public ComponentBase
+{
 public:
     void update(uint32_t timestamp) final; // 根据输入模式和反馈计算输出转矩
 

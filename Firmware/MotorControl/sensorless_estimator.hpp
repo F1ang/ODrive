@@ -3,7 +3,8 @@
 
 #include "component.hpp"
 
-class SensorlessEstimator : public ODriveIntf::SensorlessEstimatorIntf {
+class SensorlessEstimator : public ODriveIntf::SensorlessEstimatorIntf
+{
 public:
     struct Config_t {
         float observer_gain = 1000.0f; // 观测器增益 [rad/s]
@@ -14,7 +15,7 @@ public:
     void reset(); // 清零磁链观测器和锁相环状态
     bool update(); // 由电压、电流及电机参数估计转子相位和速度
 
-    Axis* axis_ = nullptr; // 轴 | set by Axis constructor
+    Axis *axis_ = nullptr; // 轴 | set by Axis constructor
     Config_t config_; // 配置
 
     // TODO: expose on protocol

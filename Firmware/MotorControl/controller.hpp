@@ -1,7 +1,8 @@
 #ifndef __CONTROLLER_HPP
 #define __CONTROLLER_HPP
 
-class Controller : public ODriveIntf::ControllerIntf {
+class Controller : public ODriveIntf::ControllerIntf
+{
 public:
     struct Anticogging_t {
         uint32_t index = 0; // 索引
@@ -44,34 +45,47 @@ public:
         bool enable_gain_scheduling = false; // 启用增益调度
         bool enable_vel_limit = true; // 启用速度限值
         bool enable_overspeed_error = true; // 启用超速错误
-        bool enable_torque_mode_vel_limit = true; // 启用转矩模式速度限值 | enable velocity limit in current control mode (requires a valid velocity estimator)
+        bool enable_torque_mode_vel_limit =
+            true; // 启用转矩模式速度限值 | enable velocity limit in current control mode (requires a valid velocity estimator)
         uint8_t axis_to_mirror = -1; // 提供跟随位置和转矩的源轴编号
         float mirror_ratio = 1.0f; // 镜像比例
         float torque_mirror_ratio = 0.0f; // 转矩镜像比例
-        uint8_t load_encoder_axis = -1; // 提供负载位置反馈的编码器所在轴 | default depends on Axis number and is set in load_configuration(). Set to -1 to select sensorless estimator.
+        uint8_t load_encoder_axis = -1; // 提供负载位置反馈的编码器所在轴 | default depends on Axis number and is set in load_configuration(). Set to
+                                        // -1 to select sensorless estimator.
         float mechanical_power_bandwidth = 20.0f; // 机械功率带宽 [rad/s] filter cutoff for mechanical power for spinout detction
         float electrical_power_bandwidth = 20.0f; // 电气功率带宽 [rad/s] filter cutoff for electrical power for spinout detection
         float spinout_electrical_power_threshold = 10.0f; // 失步电气功率阈值 [W] electrical power threshold for spinout detection
         float spinout_mechanical_power_threshold = -10.0f; // 失步机械功率阈值 [W] mechanical power threshold for spinout detection
 
         // custom setters
-        Controller* parent; // 父对象
+        Controller *parent; // 父对象
         // 设置输入滤波带宽，value 表示新值
-        void set_input_filter_bandwidth(float value) { input_filter_bandwidth = value; parent->update_filter_gains(); }
+        void set_input_filter_bandwidth(float value)
+        {
+            input_filter_bandwidth = value;
+            parent->update_filter_gains();
+        }
         // 设置每个循环位置区间对应的步进脉冲数，value 表示新值
-        void set_steps_per_circular_range(uint32_t value) { steps_per_circular_range = value > 0 ? value : steps_per_circular_range; }
+        void set_steps_per_circular_range(uint32_t value)
+        {
+            steps_per_circular_range = value > 0 ? value : steps_per_circular_range;
+        }
         // 设置控制模式，value 表示新值
-        void set_control_mode(ControlMode value) { control_mode = value; parent->control_mode_updated(); }
+        void set_control_mode(ControlMode value)
+        {
+            control_mode = value;
+            parent->control_mode_updated();
+        }
     };
 
-    
     bool apply_config(); // 应用当前模块的配置
 
     void reset(); // 清零控制器的设定值和积分状态
     void set_error(Error error); // 记录故障状态，error 表示错误
 
     // 输入位置已更新
-    constexpr void input_pos_updated() {
+    constexpr void input_pos_updated()
+    {
         input_pos_updated_ = true;
     }
     bool control_mode_updated(); // 切换模式时同步控制器的内部目标
@@ -82,14 +96,15 @@ public:
     // Trajectory-Planned control
     void move_to_pos(float goal_point); // 目标位置更新
     void move_incremental(float displacement, bool from_goal_point); // 根据相对位移更新轨迹目标，displacement 表示位移，from_goal_point 表示从目标点
-    
+
     // TODO: make this more similar to other calibration loops
     void start_anticogging_calibration(); // 启动齿槽转矩补偿校准
     float remove_anticogging_bias(); // 移除齿槽转矩补偿偏置
     bool anticogging_calibration(float pos_estimate, float vel_estimate); // 齿槽转矩补偿校准，pos_estimate 表示估算位置，vel_estimate 表示估算速度
-    
+
     // 获取齿槽转矩补偿值，index 表示索引
-    float get_anticogging_value(uint32_t index) {
+    float get_anticogging_value(uint32_t index)
+    {
         return (index < 3600) ? config_.anticogging.cogging_map[index] : 0.0f;
     }
 
@@ -97,7 +112,7 @@ public:
     bool update(); // 根据输入模式和反馈计算输出转矩
 
     Config_t config_; // 配置
-    Axis* axis_ = nullptr; // 轴 | set by Axis constructor
+    Axis *axis_ = nullptr; // 轴 | set by Axis constructor
 
     Error error_ = ERROR_NONE; // 错误
     float last_error_time_ = 0.0f; // 上次错误时间
@@ -122,9 +137,9 @@ public:
 
     Autotuning_t autotuning_; // 自动调谐
     float autotuning_phase_ = 0.0f; // 自动调谐相位
-    
+
     bool input_pos_updated_ = false; // 输入位置已更新
-    
+
     bool trajectory_done_ = true; // 轨迹完成
 
     bool anticogging_valid_ = false; // 齿槽转矩补偿有效
@@ -136,7 +151,11 @@ public:
 
     // custom setters
     // 设置输入位置，value 表示新值
-    void set_input_pos(float value) { set_input_pos_and_steps(value); input_pos_updated(); }
+    void set_input_pos(float value)
+    {
+        set_input_pos_and_steps(value);
+        input_pos_updated();
+    }
 };
 
 #endif // __CONTROLLER_HPP

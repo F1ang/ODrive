@@ -14,9 +14,11 @@ enum InputMode {
     INPUT_MODE_TRAP_TRAJ, // 输入模式梯形轨迹轨迹
 };
 
-TEST_SUITE("CAN Functions") {
+TEST_SUITE("CAN Functions")
+{
     // 检查位序反转的输出
-    TEST_CASE("reverse") {
+    TEST_CASE("reverse")
+    {
         can_Message_t rxmsg; // 接收报文
         rxmsg.id = 0x000;
         rxmsg.isExt = false;
@@ -32,7 +34,8 @@ TEST_SUITE("CAN Functions") {
     }
 
     // 检查从CAN载荷提取位字段的结果
-    TEST_CASE("getSignal") {
+    TEST_CASE("getSignal")
+    {
         can_Message_t rxmsg; // 接收报文
 
         auto val = 0x1234; // 数值
@@ -62,7 +65,8 @@ TEST_SUITE("CAN Functions") {
     }
 
     // 检查向CAN载荷写入位字段的结果
-    TEST_CASE("setSignal") {
+    TEST_CASE("setSignal")
+    {
         can_Message_t txmsg; // 待发送报文
 
         can_setSignal<uint16_t>(txmsg, 0x1234, 0, 16, true, 1.0f, 0.0f);
@@ -87,7 +91,8 @@ TEST_SUITE("CAN Functions") {
     }
 
     // 检查信号解码结果能否转换成指定的枚举成员
-    TEST_CASE("getSignal enums") {
+    TEST_CASE("getSignal enums")
+    {
         can_Message_t rxmsg; // 接收报文
         rxmsg.buf[0] = INPUT_MODE_MIX_CHANNELS;
         rxmsg.buf[1] = INPUT_MODE_PASSTHROUGH;
